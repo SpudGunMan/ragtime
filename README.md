@@ -229,6 +229,65 @@ a port SmartSDR CAT opens (a virtual COM port, or its TCP port), never
 Hamlib 4.7.2, but a build against Ubuntu 24.04's Hamlib (4.5.5) has
 none.
 
+## Sharing the radio with Data2G
+
+A rig's CAT port is one conversation: only one program can hold it.
+If Data2G opens your radio itself, Ragtime can't, and Settings > Rig
+then can't read the dial. Ragtime needs the dial to know the band,
+and it only receives outside the US data segments. Pick one of these
+two setups, so that one program holds the port and the other asks it.
+
+**Ragtime holds the rig, and keys it for Data2G.** No rigctld needed.
+
+- In Ragtime, Settings > Rig: pick **Open the rig with Hamlib**, then
+  your radio, its port and its serial settings. Tick **Key the rig
+  when data2g-host keys**, and pick how: **CAT, data audio (rear
+  port)** for most radios with a USB sound card, or DTR or RTS for an
+  interface keyed by a serial line.
+- In Data2G, on the Rig tab, set **Rig** to **None (no CAT)** and
+  **Keyed by** to **None (VOX)**: with both None, Data2G leaves the
+  radio alone. For `data2g-host`, that is `--no-rig`. Raise its PTT
+  **On** delay to about 300 ms (`--ptt-on-delay-ms 300`), so the rig
+  is keyed before the audio starts.
+- data2g-host says `PTT ON` and `PTT OFF` to its clients whenever it
+  transmits, even when it keys nothing itself, and Ragtime keys and
+  unkeys the rig on those. It also unkeys if the link to data2g-host
+  drops, if the rig fails, when Ragtime closes, and after 180 s keyed
+  in any case.
+
+This gives Ragtime everything it does with a rig: the dial, tuning
+from the dial, the tune button, Auto ALC, the SWR trip, the QRN line
+and the Ear's filter. The catch: Data2G transmits only while Ragtime
+is running, so another program using Data2G (a mail client, say)
+can't key the radio with Ragtime closed. And beware: with your radio
+picked as Data2G's Rig, setting only its PTT to VOX is not enough.
+Data2G still opens the port; the Rig must be None too.
+
+**rigctld holds the rig, and both programs ask it.** Hamlib's
+`rigctld` runs on its own and lets several programs share one radio:
+
+    rigctld -m 3070 -r /dev/ttyUSB0 -s 19200
+
+with your radio's model number (`rigctl -l` lists them), port and
+speed. Start it before Data2G and Ragtime, and leave it running.
+
+- In Data2G, set **Rig** to **Hamlib NET rigctl** (model 2) with the
+  device empty, which means `localhost:4532`, and **Keyed by** to
+  **CAT**. This is Data2G's default rig on a fresh install.
+- In Ragtime, Settings > Rig: pick **Read the dial from rigctld,
+  already running**, at `localhost` port 4532.
+
+Data2G keys the radio, and Ragtime only reads from it (the dial, the
+meters while transmitting, the S-meter between bursts and the Ear's
+filter). It sets only what you ask for: a frequency you pick, the tune
+button, and the Ear's filter with its box ticked. It never keys
+through rigctld. This setup suits a station where other programs
+(a logger, fldigi) share the radio too, and Data2G keeps working
+with Ragtime closed. The cost is one more program to start first.
+
+Either way, give Ragtime's Hamlib or rigctld the same radio that
+Data2G's sound card belongs to.
+
 ## Building
 
 On Ubuntu 24.04:
@@ -514,7 +573,8 @@ Linux, WASAPI on Windows or Core Audio on macOS. Voice uses your own
 microphone and speaker, never the radio's card (Settings > Voice).
 It reads the radio's dial from rigctld, or opens the rig itself with
 Hamlib (Settings > Rig), and can key it when data2g-host does, for rigs
-whose drivers can't be opened twice (off by default). It tunes the rig
+whose drivers can't be opened twice (off by default; see "Sharing the
+radio with Data2G"). It tunes the rig
 only when you pick a frequency on the dial, and starts the rig's
 antenna tuner only when you press the tune button. Through Hamlib or
 rigctld, the Ear can also set the rig's receive filter: drag the edges
