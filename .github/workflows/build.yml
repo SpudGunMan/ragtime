@@ -76,11 +76,14 @@ jobs:
       run: ctest --test-dir build-win --output-on-failure
     - name: Checksum
       # Printed in the log and the run summary, to check a downloaded
-      # artifact against before it goes into a release.
+      # artifact against before it goes into a release. Every packaging
+      # job keeps its one file unzipped (archive: false), so the artifact
+      # is the release file itself, named for the version, as the release
+      # takes it (Ragtime-0.6.0-beta-a26e635-x86_64.AppImage).
       run: (cd dist && sha256sum *.zip) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: ragtime-windows-x86_64
+        archive: false
         path: dist/*.zip
         if-no-files-found: error
 
@@ -99,9 +102,9 @@ jobs:
       run: packaging/linux/make-appimage.sh
     - name: Checksum
       run: (cd dist && sha256sum *.AppImage) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: ragtime-appimage-x86_64
+        archive: false
         path: dist/*.AppImage
         if-no-files-found: error
 
@@ -139,9 +142,9 @@ jobs:
       run: packaging/macos/make-zip.sh
     - name: Checksum
       run: (cd dist && shasum -a 256 *.zip) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: ragtime-macos-${{ matrix.arch }}
+        archive: false
         path: dist/*.zip
         if-no-files-found: error
 
@@ -168,8 +171,36 @@ jobs:
       run: packaging/android/make-apk.sh
     - name: Checksum
       run: (cd dist && sha256sum *.apk) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: raggety-android-arm64
+        archive: false
         path: dist/*.apk
+        if-no-files-found: error
+
+  sums:
+    # SHA256SUMS-<version>-beta over the run's release files, made once
+    # every packaging job has passed, so the run gives the whole release:
+    # the AppImage, the Windows zip, both Mac zips, the APK and the sums.
+    name: SHA256SUMS
+    if: github.event_name == 'workflow_dispatch'
+    needs: [windows, appimage, macos, android]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v8
+      with:
+        path: release
+        merge-multiple: true
+    - name: Write the sums
+      run: |
+        . packaging/release-name.sh
+        sums="SHA256SUMS-$RAGTIME_VERSION${RAGTIME_RELEASE_TAG:+-$RAGTIME_RELEASE_TAG}"
+        ls -l release
+        mkdir -p dist
+        (cd release && sha256sum *.AppImage *.zip *.apk) > "dist/$sums"
+        tee -a "$GITHUB_STEP_SUMMARY" < "dist/$sums"
+    - uses: actions/upload-artifact@v7
+      with:
+        path: dist/SHA256SUMS-*
+        archive: false
         if-no-files-found: error
