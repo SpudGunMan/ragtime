@@ -56,8 +56,9 @@ or CI configuration. See Apple's
 
 The full CI run (Actions > Build and test > Run workflow) runs this
 recipe on GitHub's `macos-15` (Apple Silicon) and `macos-15-intel`
-runners, signed ad hoc, and keeps the zips as the run's
-`ragtime-macos-arm64` and `ragtime-macos-x86_64` artifacts. A universal
+runners, signed ad hoc, and keeps each zip as one of the run's
+artifacts under its release name (`Ragtime-<version>-beta-<commit>-macos-arm64.zip`
+and `...-macos-x86_64.zip`), not wrapped in a second zip. A universal
 package is not provided.
 
 ## Building

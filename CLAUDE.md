@@ -1000,7 +1000,8 @@ unit tests run under Wine, the AppImage, the macOS app on GitHub's
 Apple Silicon and Intel runners, and the Android app (Raggety:
 `packaging/android/make-apk.sh`, with lint and the JVM's tests). The
 last four keep the zips, the AppImage and the APK as the run's
-artifacts. Start a full run on a PR that
+artifacts, each under its release name and not wrapped in another zip, and a last job writes
+`SHA256SUMS-<version>-beta` over them as one more. Start a full run on a PR that
 changes CMake, packaging or platform code, and always on a release PR.
 Before pushing C++, run `tools/gcc16/check.py` (needs Docker): it
 compiles every source in `gcc:16` at both levels without apt. The
@@ -1115,13 +1116,16 @@ back. Never point them at a modem that is on a radio.
 2. After Jeff merges it, build from the merge commit:
    `packaging/linux/make-appimage.sh` and `packaging/windows/make-zip.sh`
    (and `packaging/macos/make-zip.sh`, which needs a Mac).
-   Or take the AppImage and zips from a full CI run on that commit; those
-   jobs print each file's sha256sum in the log and the run summary, so check the
-   download against it. Files are named
-   `Ragtime-<version>-beta-<hash>-...` (`release-name.sh`).
-3. Write `SHA256SUMS-<version>-beta` beside them (`sha256sum`), and
-   smoke-test headless: the AppImage under Xvfb and `ragtime.exe` under
-   Wine, each against `ragtime_fake_air` (the Mac zips are tested by
+   Or take the AppImage, the zips, the APK and `SHA256SUMS-<version>-beta`
+   from a full CI run on that commit: each artifact is the file itself
+   under its release name, not wrapped in another zip, and the run summary prints every
+   sha256sum, so check the downloads against it (`sha256sum -c`). Files
+   are named `Ragtime-<version>-beta-<hash>-...` (`release-name.sh`), and
+   the release carries them under those names (Danny K5CG's ask: 0.6.0's
+   went up as the run's old artifact zips, with no version).
+3. Building by hand, write `SHA256SUMS-<version>-beta` beside the files
+   (`sha256sum`). Either way, smoke-test headless: the AppImage under
+   Xvfb and `ragtime.exe` under Wine, each against `ragtime_fake_air` (the Mac zips are tested by
    their CI jobs' ctest).
 4. Draft release notes: say whether it talks to the last release (a
    protocol change breaks that), that data2g-host is the operator's to run
