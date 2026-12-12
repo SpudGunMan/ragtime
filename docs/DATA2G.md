@@ -53,7 +53,16 @@ Python host needs only numpy and scipy; torch is for training.
   a client of rigctld at localhost:4532, so Ragtime's dial reads (`f`)
   share that rigctld. An operator who gives the host a serial rig
   directly has no rigctld for Ragtime to read. The host can poll the
-  dial (`--rig-poll-interval`) but doesn't tell clients.
+  dial (`--rig-poll-interval`) but doesn't tell clients. With a rig
+  model picked, PTT set to VOX still opens the rig's port (Hamlib with
+  no PTT); only Rig **None** with PTT **None (VOX)** in the GUI, or
+  `--no-rig`, leaves the radio alone. The host says `PTT ON` and
+  `PTT OFF` to its command clients whether it keys anything or not,
+  for a client that keys the rig itself, as Ragtime's "Key the rig
+  when data2g-host keys" does (`Station::announce_ptt`; read at
+  v1.0.0-beta3,
+  [5bd22dd](https://github.com/arodland/Data2G/commit/5bd22dd)).
+  README.md, "Sharing the radio with Data2G", gives the two setups.
 - **Transmit level** is `--output-volume` (dB) at start. Since Data2G PR
   #122, `TXPOWER dB` changes it from the next audio block (with
   `DATA2G ON`), and it stays as set when the client goes.
