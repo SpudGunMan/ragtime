@@ -189,8 +189,11 @@ jobs:
     - uses: actions/checkout@v4
     - uses: actions/download-artifact@v8
       with:
+        # The zips come as they are: without skip-decompress the action
+        # sees a .zip and unpacks it.
         path: release
         merge-multiple: true
+        skip-decompress: true
     - name: Write the sums
       run: |
         . packaging/release-name.sh
