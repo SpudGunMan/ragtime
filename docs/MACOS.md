@@ -13,10 +13,11 @@ runs on (arm64 on Apple Silicon, x86_64 on Intel) and macOS 14.2 or newer, with 
 RNNoise, plus the sotto dylib and third-party licences.
 
 Install the Xcode command-line tools, CMake, Git, Python 3.9 or newer,
-autoconf, automake and GNU libtool. For example, with Homebrew:
+autoconf, automake, GNU libtool and pkgconf (Hamlib's bootstrap stops
+without pkg-config). For example, with Homebrew:
 
 ```sh
-brew install cmake python autoconf automake libtool
+brew install cmake python autoconf automake libtool pkgconf
 packaging/macos/make-zip.sh
 ```
 
