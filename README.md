@@ -307,7 +307,7 @@ On macOS 14.2 or newer, with the Xcode command-line tools and Homebrew
 (wxWidgets, Hamlib and the picture libraries are built from source, so
 the first build takes a while):
 
-    brew install cmake autoconf automake libtool gettext
+    brew install cmake autoconf automake libtool pkgconf gettext
     cmake -S . -B build-macos -DCMAKE_BUILD_TYPE=Release -DRAGTIME_BUILD_WX=ON \
         -DRAGTIME_BUILD_HAMLIB=ON -DRAGTIME_BUILD_IMAGE_LIBS=ON
     cmake --build build-macos --parallel
