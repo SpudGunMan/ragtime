@@ -128,7 +128,8 @@ FakeHost::FakeHost(FakeAir& air, int groupPort, int kissPort, int commandPort) :
 {
     epochMs_ = nowMs();
     kiss_.listener = listenOn(kissPort);
-    if (kiss_.listener < 0) throw std::runtime_error("fake host: no KISS port");
+    if (kiss_.listener < 0)
+        throw std::runtime_error(kissPort != 0 ? "fake host: KISS port taken" : "fake host: no KISS port");
     kissPort_ = boundPort(kiss_.listener);
 
     // The data port is the command port + 1, so the two are taken together.
