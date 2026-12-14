@@ -375,3 +375,43 @@ Run after every phase (and in full before merging `dev/fm_support` → `main`):
 | **FM Bench Smoke Test** | `build/tests/ragtime_fake_air --fm --rig 4532 --rig-fm --loss 10` + `DISPLAY=:91 build/app/ragtime --config /tmp/fm.conf` | Connects as FM; bar shows `Narrow` switch & `145.050 MHz · PKTFM`; Auto ALC disabled; Gearshift plots `f55`/`f108` up to 25k+ bps on `Static`/`Flutter`/`Mobile`/`Worst`; Ear opens at 8 kHz with `f55`/`f108` passbands & no SSB filter bar; session file fills >29 KB bursts; FM Roll Call & `PING` succeed. |
 | **HF Regression Bench** | `build/tests/ragtime_fake_air --rig 4532` + `DISPLAY=:91 build/app/ragtime --config /tmp/hf.conf` | Bar shows `500 Hz`; Auto ALC works; Gearshift shows HF 200/500/1.2k/2.4k & Calm/Good/Poor/Disturbed; Ear opens at 4 kHz with SSB filter drag; HF `M PKTUSB 0` tune works. |
 | **Full CI Run (Before Merge to `main`)** | Manual dispatch of `.github/workflows/build.yml` on `dev/fm_support` | Ubuntu, GCC 16, Windows cross + Wine, macOS Silicon/Intel, and Android APK all green. |
+
+---
+
+## 6. Future FM Hand Ideas (Post-FM-5, Needs Data2G Coordination)
+
+Jesse Forkum's `fm-hand-slots` work (merged into `arodland/Data2G@master`) solves FM capture by turning Hand channels into 1.5 s time slots (0.66 s 100 Bd 8-FSK, up to 64 slots = 96 s). To avoid birthday-paradox collisions in one shot, a net needs $m \approx 2\text{–}3N$ slots, which makes large FM roll calls long.
+
+### 6.1 Practical Candidates for Future FM Hand Modes (Every Radio + Repeaters)
+
+These work with **ordinary hard-limited FM radios** (1200/9600 ports, HTs) **and through FM repeaters**, and align cleanly with Ragtime's `RollCall` / `HAND LISTEN` model:
+
+1. **Capture-Peeling (Multi-Round Short-Slot ALOHA):**
+   - Data2G's FM simulator already shows that when two stations collide in one slot with ≥ 3 dB power separation, **the stronger station decodes 20/20 (100%)**. Instead of fighting capture, use it as a free power-domain separator:
+   - Run a **short Round 1** (e.g. 8–12 slots, ~12–18 s — or even shorter if Data2G adds a faster ~150–250 ms FM Hand waveform for high-SNR FM). The strongest station in each colliding slot wins capture and decodes on Pass 1.
+   - Net control broadcasts a compact exclusion list (short hashes / Bloom filter of stations just copied: *"you're in, hold off"*) and opens a tiny **Round 2** (e.g. 4–6 slots) for anyone missed. With the strong stations off the air, weaker stations that were buried under capture now have clean slots and decode cleanly.
+   - Cuts a 20-station FM roll call from ~96 s down to ~20–25 s without needing a 64-slot blind window.
+2. **Residual-Beat "Ghost Detection" Inside Decoded Slots:**
+   - For two co-channel FM signals ($S_1$ stronger, $S_2$ weaker with amplitude ratio $r = A_2/A_1 < 1$, relative phase $\theta(t) = \Delta\omega\,t + \phi_2(t) - \phi_1(t)$), the exact hard-limited discriminator output is:
+     $$\dot{\Psi}(t) = \omega_1 + \dot{\phi}_1(t) + \underbrace{\frac{r^2 + r\cos\theta(t)}{1 + 2r\cos\theta(t) + r^2}\,\dot{\theta}(t)}_{\epsilon(t)}$$
+   - Even when Station 1 decodes cleanly with zero bit errors, subtracting its reconstructed audio $\hat{\dot{\phi}}_1(t)$ leaves $\epsilon(t)$: correlated beat tones and capture-click spikes (excess non-Gaussian MER) whenever a weaker Station 2 was buried underneath.
+   - If `data2g-host-fm` reports a `ghost=1` / excess-residual flag on `HAND c ...` (or an empty slot with high carrier/beat energy), Ragtime knows *for certain* whether a hidden station collided — so it triggers Capture-Peeling Round 2 **only when ghosts are detected**, and finishes in one fast round whenever all slots are clean.
+
+### 6.2 Mad Scientist Ideas *(Experimental / For Fun Only — Not Scheduled for Implementation)*
+
+> [!NOTE]
+> Marked clearly as **Mad Scientist** DSP/RF thought experiments — fun physics to prototype in a simulation script someday, **not** part of the `dev/fm_support` implementation phases above.
+
+- **🧪 Post-Discriminator Subcarrier Peel (Decoding Station 2 Out of a Hard-Limited Discriminator!):**
+  - Expanding the capture residual gives $\epsilon(t) = \frac{d}{dt}\!\left[r\sin\theta(t) - \frac{r^2}{2}\sin 2\theta(t) + \cdots\right]$.
+  - After decoding Station 1 and subtracting $\hat{\dot{\phi}}_1(t)$, **integrate** $\epsilon(t)$ in time to undo $d/dt$ (also suppressing $f^2$ discriminator noise by −6 dB/octave): $y(t) \approx r\sin(\Delta\omega\,t + \phi_2(t) - \phi_1(t))$.
+  - If $|\Delta f|$ exceeds the Hand's audio bandwidth (e.g. 2–3.5 kHz deliberate CAT micro-offset or natural 70 cm crystal offset, over a flat/9600 RX path), the sidebands don't fold over DC: Hilbert-extracting $r e^{j(\Delta\omega\,t + \phi_2 - \phi_1)}$, multiplying by $e^{+j\hat{\phi}_1(t)}$, and differentiating phase recovers **Station 2's audio even 15–20 dB under Station 1** — and the weaker $r$ is, the *more linear* the $r\sin\theta$ term becomes! *(Simplex + flat/9600 path only; won't survive a 3 kHz repeater filter.)*
+- **🧪 Linear USB-IF / SDR Receiver = Zero Capture (RF-Domain SIC & Sub-Channel FDM):**
+  - Capture happens in the **hard limiter**, not in RF. On radios with pre-limiter USB IF (IC-9700, TH-D75 — Data2G's M10 plan) or a cheap RTL-SDR net-control receiver, the 15–17 kHz IF is a linear sum of carriers:
+    - **RF-SIC:** Decode the strongest Hand, fit $(A_1, \omega_1, \varphi_0)$ and subtract its complex RF envelope directly from IF, uncovering Station 2 even at $\Delta f = 0\text{ Hz}$ and −20 dB; repeat iteratively.
+    - **Sub-Channel FM-FDM:** With CAT, 5–8 stations simultaneously key low-deviation (±400 Hz) Hands offset by ±1, ±3, ±5 kHz inside one 15 kHz FM channel → 0.66 s simultaneous roll call with zero time slots. *(Simplex only.)*
+- **🧪 2-Copy Coded Slotted ALOHA (CRDSA) with Capture:**
+  - Each station transmits 2 short Hands in 2 pseudo-random slots inside a small frame (~10 short slots). Capture lets strong stations win collisions while weak stations survive via their second copy; paired with linear IF, decoding a copy in slot $b$ cancels its twin out of slot $a$ in a chain reaction (>80% slot efficiency).
+- **🧪 Rayleigh-Fading / Linear-PA "Capture-Flip" Fountain Hands:**
+  - On mobile FM flutter (or linear all-mode rigs like IC-9700 / FT-991A slowly breathing RF envelope), the instantaneous ratio $A_2(t)/A_1(t)$ crosses 1 repeatedly during a single overlapping burst, flipping discriminator capture back and forth between stations. Splitting a Hand into tiny erasure-coded fountain fragments could theoretically recover **both** overlapping stations from the same slot — one from the peaks and one from the troughs! *(Does not apply to static saturated Class-C FM PAs.)*
+
