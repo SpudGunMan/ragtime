@@ -65,20 +65,30 @@ void drain(wxInputStream* in, bool (wxProcess::*available)() const, wxProcess* p
            Fn line)
 {
     if (in == nullptr) return;
-    // A plugin that writes without end doesn't keep the window.
-    for (size_t n = 0; n < 4 * 1024 * 1024 && (process->*available)(); n++)
+    // A read takes what the pipe holds, up to the buffer, and never waits
+    // once something is there: a byte at a time, a painted layer's frames
+    // cost a system call or two a byte. A plugin that writes without end
+    // doesn't keep the window.
+    char buffer[16384];
+    for (size_t n = 0; n < 4 * 1024 * 1024 && (process->*available)();)
     {
-        int c = in->GetC();
-        if (in->LastRead() == 0) break;
-        if (c == '\n')
+        in->Read(buffer, sizeof buffer);
+        size_t got = in->LastRead();
+        if (got == 0) break;
+        n += got;
+        for (size_t i = 0; i < got; i++)
         {
-            if (!partial.empty() && partial.back() == '\r') partial.pop_back();
-            line(partial);
-            partial.clear();
-        }
-        else if (partial.size() < 8 * 1024 * 1024)
-        {
-            partial.push_back((char)c);
+            char c = buffer[i];
+            if (c == '\n')
+            {
+                if (!partial.empty() && partial.back() == '\r') partial.pop_back();
+                line(partial);
+                partial.clear();
+            }
+            else if (partial.size() < 8 * 1024 * 1024)
+            {
+                partial.push_back(c);
+            }
         }
     }
 }
@@ -100,7 +110,7 @@ PluginHost::PluginHost(Hooks hooks)
             tick();
             return;
         }
-        if (tabs_ == nullptr || !tabs_->any())
+        if ((tabs_ == nullptr || !tabs_->any()) && !paintsGlobus())
         {
             pump_.Stop();
             return;
@@ -385,9 +395,14 @@ plugin::Link::Callbacks PluginHost::callbacksFor(Plugin& p)
     };
     cb.globusChanged = [this]() {
         if (hooks_.globusChanged) hooks_.globusChanged();
+        // A painted layer's frames come back quickly, as a tab's paints do.
+        if (paintsGlobus() && !pump_.IsRunning()) pump_.Start(PUMP_MS);
     };
     // Tabs: to the notebook, with the plugin's id.
     std::string id = p.manifest.id;
+    cb.globusPainted = [this, id](const std::string& layer, std::vector<plugin::PaintOp> ops) {
+        if (hooks_.globusPainted) hooks_.globusPainted(id, layer, std::move(ops));
+    };
     cb.tabChanged = [this, id](const std::string& tab, const plugin::TabLayout& layout, bool opened, bool focus) {
         if (tabs_ != nullptr) tabs_->changed(id, tab, layout, opened, focus);
         if (tabs_ != nullptr && !pump_.IsRunning()) pump_.Start(PUMP_MS);
@@ -881,6 +896,24 @@ plugin::GlobusSpot withMark(plugin::GlobusSpot spot, const std::string& id, cons
 }
 
 } // namespace
+
+bool PluginHost::paintsGlobus() const
+{
+    for (const auto& p : plugins_)
+    {
+        if (p->process == nullptr || !p->link || !p->link->started()) continue;
+        for (const plugin::GlobusLayer& layer : p->link->globusLayers().all())
+            if (layer.painted) return true;
+    }
+    return false;
+}
+
+bool PluginHost::paintGlobus(const std::string& id, const std::string& layer, const plugin::GlobusFrame& frame)
+{
+    Plugin* p = find(id);
+    if (p == nullptr || p->process == nullptr || !p->link || p->state == State::Stopping) return false;
+    return p->link->paintGlobus(layer, frame, HostConnection::nowMs());
+}
 
 void PluginHost::globusClicked(const plugin::GlobusSpot& spot, const GlobusMarks& marks)
 {

@@ -493,6 +493,15 @@ it, `ragtime --plugin plugins/python/telautograph` runs it for that run
 only. [docs/PLUGINS.md](docs/PLUGINS.md) is the
 plugin API, for writing one.
 
+For the season there is Snow Globus
+([plugins/python/snow_globus](plugins/python/snow_globus/README.md)): a
+random string of Christmas lights thrown over the globe, glowing
+brighter on the night side, and snow falling from high above it. Wave
+the pointer through the snow to stir it, and spin the globe to swirl
+it; the globe's right-click menu shakes it like a snow globe or throws
+a new string of lights. Nothing of it goes on the air. Install it as
+any plugin, or try it with `ragtime --plugin plugins/python/snow_globus`.
+
 ## Frequencies
 
 Where to try Ragtime under Part 97: places in the US HF data segments

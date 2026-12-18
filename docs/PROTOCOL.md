@@ -1580,6 +1580,7 @@ request to this table.
 | 2 | Pixel QSO | https://github.com/tcarwash/pixelqso |
 | 3 | Telautograph (the whiteboard) | this repository, `plugins/python/telautograph/` |
 | 4 | Tic-tac-toe (the bench's game, PLUGINS.md "The bench's game") | this repository, `tests/TicTacToe.h` |
+| 5 | Snow Globus (Christmas lights and snow on Globus; sends nothing) | this repository, `plugins/python/snow_globus/` |
 | `0xF000` to `0xFFFE` | for trying things out, never in a released plugin (`0xF000`: the Hello example, `plugins/python/examples/hello/`) | |
 | `0xFFFF` | never sent | |
 

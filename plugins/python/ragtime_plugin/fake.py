@@ -380,6 +380,7 @@ class FakeRagtime:
             "tabs": True,
             "cards": True,
             "globus": True,
+            "globus_paint": True,
             "theme": self._theme_value(),
         })
         self.notify("transport", self.transport())
@@ -519,6 +520,8 @@ class FakeRagtime:
 
     def _globus_layer(self, rid, p):
         why = globus.check_layer(p)
+        if not why and "paint" in p:
+            p = dict(p, marks=[])
         if not why:
             others = [l for k, l in self.globus_layers.items() if k != p["layer"]]
             if p["layer"] not in self.globus_layers and len(self.globus_layers) >= globus.MAX_LAYERS:
@@ -768,6 +771,31 @@ class FakeRagtime:
         answer = self.answers.pop(rid, None)
         assert answer is not None, "the plugin didn't answer the paint"
         assert "ops" in answer, "the paint failed: %r" % (answer,)
+        why = check_ops(answer["ops"])
+        assert why is None, why
+        return answer["ops"]
+
+    def globus_paint(self, layer, width=320, height=320, radius=140.0, right=(0.0, 1.0, 0.0), up=(0.0, 0.0, 1.0),
+                     out=(1.0, 0.0, 0.0), sun=(0.0, 0.0), pointer=None, held=False, ms=None, scale=1.0):
+        """Ask the plugin for a frame of its painted layer on Globus, as
+        Ragtime does as the globe turns: the globe radius pixels across,
+        turned so that `right`, `up` and `out` are the earth directions
+        pointing right, up and out of the screen; `pointer` (x, y) or None.
+        Returns the ops, checked as Ragtime checks them."""
+        assert layer in self.globus_layers, "no layer %r" % layer
+        assert "paint" in self.globus_layers[layer], "layer %r isn't painted" % layer
+        p = {"layer": layer, "width": width, "height": height, "scale": scale, "radius": radius,
+             "right": list(right), "up": list(up), "out": list(out),
+             "sun": {"lat": sun[0], "lon": sun[1]}, "held": bool(held),
+             "ms": int(self.clock.now * 1000) if ms is None else int(ms), "theme": self._theme_value()}
+        if pointer is not None:
+            p["pointer"] = {"x": pointer[0], "y": pointer[1]}
+        rid = self.request("globus.paint", p)
+        self.pump()
+        answer = self.answers.pop(rid, None)
+        assert answer is not None, "the plugin didn't answer the paint"
+        assert "ops" in answer, "the paint failed: %r" % (answer,)
+        assert len(answer["ops"]) <= globus.MAX_PAINT_OPS, "more than %d ops" % globus.MAX_PAINT_OPS
         why = check_ops(answer["ops"])
         assert why is None, why
         return answer["ops"]
