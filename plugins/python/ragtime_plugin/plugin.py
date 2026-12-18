@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 
+from .globus import GlobusCanvas
 from .tabs import Canvas, Key, Pointer, Theme
 
 API_VERSION = 1
@@ -505,6 +506,7 @@ class Plugin:
         self.has_tabs = False       # this Ragtime shows plugins' tabs: hello's answer says
         self.has_cards = False      # and cards in chat (chat.card)
         self.has_globus = False     # and layers, clicks, hover and a menu on Globus
+        self.has_globus_paint = False   # and painted layers there
         self.theme = Theme()        # light or dark: hello's answer and theme.changed say
         self.open_tabs = set()      # tabs opened and not closed since
         self.plugin_dir = os.environ.get("RAGTIME_PLUGIN_DIR") or os.getcwd()
@@ -596,6 +598,12 @@ class Plugin:
         (a `GlobusClick`, `off` when it left), after
         `globus_listen(hover=True)`."""
         return self._register("globus_hover", fn)
+
+    def on_globus_paint(self, fn):
+        """fn(canvas): paint a frame of a painted layer on Globus
+        (`globus_painted_layer`) on a `globus.GlobusCanvas`, whose `layer`
+        says which."""
+        return self._register("globus_paint", fn)
 
     def on_globus_menu(self, fn):
         """fn(item, click): an item of `set_globus_menu` picked on the
@@ -816,6 +824,8 @@ class Plugin:
             self.stop()
         elif method == "tab.paint":
             self._paint(item)
+        elif method == "globus.paint":
+            self._globus_paint(item)
         else:
             self._reply(item["id"], error=(METHOD_NOT_FOUND, "no such method: %s" % method))
 
@@ -829,6 +839,19 @@ class Plugin:
                 fn(canvas)
             except Exception as e:
                 self._report("paint", e)
+                self._reply(item["id"], error=(INTERNAL_ERROR, "paint failed: %r" % (e,)))
+                return
+        self._reply(item["id"], {"ops": canvas.ops})
+
+    def _globus_paint(self, item):
+        p = item.get("params") or {}
+        theme = Theme(p["theme"]) if isinstance(p.get("theme"), dict) else self.theme
+        canvas = GlobusCanvas(p, theme)
+        for fn in list(self._handlers.get("globus_paint", ())):
+            try:
+                fn(canvas)
+            except Exception as e:
+                self._report("globus paint", e)
                 self._reply(item["id"], error=(INTERNAL_ERROR, "paint failed: %r" % (e,)))
                 return
         self._reply(item["id"], {"ops": canvas.ops})
@@ -849,6 +872,7 @@ class Plugin:
         self.has_tabs = bool(result.get("tabs", False))
         self.has_cards = bool(result.get("cards", False))
         self.has_globus = bool(result.get("globus", False))
+        self.has_globus_paint = bool(result.get("globus_paint", False))
         if isinstance(result.get("theme"), dict):
             self.theme = Theme(result["theme"])
         self.ready = True
@@ -1159,6 +1183,15 @@ class Plugin:
         plugin hear every click on the globe (`on_globus_click`)."""
         params = {"layer": layer, "title": title, "marks": list(marks), "visible": bool(visible),
                   "clicks": bool(clicks)}
+        self.request("globus.layer", params, on_result)
+
+    def globus_painted_layer(self, layer, title, fps=20, above=False, visible=True, on_result=None):
+        """A layer on Globus the plugin paints itself, frame by frame
+        (`on_globus_paint`): fps frames a second (1 to 30), and whenever
+        the globe moves. Above, it goes over Ragtime's own marks, as a sky;
+        else over the land and under them, as marks do."""
+        params = {"layer": layer, "title": title, "visible": bool(visible),
+                  "paint": {"fps": int(fps), "above": bool(above)}}
         self.request("globus.layer", params, on_result)
 
     def globus_remove(self, layer):

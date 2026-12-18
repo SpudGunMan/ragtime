@@ -53,6 +53,12 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} -B -m unittest discover -b -s tests
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/plugins/python/telautograph)
     set_tests_properties(ragtime_telautograph_test PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    # Snow Globus, the Christmas lights and snow on Globus: the strand, the
+    # snow's physics and its painted layers, with no window.
+    add_test(NAME ragtime_snow_globus_test
+        COMMAND ${Python3_EXECUTABLE} -B -m unittest discover -b -s tests
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/plugins/python/snow_globus)
+    set_tests_properties(ragtime_snow_globus_test PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
     if(UNIX)
         ragtime_test(ragtime_plugin_python_test PluginPythonTest.cpp)
         target_compile_definitions(ragtime_plugin_python_test PRIVATE

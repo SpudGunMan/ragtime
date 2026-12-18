@@ -35,7 +35,11 @@ class wxGraphicsContext;
 // pointer shows in the lower right corner.
 //
 // Plugins draw on it too (docs/PLUGINS.md, "Globus"): their layers go over
-// the land and the sunlight and under the path and the dots. A click (a
+// the land and the sunlight and under the path and the dots. A painted
+// layer the plugin paints itself, frame by frame, in the window's pixels:
+// asked for a frame as often as it wants and whenever the globe moves, and
+// told the globe's attitude, zoom and the pointer; one that is "above" goes
+// over the path and the dots, as a sky. A click (a
 // press and release with the globe not turned between), the pointer
 // moving over it and a right-click are handed up with where on the earth
 // they are, the station's dot there and each plugin's mark there.
@@ -99,6 +103,20 @@ public:
     // The moment the globe is lit for, in seconds since 1970 UTC.
     void setTime(std::int64_t unixSeconds);
 
+    // Painted layers (docs/PLUGINS.md, "Painted layers"). askPaint asks a
+    // plugin for a frame of one, false when none was asked (one is out
+    // still); the frame comes back to layerPainted, and replay draws it.
+    using PaintAsker = std::function<bool(const std::string& plugin, const std::string& layer,
+                                          const ragtime::plugin::GlobusFrame& frame)>;
+    using PaintReplay = std::function<void(wxGraphicsContext* gc, const std::string& plugin,
+                                           const std::vector<ragtime::plugin::PaintOp>& ops)>;
+    void onPaintLayer(PaintAsker ask, PaintReplay replay)
+    {
+        askPaint_ = std::move(ask);
+        replay_ = std::move(replay);
+    }
+    void layerPainted(const std::string& plugin, const std::string& layer, std::vector<ragtime::plugin::PaintOp> ops);
+
     wxSize DoGetBestClientSize() const override;
 
 private:
@@ -122,7 +140,13 @@ private:
     // The plugins' marks as the view shows them, worked out again when the
     // view or the layers change.
     const std::vector<std::vector<ragtime::plugin::MarkOnScreen>>& marksOnScreen(const ragtime::globus::View& view);
-    void drawPluginLayers(wxGraphicsContext* gc, const ragtime::globus::View& view);
+    // Marks, and painted layers' frames: those under Ragtime's own marks,
+    // or above them.
+    void drawPluginLayers(wxGraphicsContext* gc, const ragtime::globus::View& view, bool above);
+    // Asks the painted layers due a frame for one: how many were asked.
+    int askPaints();
+    // The painted layers' clock, at the fastest of them.
+    void restartPaintClock();
     void drawTip(wxGraphicsContext* gc);
 
     // The locator under the pointer as the globe is now, or "" off it.
@@ -142,6 +166,11 @@ private:
     void pointer(const wxMouseEvent& event, double& x, double& y) const;
 
     const wxBitmap& lighting(const ragtime::globus::View& view, double scale);
+    // The sea, the land, the sunlight and the lines.
+    void drawEarth(wxGraphicsContext* gc, const ragtime::globus::View& view);
+    // The same as a picture, made again when the view, the sun, the size
+    // or the pane's colour changes.
+    const wxBitmap& earthPicture(const ragtime::globus::View& view);
 
     ragtime::globus::Window window_;
     ragtime::globus::Zoom zoom_;
@@ -169,6 +198,25 @@ private:
     ragtime::globus::View drawnView_;
     ragtime::globus::Window drawnWindow_;
     bool drawnFresh_ = false;
+
+    // Painted layers: each one's last frame, and when and for what view
+    // it was last asked for one.
+    struct Painting
+    {
+        std::vector<ragtime::plugin::PaintOp> ops;
+        bool asked = false;
+        std::uint64_t askedMs = 0;
+        ragtime::globus::View askedView;
+        ragtime::globus::Window askedWindow;
+    };
+    std::map<std::pair<std::string, std::string>, Painting> paintings_;    // (plugin, layer)
+    PaintAsker askPaint_;
+    PaintReplay replay_;
+    wxTimer paintTimer_;
+    int paintEveryMs_ = 0;
+    // Frames asked as the globe moved, not yet back: the globe is drawn
+    // when they are, so what is painted on it keeps up with it.
+    int awaiting_ = 0;
 
     std::function<void(const Pointer&)> onClick_;
     std::function<void(const Pointer&)> onHover_;
@@ -202,6 +250,13 @@ private:
     ragtime::globus::LatLon lightingSun_;
     double lightingScale_ = 0.0;
     ragtime::globus::Window lightingWindow_;
+
+    wxBitmap earthBitmap_;
+    ragtime::globus::View earthView_;
+    ragtime::globus::LatLon earthSun_;
+    double earthScale_ = 0.0;
+    ragtime::globus::Window earthWindow_;
+    wxColour earthBackground_;
 
     wxTimer timer_;
     long long lastTickMs_ = 0;

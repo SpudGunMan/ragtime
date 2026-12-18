@@ -377,6 +377,12 @@ void Link::handleAnswer(const Message& m)
         painted(id, m, lastNowMs_);
         return;
     }
+    if (globusPaintAsked_.count(id) != 0)
+    {
+        pending_.erase(id);
+        globusPainted(id, m);
+        return;
+    }
     auto it = pending_.find(id);
     if (it == pending_.end()) return;
     std::string method = it->second;
@@ -458,8 +464,10 @@ void Link::hello(const Message& m)
     // It has tabs and cards (docs/PLUGINS.md, "Tabs", "Cards in chat").
     r.set("tabs", json::Value::of(true));
     r.set("cards", json::Value::of(true));
-    // Layers, clicks, hover and menu items on Globus (docs/PLUGINS.md, "Globus").
+    // Layers, clicks, hover and menu items on Globus (docs/PLUGINS.md, "Globus"),
+    // and painted layers ("Painted layers").
     r.set("globus", json::Value::of(true));
+    r.set("globus_paint", json::Value::of(true));
     r.set("theme", themeValue(theme_));
     answer(m.id, r);
 }
@@ -619,11 +627,19 @@ void Link::globusMethod(const Message& m)
     if (m.method == "globus.layer")
     {
         GlobusLayer layer;
-        if (!parseGlobusLayer(m.params, layer, why) || !globus_.set(std::move(layer), why))
+        bool painted = false;
+        std::string id;
+        if (parseGlobusLayer(m.params, layer, why))
+        {
+            painted = layer.painted;
+            id = layer.id;
+        }
+        if (id.empty() || !globus_.set(std::move(layer), why))
         {
             refuse(m.id, INVALID_PARAMS, why);
             return;
         }
+        if (!painted) forgetGlobusPaint(id);
     }
     else if (m.method == "globus.remove")
     {
@@ -634,6 +650,7 @@ void Link::globusMethod(const Message& m)
             return;
         }
         globus_.remove(*layer);
+        forgetGlobusPaint(*layer);
     }
     else if (m.method == "globus.listen")
     {
@@ -740,6 +757,57 @@ void Link::globusMenuInvoked(const std::string& item, const GlobusSpot& spot, ui
     putSpot(v, spot);
     notify("menu.invoked", v);
     setConditions(conditions_, mode_, nowMs);
+}
+
+bool Link::paintGlobus(const std::string& layer, const GlobusFrame& frame, uint64_t nowMs)
+{
+    if (!started_ || stopping_) return false;
+    const GlobusLayer* l = globus_.find(layer);
+    if (l == nullptr || !l->painted) return false;
+    auto out = globusPaints_.find(layer);
+    if (out != globusPaints_.end() && out->second.first != 0)
+    {
+        if (nowMs - out->second.second < PAINT_WAIT_MS) return false;
+        globusPaintAsked_.erase(out->second.first);
+    }
+    json::Value v = globusFrameValue(layer, frame);
+    v.set("theme", themeValue(theme_));
+    uint64_t id = request("globus.paint", v);
+    globusPaints_[layer] = {id, nowMs};
+    globusPaintAsked_[id] = layer;
+    return true;
+}
+
+void Link::globusPainted(uint64_t id, const Message& m)
+{
+    auto asked = globusPaintAsked_.find(id);
+    std::string layer = asked->second;
+    globusPaintAsked_.erase(asked);
+    auto out = globusPaints_.find(layer);
+    if (out == globusPaints_.end() || out->second.first != id) return;     // the layer went meanwhile
+    out->second.first = 0;
+    std::vector<PaintOp> ops;
+    if (m.kind == Message::Kind::Error)
+    {
+        problem_ = "its paint of the globe's " + layer + " failed: " + m.errorMessage;
+    }
+    else
+    {
+        const json::Value* list = m.result.isObject() ? m.result.arrayAt("ops") : nullptr;
+        std::string error;
+        if (list == nullptr) problem_ = "its paint of the globe's " + layer + " gave no ops";
+        else if (!parsePaint(*list, ops, error, MAX_GLOBUS_PAINT_OPS))
+            problem_ = "its paint of the globe's " + layer + ": " + error;
+    }
+    if (callbacks_.globusPainted) callbacks_.globusPainted(layer, std::move(ops));
+}
+
+void Link::forgetGlobusPaint(const std::string& layer)
+{
+    auto out = globusPaints_.find(layer);
+    if (out == globusPaints_.end()) return;
+    if (out->second.first != 0) globusPaintAsked_.erase(out->second.first);
+    globusPaints_.erase(out);
 }
 
 void Link::chatNote(const Message& m, uint64_t nowMs)

@@ -1,8 +1,8 @@
 // Plugins on Globus (docs/PLUGINS.md, "Globus"): layers read and checked
 // with their limits, the marks' shapes on the earth and on the screen, which
 // mark the pointer is on, the hover gate, and the link's globus.* methods,
-// globus.clicked, globus.hover and the globe's menu.invoked, played against
-// a pretend plugin.
+// globus.clicked, globus.hover and the globe's menu.invoked, and painted
+// layers' frames (globus.paint), played against a pretend plugin.
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -459,6 +459,110 @@ void testLink()
     CHECK(p.refused(12) == -32601);
 }
 
+// The id of the last request Ragtime made of the plugin with this method.
+double lastRequest(const Plugin& p, const std::string& method)
+{
+    double id = -1;
+    for (const json::Value& v : p.got)
+    {
+        const std::string* m = v.stringAt("method");
+        if (m != nullptr && *m == method && v.numberAt("id")) id = *v.numberAt("id");
+    }
+    return id;
+}
+
+void testPaintedLayers()
+{
+    // Read: a paint object, no marks, fps 1 to 30.
+    GlobusLayer layer;
+    std::string why;
+    CHECK(parseGlobusLayer(parsed(R"({"layer":"snow","title":"Snow","paint":{"fps":25,"above":true}})"), layer, why));
+    CHECK(layer.painted && layer.fps == 25 && layer.above && layer.marks.empty());
+    CHECK(parseGlobusLayer(parsed(R"({"layer":"lights","title":"Lights","paint":{},"marks":[]})"), layer, why));
+    CHECK(layer.painted && layer.fps == DEFAULT_PAINT_FPS && !layer.above);
+    CHECK(!parseGlobusLayer(parsed(R"({"layer":"x","title":"X","paint":{"fps":31}})"), layer, why));
+    CHECK(!parseGlobusLayer(parsed(R"({"layer":"x","title":"X","paint":{"fps":2.5}})"), layer, why));
+    CHECK(!parseGlobusLayer(parsed(R"({"layer":"x","title":"X","paint":{"above":1}})"), layer, why));
+    CHECK(!parseGlobusLayer(parsed(R"({"layer":"x","title":"X","paint":true})"), layer, why));
+    CHECK(!parseGlobusLayer(
+        parsed(R"({"layer":"x","title":"X","paint":{},"marks":[{"kind":"point","at":{"locator":"FN31"}}]})"), layer,
+        why));
+    CHECK(why == "a painted layer has no marks");
+
+    uint64_t now = T0;
+    Plugin p;
+    std::vector<std::pair<std::string, size_t>> painted;    // layer, ops
+    Link::Callbacks cb = p.callbacks();
+    cb.globusPainted = [&](const std::string& l, std::vector<PaintOp> ops) { painted.push_back({l, ops.size()}); };
+    Link link(manifest(), cb);
+    start(link, now);
+    const json::Value* hello = p.answer(1);
+    CHECK(hello != nullptr && hello->boolAt("globus_paint") && *hello->boolAt("globus_paint"));
+
+    GlobusFrame frame;
+    frame.width = 320;
+    frame.height = 300;
+    frame.view = lookingDown({45.0, -122.0}, 140.0);
+    frame.sun = {-23.4, 10.0};
+    frame.pointerIn = true;
+    frame.x = 100;
+    frame.y = 50;
+    frame.ms = 12345;
+    // No such layer, or one of marks: nothing is asked.
+    CHECK(!link.paintGlobus("snow", frame, now));
+    request(link, 2, "globus.layer", R"({"layer":"marks","title":"Marks","marks":[]})", now);
+    CHECK(!link.paintGlobus("marks", frame, now));
+    request(link, 3, "globus.layer", R"({"layer":"snow","title":"Snow","paint":{"fps":25,"above":true}})", now);
+    CHECK(p.answer(3) != nullptr && link.globusLayers().all().size() == 2);
+
+    CHECK(link.paintGlobus("snow", frame, now));
+    std::vector<const json::Value*> asked = p.all("globus.paint");
+    CHECK(asked.size() == 1);
+    if (asked.size() == 1)
+    {
+        const json::Value* f = asked[0];
+        CHECK(*f->stringAt("layer") == "snow" && *f->numberAt("width") == 320 && *f->numberAt("height") == 300);
+        CHECK(*f->numberAt("radius") == 140 && *f->numberAt("ms") == 12345 && !*f->boolAt("held"));
+        const json::Value* out = f->arrayAt("out");
+        CHECK(out != nullptr && out->items.size() == 3);
+        if (out != nullptr && out->items.size() == 3)
+        {
+            globus::Vec3 o = globus::toVector({45.0, -122.0});
+            CHECK(std::fabs(out->items[0].number - o.x) < 1e-9 && std::fabs(out->items[2].number - o.z) < 1e-9);
+        }
+        CHECK(*f->objectAt("sun")->numberAt("lat") == -23.4);
+        CHECK(*f->objectAt("pointer")->numberAt("x") == 100 && *f->objectAt("pointer")->numberAt("y") == 50);
+        CHECK(f->objectAt("theme") != nullptr);
+    }
+    // One frame of a layer out at a time.
+    CHECK(!link.paintGlobus("snow", frame, now + 40));
+    double id = lastRequest(p, "globus.paint");
+    link.onLine("{\"jsonrpc\":\"2.0\",\"id\":" + std::to_string((int)id) +
+                    R"(,"result":{"ops":[["brush","#ffffff"],["ellipse",10,10,3,3]]}})",
+                now + 50);
+    CHECK(painted.size() == 1 && painted[0].first == "snow" && painted[0].second == 2);
+    // The pointer gone: no pointer in the frame.
+    frame.pointerIn = false;
+    CHECK(link.paintGlobus("snow", frame, now + 60));
+    asked = p.all("globus.paint");
+    CHECK(asked.size() == 2 && asked[1]->member("pointer") == nullptr);
+    // An answer never comes: asked again after PAINT_WAIT_MS.
+    CHECK(!link.paintGlobus("snow", frame, now + 60 + PAINT_WAIT_MS - 1));
+    CHECK(link.paintGlobus("snow", frame, now + 60 + PAINT_WAIT_MS));
+    // Ops it won't take leave the layer empty and say why.
+    id = lastRequest(p, "globus.paint");
+    link.onLine("{\"jsonrpc\":\"2.0\",\"id\":" + std::to_string((int)id) + R"(,"result":{"ops":[["spline",1]]}})",
+                now + 6000);
+    CHECK(painted.size() == 2 && painted[1].second == 0 && !link.problem().empty());
+    // Removed while a frame is out: its answer is let go.
+    CHECK(link.paintGlobus("snow", frame, now + 6100));
+    id = lastRequest(p, "globus.paint");
+    request(link, 4, "globus.remove", R"({"layer":"snow"})", now + 6110);
+    link.onLine("{\"jsonrpc\":\"2.0\",\"id\":" + std::to_string((int)id) + R"(,"result":{"ops":[]}})", now + 6120);
+    CHECK(painted.size() == 2);
+    CHECK(!link.paintGlobus("snow", frame, now + 6130));
+}
+
 } // namespace
 
 int main()
@@ -469,5 +573,6 @@ int main()
     testOnScreen();
     testSpotsAndHover();
     testLink();
+    testPaintedLayers();
     return ragtime_test::finish();
 }

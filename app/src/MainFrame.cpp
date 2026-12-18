@@ -6251,6 +6251,10 @@ void MainFrame::setupPlugins()
             refreshGlobusLayers();
         });
     };
+    // A frame of a plugin's painted layer on the globe.
+    h.globusPainted = [this](const std::string& plugin, const std::string& layer, std::vector<plugin::PaintOp> ops) {
+        globus_->view()->layerPainted(plugin, layer, std::move(ops));
+    };
     plugins_ = std::make_unique<PluginHost>(std::move(h));
     // The globe's clicks, hover and menu, to the plugins.
     GlobusView* view = globus_->view();
@@ -6267,6 +6271,15 @@ void MainFrame::setupPlugins()
         return plugins_ ? plugins_->link(id) : nullptr;
     });
     plugins_->setTabs(pluginTabs_.get());
+    // Painted layers on the globe: frames asked of their plugins, and
+    // drawn as a tab's are.
+    view->onPaintLayer(
+        [this](const std::string& plugin, const std::string& layer, const plugin::GlobusFrame& frame) {
+            return plugins_ && plugins_->paintGlobus(plugin, layer, frame);
+        },
+        [this](wxGraphicsContext* gc, const std::string& plugin, const std::vector<plugin::PaintOp>& ops) {
+            if (pluginTabs_) pluginTabs_->replayOn(*gc, plugin, ops);
+        });
     pluginCards_ = std::make_unique<PluginCards>(pluginTabs_.get());
     broadcast_->pluginCards(
         [this](uint64_t row, bool picked, const wxWindow* list) {
