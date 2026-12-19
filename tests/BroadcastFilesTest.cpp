@@ -65,6 +65,10 @@ struct Station
         // off (testChatUnsealed).
         seals.setSealText(true);
         seals.setMode("qpsk-r1/3");
+        // A yielding burst waits the gap alone, with no random slots: the
+        // slots are drawn from the clock, which the tests before move on,
+        // so a test's timing would hang on how many ran before it.
+        link.setYieldSlots(1);
         chat.onItems([this](const std::vector<protocol::Record>& items, uint64_t burst, const std::string& mode,
                             uint64_t at) { seals.going(items, burst, mode, at); });
         chat.setDraftCheck([this](uint32_t seq, uint32_t time) { return seals.draft(seq, time); });
