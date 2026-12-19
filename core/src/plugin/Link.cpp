@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 
+#include "ragtime/globus/Globe.h"
 #include "ragtime/plugin/Base64.h"
 #include "ragtime/plugin/Room.h"
 #include "ragtime/plugin/Rpc.h"
@@ -124,7 +125,8 @@ json::Value Link::maxDataValue() const
 
 void Link::setStation(const Station& station)
 {
-    bool changed = station.call != station_.call || station.locator != station_.locator;
+    bool changed = station.call != station_.call || station.locator != station_.locator
+                   || station.reportLocator != station_.reportLocator;
     size_t oldBroadcast = maxBroadcast_;
     station_ = station;
     conditions_.callsign = station.call;
@@ -133,15 +135,19 @@ void Link::setStation(const Station& station)
     json::Value s = obj();
     s.set("call", json::Value::of(station_.call));
     s.set("locator", json::Value::of(station_.locator));
+    s.set("report_locator", json::Value::of(station_.reportLocator));
     notify("station", s);
-    if (maxBroadcast_ != oldBroadcast)
-    {
-        json::Value l = obj();
-        l.set("max_data", maxDataValue());
-        l.set("seals", json::Value::of(outbox_.seals()));
-        l.set("hands", json::Value::of(outbox_.hands()));
-        notify("limits", l);
-    }
+    if (maxBroadcast_ != oldBroadcast) notifyLimits();
+}
+
+void Link::notifyLimits()
+{
+    json::Value l = obj();
+    l.set("max_data", maxDataValue());
+    l.set("seals", json::Value::of(outbox_.seals()));
+    l.set("hands", json::Value::of(outbox_.hands()));
+    l.set("locator_override", json::Value::of(locatorOverride_));
+    notify("limits", l);
 }
 
 void Link::setTheme(const Theme& theme, uint64_t nowMs)
@@ -168,12 +174,7 @@ void Link::setSeals(bool may)
     may = may && manifest_.seals;
     if (may == outbox_.seals()) return;
     outbox_.setSeals(may);
-    if (!started_) return;
-    json::Value l = obj();
-    l.set("max_data", maxDataValue());
-    l.set("seals", json::Value::of(may));
-    l.set("hands", json::Value::of(outbox_.hands()));
-    notify("limits", l);
+    if (started_) notifyLimits();
 }
 
 void Link::setHands(bool may)
@@ -181,15 +182,29 @@ void Link::setHands(bool may)
     may = may && manifest_.hands;
     if (may == outbox_.hands()) return;
     outbox_.setHands(may);
-    if (!started_) return;
-    json::Value l = obj();
-    l.set("max_data", maxDataValue());
-    l.set("seals", json::Value::of(outbox_.seals()));
-    l.set("hands", json::Value::of(may));
-    notify("limits", l);
+    if (started_) notifyLimits();
 }
 
-json::Value Link::transportValue(uint64_t nowMs) const
+void Link::setLocatorOverride(bool may)
+{
+    may = may && manifest_.locator;
+    if (may == locatorOverride_) return;
+    locatorOverride_ = may;
+    if (started_) notifyLimits();
+}
+
+namespace
+{
+
+// Milliseconds as seconds, rounded up to a tenth.
+json::Value tenthsUp(uint64_t ms)
+{
+    return json::Value::of((double)((ms + 99) / 100) / 10.0);
+}
+
+} // namespace
+
+json::Value Link::transportValue(uint64_t nowMs, bool forChange) const
 {
     const Conditions& c = conditions_;
     bool hostUp = c.hostUp && !c.callsign.empty();
@@ -218,9 +233,30 @@ json::Value Link::transportValue(uint64_t nowMs) const
     v.set("session", s);
     json::Value budget = obj();
     budget.set("seconds_left", json::Value::of(std::floor(outbox_.secondsLeft(nowMs) * 10.0) / 10.0));
+    budget.set("limit_s", json::Value::of(outbox_.limits().seconds));
+    budget.set("used_s", json::Value::of(std::ceil(outbox_.secondsUsed(nowMs) * 10.0 - 1e-9) / 10.0));
     budget.set("window_s", json::Value::of((uint64_t)(outbox_.limits().windowMs / 1000)));
     double rate = outbox_.bytesPerSecond();
     if (rate > 0.0) budget.set("bytes_per_s", json::Value::of(std::floor(rate * 10.0) / 10.0));
+    if (outbox_.unrestricted()) budget.set("unrestricted", json::Value::of(true));
+    // The clocks count down with time alone. transport goes again when
+    // what they lead to happens (a spend falls out of the window, the
+    // override ends), not as they count, so the change key has, in
+    // their place, what would end them.
+    uint64_t promptedMs = outbox_.promptedLeftMs(nowMs);
+    if (forChange)
+    {
+        budget.set("spends", json::Value::of((uint64_t)outbox_.spends(nowMs)));
+        budget.set("override", json::Value::of(promptedMs > 0));
+    }
+    else
+    {
+        budget.set("next_refill_s", tenthsUp(outbox_.nextRefillMs(nowMs)));
+        budget.set("full_refill_s", tenthsUp(outbox_.fullRefillMs(nowMs)));
+        // Unrestricted, the override has no end: null.
+        if (outbox_.unrestricted()) budget.set("override_remaining_s", json::Value::null());
+        else budget.set("override_remaining_s", tenthsUp(promptedMs));
+    }
     v.set("budget", budget);
     return v;
 }
@@ -231,11 +267,10 @@ void Link::setConditions(const Conditions& conditions, const std::string& mode, 
     conditions_.callsign = station_.call;
     mode_ = mode;
     if (!started_) return;
-    json::Value t = transportValue(nowMs);
-    std::string text = json::write(t);
-    if (text == lastTransport_) return;
-    lastTransport_ = text;
-    notify("transport", t);
+    std::string key = json::write(transportValue(nowMs, true));
+    if (key == lastTransport_) return;
+    lastTransport_ = key;
+    notify("transport", transportValue(nowMs));
 }
 
 void Link::onLine(const std::string& line, uint64_t nowMs)
@@ -300,10 +335,12 @@ void Link::handleRequest(const Message& m, uint64_t nowMs)
     else if (m.method == "transport.get") answer(m.id, transportValue(nowMs));
     else if (m.method == "menu.set") menuSet(m, false);
     else if (m.method == "menu.set_for") menuSet(m, true);
+    else if (m.method == "menu.set_globus" || m.method.compare(0, 7, "globus.") == 0) globusMethod(m);
     else if (m.method == "chat.note") chatNote(m, nowMs);
     else if (m.method == "chat.card") chatCard(m, nowMs);
     else if (m.method == "session.request_call") requestCall(m);
     else if (m.method == "hands.raise") raiseHand(m, nowMs);
+    else if (m.method == "station.report_locator") reportLocator(m);
     else if (m.method == "operator.active")
     {
         outbox_.operatorActive(nowMs);
@@ -338,6 +375,12 @@ void Link::handleAnswer(const Message& m)
     {
         pending_.erase(id);
         painted(id, m, lastNowMs_);
+        return;
+    }
+    if (globusPaintAsked_.count(id) != 0)
+    {
+        pending_.erase(id);
+        globusPainted(id, m);
         return;
     }
     auto it = pending_.find(id);
@@ -416,9 +459,15 @@ void Link::hello(const Message& m)
     r.set("max_data", maxDataValue());
     r.set("seals", json::Value::of(outbox_.seals()));
     r.set("hands", json::Value::of(outbox_.hands()));
+    r.set("locator_override", json::Value::of(locatorOverride_));
+    r.set("report_locator", json::Value::of(station_.reportLocator));
     // It has tabs and cards (docs/PLUGINS.md, "Tabs", "Cards in chat").
     r.set("tabs", json::Value::of(true));
     r.set("cards", json::Value::of(true));
+    // Layers, clicks, hover and menu items on Globus (docs/PLUGINS.md, "Globus"),
+    // and painted layers ("Painted layers").
+    r.set("globus", json::Value::of(true));
+    r.set("globus_paint", json::Value::of(true));
     r.set("theme", themeValue(theme_));
     answer(m.id, r);
 }
@@ -572,6 +621,195 @@ void Link::menuSet(const Message& m, bool forStation)
     if (callbacks_.menuChanged) callbacks_.menuChanged();
 }
 
+void Link::globusMethod(const Message& m)
+{
+    std::string why;
+    if (m.method == "globus.layer")
+    {
+        GlobusLayer layer;
+        bool painted = false;
+        std::string id;
+        if (parseGlobusLayer(m.params, layer, why))
+        {
+            painted = layer.painted;
+            id = layer.id;
+        }
+        if (id.empty() || !globus_.set(std::move(layer), why))
+        {
+            refuse(m.id, INVALID_PARAMS, why);
+            return;
+        }
+        if (!painted) forgetGlobusPaint(id);
+    }
+    else if (m.method == "globus.remove")
+    {
+        const std::string* layer = m.params.stringAt("layer");
+        if (layer == nullptr)
+        {
+            refuse(m.id, INVALID_PARAMS, "layer missing");
+            return;
+        }
+        globus_.remove(*layer);
+        forgetGlobusPaint(*layer);
+    }
+    else if (m.method == "globus.listen")
+    {
+        std::optional<bool> on = m.params.boolAt("on");
+        const json::Value* hover = m.params.member("hover");
+        if (!on || (hover != nullptr && !hover->isBool()))
+        {
+            refuse(m.id, INVALID_PARAMS, "on must be true or false, and hover too when given");
+            return;
+        }
+        globusClicks_ = *on;
+        bool hears = hover != nullptr && hover->boolean;
+        if (hears != globusHover_) hoverGate_.reset();
+        globusHover_ = hears;
+    }
+    else if (m.method == "menu.set_globus")
+    {
+        const json::Value* items = m.params.member("items");
+        std::vector<MenuItem> parsed;
+        if (items == nullptr)
+        {
+            refuse(m.id, INVALID_PARAMS, "items missing");
+            return;
+        }
+        if (!parseMenuItems(*items, parsed, why, true))
+        {
+            refuse(m.id, INVALID_PARAMS, why);
+            return;
+        }
+        globusMenu_ = std::move(parsed);
+    }
+    else
+    {
+        refuse(m.id, METHOD_NOT_FOUND, "no method " + m.method);
+        return;
+    }
+    answer(m.id, obj());
+    if (callbacks_.globusChanged) callbacks_.globusChanged();
+}
+
+namespace
+{
+
+// A spot's place, and what is there, in a notification's params.
+void putSpot(json::Value& v, const GlobusSpot& spot)
+{
+    v.set("lat", json::Value::of(spot.lat));
+    v.set("lon", json::Value::of(spot.lon));
+    v.set("locator", json::Value::of(spot.locator));
+    if (!spot.markId.empty())
+    {
+        json::Value mark = json::Value::object();
+        mark.set("layer", json::Value::of(spot.markLayer));
+        mark.set("id", json::Value::of(spot.markId));
+        v.set("mark", mark);
+    }
+}
+
+} // namespace
+
+void Link::globusClicked(const GlobusSpot& spot, uint64_t nowMs)
+{
+    if (!hearsGlobusClicks() || spot.off) return;
+    outbox_.operatorActive(nowMs);
+    json::Value v = obj();
+    putSpot(v, spot);
+    v.set("shift", json::Value::of(spot.shift));
+    v.set("ctrl", json::Value::of(spot.ctrl));
+    v.set("alt", json::Value::of(spot.alt));
+    if (!spot.station.empty()) v.set("station", json::Value::of(spot.station));
+    notify("globus.clicked", v);
+    setConditions(conditions_, mode_, nowMs);
+}
+
+void Link::globusHovered(const GlobusSpot& spot, uint64_t nowMs)
+{
+    if (!hearsGlobusHover()) return;
+    if (std::optional<GlobusSpot> now = hoverGate_.offer(spot, nowMs)) sendHover(*now);
+}
+
+void Link::sendHover(const GlobusSpot& spot)
+{
+    json::Value v = obj();
+    if (spot.off)
+    {
+        v.set("off", json::Value::of(true));
+    }
+    else
+    {
+        putSpot(v, spot);
+        if (!spot.station.empty()) v.set("station", json::Value::of(spot.station));
+    }
+    notify("globus.hover", v);
+}
+
+void Link::globusMenuInvoked(const std::string& item, const GlobusSpot& spot, uint64_t nowMs)
+{
+    outbox_.operatorActive(nowMs);
+    if (!started_) return;
+    json::Value v = obj();
+    v.set("item", json::Value::of(item));
+    v.set("call", json::Value::of(spot.station));
+    v.set("from", json::Value::of("globus"));
+    putSpot(v, spot);
+    notify("menu.invoked", v);
+    setConditions(conditions_, mode_, nowMs);
+}
+
+bool Link::paintGlobus(const std::string& layer, const GlobusFrame& frame, uint64_t nowMs)
+{
+    if (!started_ || stopping_) return false;
+    const GlobusLayer* l = globus_.find(layer);
+    if (l == nullptr || !l->painted) return false;
+    auto out = globusPaints_.find(layer);
+    if (out != globusPaints_.end() && out->second.first != 0)
+    {
+        if (nowMs - out->second.second < PAINT_WAIT_MS) return false;
+        globusPaintAsked_.erase(out->second.first);
+    }
+    json::Value v = globusFrameValue(layer, frame);
+    v.set("theme", themeValue(theme_));
+    uint64_t id = request("globus.paint", v);
+    globusPaints_[layer] = {id, nowMs};
+    globusPaintAsked_[id] = layer;
+    return true;
+}
+
+void Link::globusPainted(uint64_t id, const Message& m)
+{
+    auto asked = globusPaintAsked_.find(id);
+    std::string layer = asked->second;
+    globusPaintAsked_.erase(asked);
+    auto out = globusPaints_.find(layer);
+    if (out == globusPaints_.end() || out->second.first != id) return;     // the layer went meanwhile
+    out->second.first = 0;
+    std::vector<PaintOp> ops;
+    if (m.kind == Message::Kind::Error)
+    {
+        problem_ = "its paint of the globe's " + layer + " failed: " + m.errorMessage;
+    }
+    else
+    {
+        const json::Value* list = m.result.isObject() ? m.result.arrayAt("ops") : nullptr;
+        std::string error;
+        if (list == nullptr) problem_ = "its paint of the globe's " + layer + " gave no ops";
+        else if (!parsePaint(*list, ops, error, MAX_GLOBUS_PAINT_OPS))
+            problem_ = "its paint of the globe's " + layer + ": " + error;
+    }
+    if (callbacks_.globusPainted) callbacks_.globusPainted(layer, std::move(ops));
+}
+
+void Link::forgetGlobusPaint(const std::string& layer)
+{
+    auto out = globusPaints_.find(layer);
+    if (out == globusPaints_.end()) return;
+    if (out->second.first != 0) globusPaintAsked_.erase(out->second.first);
+    globusPaints_.erase(out);
+}
+
 void Link::chatNote(const Message& m, uint64_t nowMs)
 {
     const std::string* tab = m.params.stringAt("tab");
@@ -704,6 +942,35 @@ void Link::cardClicked(const std::string& tab, const std::string& id, const std:
     v.set("button", json::Value::of(button));
     notify("card.clicked", v);
     setConditions(conditions_, mode_, nowMs);
+}
+
+void Link::reportLocator(const Message& m)
+{
+    // {"locator": "JO22ab"}, or "" or null for the operator's own again.
+    std::string locator;
+    const json::Value* given = m.params.member("locator");
+    if (given != nullptr && !given->isNull())
+    {
+        if (!given->isString())
+        {
+            refuse(m.id, INVALID_PARAMS, "locator must be a string or null");
+            return;
+        }
+        locator = given->string;
+    }
+    std::string reason;
+    if (!locator.empty())
+    {
+        std::string tidy = globus::tidyLocator(locator);
+        if (tidy.size() != locator.size()) reason = "bad_locator";
+        locator = tidy;
+    }
+    if (reason.empty() && !locatorOverride_) reason = "not_allowed";
+    if (reason.empty()) reason = callbacks_.reportLocator ? callbacks_.reportLocator(locator) : "not_allowed";
+    json::Value r = obj();
+    r.set("set", json::Value::of(reason.empty()));
+    if (!reason.empty()) r.set("reason", json::Value::of(reason));
+    answer(m.id, r);
 }
 
 void Link::requestCall(const Message& m)
@@ -941,6 +1208,11 @@ void Link::tick(uint64_t nowMs)
     outbox_.tick(nowMs);
     flushChanges();
     if (!started_ || stopping_) return;
+    // A hover that waited out HOVER_GAP_MS.
+    if (globusHover_)
+    {
+        if (std::optional<GlobusSpot> spot = hoverGate_.due(nowMs)) sendHover(*spot);
+    }
     // Card updates that waited out CARD_UPDATE_MS.
     for (auto it = cardsHeld_.begin(); it != cardsHeld_.end();)
     {
@@ -1339,7 +1611,7 @@ void Link::flushChanges()
         {
             v.set("why", json::Value::of(whyName(c.why)));
             if (c.why == QueuedWhy::Held) v.set("held", json::Value::of(holdName(c.held)));
-            if (c.why == QueuedWhy::Budget && c.afterS > 0) v.set("after_s", json::Value::of(c.afterS));
+            if ((c.why == QueuedWhy::Budget || c.why == QueuedWhy::Throttle) && c.afterS > 0) v.set("after_s", json::Value::of(c.afterS));
         }
         else if (c.state == SendState::Transmitted)
         {

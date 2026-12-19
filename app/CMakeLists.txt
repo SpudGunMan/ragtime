@@ -27,7 +27,10 @@ endif()
 add_executable(ragtime WIN32
     src/RagtimeApp.cpp
     src/AppIcon.cpp
+    src/Language.cpp
     src/MainFrame.cpp
+    src/MainFrameControl.cpp
+    src/ControlSocket.cpp
     src/BroadcastPage.cpp
     src/ChatList.cpp
     src/ConnectionBar.cpp
@@ -42,10 +45,13 @@ add_executable(ragtime WIN32
     src/EarScope.cpp
     src/GearshiftIcon.cpp
     src/HostConnection.cpp
+    src/SeatServer.cpp
+    src/PhonesDialog.cpp
     src/PathStripView.cpp
     src/PathsDialog.cpp
     src/DialMenu.cpp
     src/RigConnection.cpp
+    src/SpotConnection.cpp
     src/RigControl.cpp
     src/Html.cpp
     src/PhraseHighlight.cpp
@@ -93,6 +99,9 @@ if(APPLE)
     include(${PROJECT_SOURCE_DIR}/packaging/macos/Bundle.cmake)
 endif()
 
+# The translations (po/): ragtime.mo for each language, beside the program.
+include(${PROJECT_SOURCE_DIR}/po/Translations.cmake)
+
 # The ham phrase highlight in the entry lines talks to GTK itself
 # (PhraseHighlight.cpp): a GtkEntry takes no wx text styles.
 if(UNIX AND NOT APPLE AND NOT RAGTIME_BUILD_WX)
@@ -121,10 +130,14 @@ target_link_libraries(ragtime PRIVATE ragtime_core ragtime_rig ragtime_audio rag
 # The spell checker is the system's, found at run time (SpellBackend.cpp):
 # Enchant or Hunspell through dlopen, the Windows one through COM.
 if(WIN32)
-    target_link_libraries(ragtime PRIVATE ole32 uuid)
+    # The desktop seat's mDNS socket (SeatServer.cpp) is Winsock's own.
+    target_link_libraries(ragtime PRIVATE ole32 uuid ws2_32)
 else()
     target_link_libraries(ragtime PRIVATE ${CMAKE_DL_LIBS})
 endif()
+# No silent wxString to char* conversions: they use the C library's encoding,
+# which would garble translated words on Windows. Use utf8_str().
+target_compile_definitions(ragtime PRIVATE wxNO_UNSAFE_WXSTRING_CONV)
 ragtime_warnings(ragtime)
 
 if(RAGTIME_TESTS AND NOT WIN32)
@@ -180,14 +193,18 @@ if(RAGTIME_TESTS AND NOT WIN32)
     ragtime_widget_test(ragtime_picture_reader_test ${PROJECT_SOURCE_DIR}/tests/PictureReaderTest.cpp src/Pictures.cpp)
     target_link_libraries(ragtime_picture_reader_test PRIVATE ragtime_image)
     target_compile_definitions(ragtime_picture_reader_test PRIVATE RAGTIME_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-    set_tests_properties(ragtime_chat_list_test ragtime_recent_work_pane_test ragtime_picture_reader_test PROPERTIES TIMEOUT 30)
+    # One window test at a time: on the Mac two wx apps started together
+    # (ctest -j) left the second one stuck before its first window drew.
+    set_tests_properties(ragtime_chat_list_test ragtime_kept_rows_list_test ragtime_recent_work_pane_test
+        ragtime_picture_reader_test PROPERTIES TIMEOUT 30 RESOURCE_LOCK desktop)
     if(APPLE)
         find_package(Python3 QUIET COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
             add_test(NAME ragtime_app_shutdown_test COMMAND ${Python3_EXECUTABLE}
                 ${PROJECT_SOURCE_DIR}/tests/macos/AppShutdownTest.py
                 --app $<TARGET_FILE:ragtime> --bench $<TARGET_FILE:ragtime_fake_air>)
-            set_tests_properties(ragtime_app_shutdown_test PROPERTIES TIMEOUT 75 SKIP_RETURN_CODE 77)
+            set_tests_properties(ragtime_app_shutdown_test PROPERTIES TIMEOUT 75 SKIP_RETURN_CODE 77
+                RESOURCE_LOCK desktop)
         endif()
     endif()
 endif()

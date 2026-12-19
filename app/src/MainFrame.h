@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <wx/frame.h>
@@ -15,6 +16,7 @@
 #include "Pictures.h"
 #include "Prefs.h"
 #include "SettingsDialog.h"
+#include "SpotConnection.h"
 #include "VoiceCards.h"
 #include "ragtime/broadcast/BroadcastChat.h"
 #include "ragtime/broadcast/BroadcastLog.h"
@@ -22,6 +24,7 @@
 #include "ragtime/broadcast/Seals.h"
 #include "ragtime/broadcast/Stations.h"
 #include "ragtime/broadcast/WatchList.h"
+#include "ragtime/client/Wire.h"
 #include "ragtime/deck/Meters.h"
 #include "ragtime/ear/FilterControl.h"
 #include "ragtime/files/FileRows.h"
@@ -29,6 +32,7 @@
 #include "ragtime/files/SessionFiles.h"
 #include "ragtime/gearbox/Gearbox.h"
 #include "ragtime/link/HostLink.h"
+#include "ragtime/plugin/Globus.h"
 #include "ragtime/radio/AutoAlc.h"
 #include "ragtime/radio/PathLog.h"
 #include "ragtime/radio/RecentWork.h"
@@ -65,6 +69,7 @@ struct PictureGear;
 struct PictureTarget;
 class RecentWorkPane;
 class RigControl;
+class SeatServer;
 class DialMenu;
 class SearchPage;
 class SessionPage;
@@ -75,6 +80,7 @@ class wxMenu;
 class TabBook;
 class wxPanel;
 class wxSplitterWindow;
+class ControlSocket;
 
 // The one main window: the connection bar on top; the
 // station list, the tabs (Broadcast, Session, Files) and Globus side by
@@ -82,7 +88,7 @@ class wxSplitterWindow;
 // With Globus off the messages take the full width, the station list
 // becomes a table, and the Globus toggle moves to the right end of the tab
 // strip, unlit.
-class MainFrame : public wxFrame
+class MainFrame : public wxFrame, private ragtime::client::Desk
 {
 public:
     MainFrame();
@@ -136,6 +142,16 @@ private:
     void stationPicked(const std::string& call);
     // from: "stations", "recent", "chat", "hands" or "other", as plugins hear it.
     void stationMenu(const std::string& call, const std::string& from = "other");
+    // The callsign menu's items, with what they do, in a menu of its own.
+    void fillStationMenu(wxMenu& menu, const std::string& call, const std::string& from);
+    // Globus and the plugins (docs/PLUGINS.md, "Globus"): their layers as
+    // the operator lets them show, and the globe's menu with its Layers
+    // list.
+    void refreshGlobusLayers();
+    // Whether a plugin's layer shows: the operator's tick, else the plugin's wish.
+    bool layerShown(const std::string& plugin, const std::string& layer, bool visible);
+    void globusMenu(const ragtime::plugin::GlobusSpot& spot,
+                    const std::map<std::string, std::pair<std::string, std::string>>& marks);
     // Plugins: started with the window; their submenus on a callsign's
     // menu; and what the ragchew brings them.
     void setupPlugins();
@@ -214,15 +230,43 @@ private:
     // The newest transfer in one line, for the status bar.
     std::string transfersLine() const;
 
+    // The desktop seat (docs/ANDROID.md, "The desktop seat"): phones
+    // running Raggety, sitting at this station over the LAN, see what the
+    // window's engines hold and act through them (client::Desk).
+    void applySeat();
+    void showPhones();
+    std::string deskSnapshot(uint64_t now) override;
+    bool deskAction(const std::string& name, const std::string& value, uint64_t now, std::string& error) override;
+    std::vector<uint8_t> deskLiveBytes(const std::string& key) override;
+    std::string deskUploadFolder() override;
+
     // Broadcasts.
     bool sendTyped(const std::string& typed);
     std::string broadcastMode() const;
-    void checkIn();
+    // Request roll call; why not, or "" when it went (or a plain check-in did).
+    std::string checkIn();
     // Ping a station (BroadcastChat::ping), in the broadcast gear; why not,
     // when it can't go or wouldn't be answered ("in a session"), or "".
     void pingStation(const std::string& call);
     std::string whyNoPing(const std::string& call) const;
     void setPaused(bool paused);
+    // QRT and QSY on D2G (Jeff, 2026-12-05): why one can't go now, or "".
+    std::string whyNoAnnounce() const;
+    // Station > Close down (QRT).
+    void closeDown();
+    // Station > Change frequency (QSY)...
+    void changeFrequency();
+    // Tune to hz, with the 500 Hz switch set when narrow says, after a QSY
+    // naming it when announce: the tune waits until the QSY has gone (or
+    // QSY_WAIT_MS), as it goes on the frequency the net is on.
+    void qsyTo(uint64_t hz, std::optional<bool> narrow, const std::string& how, bool announce);
+    // A heard QSY's Follow link clicked: asks first, then tunes there.
+    void followQsy(const std::string& call, uint64_t hz, ragtime::protocol::Status::Width width);
+    // The QSY waiting is over: tune; why says what went wrong, or "".
+    void finishQsy(const std::string& why);
+    // A frequency picked on the dial: asks whether to send a QSY first.
+    // False when the operator cancelled.
+    bool dialPicked(uint64_t hz, std::optional<bool> narrow, const std::string& how);
 
     // Broadcast files: Broadcast a file... with
     // the estimate box, each file's card on the Broadcast tab, what its
@@ -310,6 +354,8 @@ private:
     // The receive filter's width, for the gearshift's S-meter axis.
     std::optional<double> filterWidthHz() const;
     void gearChanged();
+    // A station's gear clicked in the Broadcast tab: ours from now on.
+    void adoptGear(const std::string& mode);
     void showGear();
     // Auto's path S/N: the weakest station heard lately
     // (Stations::weakestPath).
@@ -322,10 +368,21 @@ private:
     // segments when the operator asks, a line in the path log for every
     // burst heard, and the watch list's bells.
     void applyRadioPrefs();
+    // Spotting to PSKReporter, and its feed (Settings > Spotting).
+    void applySpotting();
+    void spotHeard(const ragtime::radio::PathEntry& entry);
+    void takeFeedSpots();
     void onDial();
     void showDial();
     // The operator picked hz on the dial (how: "list", "custom", "wheel").
     void tuneRig(uint64_t hz, const std::string& how);
+    // The tune button, and anything else that asks (a desk action): starts
+    // the rig's antenna tuner, between bursts, and holds our bursts while
+    // it tunes. False, with why, when it can't now. tunerRefusal is that
+    // why, or empty; showTuner keeps the button's looks.
+    bool startTuner(std::string& why);
+    std::string tunerRefusal() const;
+    void showTuner();
     // The rig's transmit meters (Hamlib only) on the Auto ALC meter, and
     // a line in the flight recorder for each burst.
     void onMeters();
@@ -338,9 +395,21 @@ private:
     // until the operator clears it (the SWR bar, or the Settings menu).
     void onSwrTrip(const std::string& what);
     void clearSwrTrip();
+    // The trip cleared with no question asked; how goes to the flight recorder.
+    void clearSwrTripNow(const std::string& how);
     // Why sending is held (receive only), or "" when it isn't.
     std::string sendRefusal() const;
     void applySendGuard();
+    // The control socket (ragtimectl, MainFrameControl.cpp): one command
+    // line in, one JSON answer out, on the GUI thread.
+    std::string controlCommand(const std::string& line);
+    std::string controlStatus();
+    std::string controlStations();
+    // A desk action, answered as JSON.
+    std::string controlDesk(const std::string& name, const std::string& value);
+    // Opens or closes the socket as Settings > Station has it, unless
+    // RAGTIME_CONTROL_SOCKET says otherwise (docs/CONTROL_SOCKET.md).
+    void applyControl();
     // Pause sending (the operator's) and the guard's hold, to the link,
     // the session and the pages.
     void applySending();
@@ -401,6 +470,7 @@ private:
     ragtime::gearbox::Gearshift gearshift_;
     std::unique_ptr<HostConnection> host_;
     std::unique_ptr<RigControl> rig_;
+    std::unique_ptr<SpotConnection> spots_;
     std::unique_ptr<DialMenu> dialMenu_;
     ragtime::radio::PathLog pathLog_;
     ragtime::broadcast::WatchList watch_;
@@ -410,6 +480,10 @@ private:
     ragtime::files::SessionFiles sessionFiles_;
     ragtime::files::FileHistory history_;
     ragtime::files::FileTraffic fileTraffic_;
+    // This ragchew's finished files, for a seated phone's thread (they are
+    // in the session log for the window's own).
+    std::vector<ragtime::session::Message> sessionFileLines_;
+    std::unique_ptr<SeatServer> seat_;
 
     ConnectionBar* bar_ = nullptr;
     EarFrame* ear_ = nullptr;               // while the Ear is open
@@ -450,6 +524,8 @@ private:
     int64_t lastClockMs_ = 0;   // steady clock, at the last clock tick
 
     bool globusOn_ = true;
+    bool globusLayersDue_ = false;      // refreshGlobusLayers() called after
+    std::map<std::string, std::map<std::string, bool>> layerChoices_;  // plugin: layer: ticked
     int listWidth_ = 300;       // the station list beside Globus
     int tableWidth_ = 640;      // the station table, Globus off
     int globusWidth_ = 320;
@@ -478,6 +554,22 @@ private:
 
     uint64_t broadcastFilesVersion_ = 0;
 
+    // A QSY of ours on its way, the tune waiting for it.
+    struct PendingQsy
+    {
+        uint64_t hz = 0;
+        std::optional<bool> narrow;
+        std::string how;
+        uint64_t burst = 0;
+        uint64_t untilMs = 0;
+    };
+    std::optional<PendingQsy> qsy_;
+    // Our QRT going out as Ragtime closes; closing waits for it until
+    // qrtUntilMs_.
+    uint64_t qrtBurst_ = 0;
+    uint64_t qrtUntilMs_ = 0;
+    bool qrtDone_ = false;
+
     bool paused_ = false;       // Pause sending, the operator's
     bool held_ = false;         // receive only: outside the US data segments, or the dial not known
     std::string heldWhy_;
@@ -492,6 +584,8 @@ private:
     // puts the rig back after the Ear has closed).
     ragtime::ear::FilterEdit filterEdit_;
     std::string notedFilter_;   // the rig's filter, as last written there
+    std::unique_ptr<ControlSocket> control_;
+    uint64_t tunerUntilMs_ = 0; // the rig's tuner was started: lit, and our bursts held, until then
     ragtime::radio::AutoAlc autoAlc_;   // the TX level, kept under the rig's ALC
     ragtime::radio::WorkOrder recentOrder_ = ragtime::radio::WorkOrder::LikelyNow;
     uint64_t recentVersion_ = ~0ull;    // the path log's version Recent work was drawn from

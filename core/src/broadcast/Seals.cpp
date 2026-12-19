@@ -1,4 +1,5 @@
 #include "ragtime/broadcast/Seals.h"
+#include "ragtime/Translate.h"
 
 #include <algorithm>
 #include <cmath>
@@ -93,6 +94,22 @@ const char* refusalText(uint8_t reason)
             return "closed its repairs";
     }
     return "won't repair it";
+}
+
+std::string refusalLine(uint8_t reason, const std::string& from)
+{
+    switch ((protocol::RefusalReason)reason)
+    {
+        case protocol::RefusalReason::StoppedSharing:
+            return subst(tr("{0} stopped sharing it"), {from});
+        case protocol::RefusalReason::Cancelled:
+            return subst(tr("{0} cancelled it"), {from});
+        case protocol::RefusalReason::NotHeld:
+            return subst(tr("{0} no longer holds it"), {from});
+        case protocol::RefusalReason::Closed:
+            return subst(tr("{0} closed its repairs"), {from});
+    }
+    return subst(tr("{0} won't repair it"), {from});
 }
 
 size_t Seals::Lack::missingItems() const
@@ -886,6 +903,9 @@ std::optional<Seals::OurSeal> Seals::withHands(const Making& m, link::HostLink::
     // after its burst, so stations lacking something say so by Hand
     // (docs/PROTOCOL.md, "Repairs by Hand").
     if (m.seals.size() != 1 || handRound_ || !link_.handsSeen() || link_.handChannels() <= 0) return std::nullopt;
+    // Not from a ragchew: its bursts, ours and the partner's, don't stop
+    // for Hands, and run over them.
+    if (link_.sessionState() != link::HostLink::SessionState::None) return std::nullopt;
     // One window at a time: a plugin's may be open.
     if (chat_.pluginWindowOpen()) return std::nullopt;
     OurSeal s = m.seals.front();
@@ -1042,7 +1062,8 @@ uint64_t Seals::sendFileEnd(uint32_t fileSeq, const std::vector<std::vector<uint
     {
         if (std::optional<std::vector<std::vector<uint8_t>>> burst = addToBurst(frames, {hands->record}, info))
         {
-            uint64_t id = link_.broadcast(*burst, mode, nowMs, label + ", sealed, repairs by Hand", window);
+            // A file's burst yields, its window or not.
+            uint64_t id = link_.broadcast(*burst, mode, nowMs, label + ", sealed, repairs by Hand", window, true);
             if (id != 0)
             {
                 m.seals.front() = std::move(*hands);
@@ -1888,6 +1909,11 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
     {
         heardHandWindow(roll->delayTenths, nowMs);
     }
+    else if (const protocol::App* app = record.as<protocol::App>(); app != nullptr && app->hands)
+    {
+        // A plugin's window (never sealed, so never an item).
+        heardHandWindow(app->hands->delayTenths, nowMs);
+    }
     else if (record.as<protocol::ItemParity>() != nullptr)
     {
         heardItemParity(from, record, nowMs);
@@ -1945,6 +1971,8 @@ void Seals::heardHandWindow(uint8_t delayTenths, uint64_t nowMs)
     // after that.
     uint64_t end = nowMs + (uint64_t)std::ceil((delayTenths / 10.0 + link::HAND_SECONDS + link::HAND_SEARCH_S) * 1000.0);
     handsQuietUntilMs_ = std::max(handsQuietUntilMs_, end);
+    // Nothing of ours, chat included, runs over the Hands answering it.
+    link_.holdForHands(end);
 }
 
 uint64_t Seals::askSpreadMs() const

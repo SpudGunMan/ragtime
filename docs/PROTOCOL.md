@@ -54,7 +54,39 @@ fresh stream in each direction.
 
 The top nibble of `0xA0` says Ragtime, and the bottom one the protocol
 version, so a version 1 frame opens with `0xA1`. A receiver drops a frame
-whose first byte it doesn't know.
+whose first byte it doesn't know, unless it reads as plain text (below).
+
+### Plain text
+
+`0xA0` is never the first byte of UTF-8 text, so the first byte tells a
+Ragtime stream or frame from one sent by a terminal or another chat
+client on the same host (issue #274). Ragtime shows such text and never
+reads it as records:
+
+- **A session stream** whose first byte isn't `0xA0` is plain text for
+  the rest of the session. Its bytes are cut into lines at LF, CR LF or
+  a lone CR, at 1,024 bytes for a line that runs on (between
+  characters), or after 2 s with nothing more; each run of bytes that
+  isn't UTF-8 becomes one U+FFFD, control characters other than tab are
+  dropped, and blank lines are skipped. Each line is a message from the
+  far end, marked plain text. A stream whose first 64 bytes (or first
+  line, if shorter) are more than a quarter control bytes or bytes that
+  aren't UTF-8 is binary: one row says so, and nothing of it is shown.
+- To a plain far end, what the operator types goes as its UTF-8 bytes
+  and an LF, each line break in it an LF, with no record around it. It
+  is Delivered by the `BUFFER` count as any message is. Nothing else of
+  Ragtime's goes: no files (an offer ends at once, "takes no files"),
+  reactions, plugins' records, cuts or farewell; Leave sends
+  `DISCONNECT` once the host has read what was typed.
+- Our own `0xA0` and Hello still open every session: a plain far end
+  sees those few bytes once, at the start.
+- **A broadcast frame** that isn't Ragtime's is shown as plain text if
+  all of it is UTF-8, something in it is readable, and no more than one
+  byte in ten is a control character other than tab, CR or LF; one
+  line per line in it. Its sender is the call of the host's `BCAST
+  <port> HEARD <call>` that comes within 500 ms of it, before or after
+  (the host tells of a burst on both ports at once), or unknown. Other
+  frames are still dropped. Nothing is sent in plain text on D2G.
 
 ### KISS without extensions
 
@@ -122,7 +154,7 @@ length.
 | Type | Name | Body | Is an item? |
 | --- | --- | --- | --- |
 | `0x01` | Hello | version, flags, takes, [locator, [software, [apps]]] | no |
-| `0x02` | Status | state, [partner] | no |
+| `0x02` | Status | state, [partner or frequency, width] | no |
 | `0x03` | RollCall | round, delay, channels, count, in | no |
 | `0x10` | Text | flags, [to], text | **yes** |
 | `0x11` | Ack | to, item | no |
@@ -184,8 +216,20 @@ A later version may add fields after them; a reader skips what it
 doesn't know.
 
 **Status** (`0x02`): state, 1 byte (0 QRV, available; 1 QRL, in a
-session; 2 QRT, closing down), then optionally the partner's callsign
-when QRL.
+session; 2 QRT, closing down; 3 QSY, moving to another frequency), then
+optionally the partner's callsign when QRL. A QSY carries the new dial
+frequency (USB) in Hz, 4 bytes, then the 500 Hz switch there, 1 byte
+(0 not said, 1 on, 2 off); a QSY with no frequency is malformed, and a
+reader skips anything after the width.
+
+A QRL goes as a session starts and a QRV as it ends. A QRT goes when
+Ragtime closes, if the operator says Yes when asked (Settings > Station,
+on by default; closing waits up to 20 s for it to go) and from Station > Close down (QRT). A QSY goes on
+the frequency the net is on, before the rig tunes away: the tune waits
+for it to go, up to a minute. Each goes alone in its burst, never from
+a ragchew, while paused or receive only. A station heard after its QRT
+or QSY is back; until then the station list shows "QRT" or
+"QSY 7.110", and the Broadcast tab has a line for each heard.
 
 **Text** (`0x10`): one message, whole, or one part of a long one
 (Broadcast, below).
@@ -208,8 +252,9 @@ one.
 **Ping** (`0x12`), on the group: to (the station asked, packed), number
 (2 bytes, the sender's own count, so a Pong names its Ping), mode (a
 short string: the Data2G mode the Ping goes in, as `MODES` names it;
-empty for the group's). `BCAST HEARD` doesn't say a burst's mode, so the
-Ping carries it.
+empty for the group's). `BCAST HEARD` doesn't say a burst's mode (only
+a host with Data2G PR #455 tells it, on the KISS port), so the Ping
+carries it.
 
 **Pong** (`0x13`): to (the Ping's sender), number (2, the Ping's), S/N
 (1 byte: the S/N the answering host gave for the Ping's burst, in
@@ -481,8 +526,9 @@ host giving up the link. Nothing else opens or closes one.
    numbered afresh.
 2. The first record of the other end's stream must be a Hello. If the
    stream doesn't open with `0xA0` and a Hello, or a record's length or
-   type is invalid, it isn't Ragtime's: the reader takes nothing more
-   from it and the screen says so.
+   type is invalid, it isn't Ragtime's: the reader takes no record from
+   it and the screen says so. One whose first byte isn't `0xA0` is
+   plain text ("Plain text", above).
 3. A known record that doesn't parse is skipped by its length, and counted.
 4. The far end's Hello can arrive before `CONNECTED` is read, since they
    come on different ports. Ready the stream reader when a session ends,
@@ -572,8 +618,10 @@ never overwrites a file; it numbers the name instead.
 ### Cuts
 
 Since Data2G PR #118 a host can drop session bytes it holds and hasn't
-sent. Ragtime asks for `DATA2G ON` when the command port opens; a host
-that answers WRONG is older, and its sessions go without cuts. With it
+sent. Ragtime asks for `IONHF ON` when the command port opens (Ion
+HF's `DATA2G ON`), and for `DATA2G ON` when that is answered WRONG
+(any host but Ion HF); a host that answers WRONG to both is older, and
+its sessions go without cuts. With it
 on, offsets are host byte offsets: the bytes the data port has taken
 this session, counted from `CONNECTED` (Ragtime writes nothing before
 it, and the host drops what comes earlier).
@@ -660,9 +708,16 @@ by Hand on its own: it answers someone's roll call.
   `HAND LISTEN` before the burst can go. The tag that seeds the Hands'
   CRC is byte 4 of SHA-256 over net control's callsign, a zero byte and
   the round, big-endian, so a Hand can't be credited to another
-  station's roll call. A check-in goes as a plain Hello, with no RollCall,
-  until the host has shown it does Hands (a REF for any burst), and while
-  a roll call of ours is still under way.
+  station's roll call. A check-in goes as a plain Hello, with no RollCall
+  (and a row in the Broadcast tab that says why), until the host has
+  shown it does Hands (an OK to `HAND CANCEL` as the link comes up, or
+  a REF for any burst; docs/DATA2G.md, "Hands"), while
+  a roll call of ours is still under way, and from a ragchew: Data2G
+  keeps a session's bursts going through a Hand window, ours and the
+  partner's, and they land over the Hands. The host keeps one window at
+  a time, so a roll call called while our last window (a seal round's)
+  is open waits for that window's `HAND END` before it arms its own and
+  goes.
 - **Answering.** A station that hears a RollCall answers with `HAND SEND`
   on the burst's reference, `delay` after it, unless it is in a ragchew,
   its operator has turned answering
@@ -1111,8 +1166,9 @@ Hand, 10.56 s at -19 dB, in place of a RepairRequest burst.
   (Seals and repair, above). Only that first copy opens the window: a
   copy sent again has flag bit 6 and opens none, and a listener answers
   only a seal whose time is within 10 minutes of its clock. A seal that
-  won't fit one burst with the round, or a host with no Hands (no REF
-  yet), goes without it. The tag is byte 4 of SHA-256 over the sender's
+  won't fit one burst with the round, a host with no Hands (no REF
+  yet), or a seal sent while we are in a ragchew (whose bursts don't
+  stop for Hands), goes without it. The tag is byte 4 of SHA-256 over the sender's
   call, a `0x01` byte and the seal number, big-endian, so a roll call's
   Hand (seed `0x00`) never decodes as a repair Hand, nor the reverse.
 - **The listener** that heard the seal, lacks items or pieces of one
@@ -1124,14 +1180,16 @@ Hand, 10.56 s at -19 dB, in place of a RepairRequest burst.
   it asks by burst as before. A lack wider than one Hand holds (the
   seal itself, the seal wide, an earlier seal, two files, over the caps
   below) asks by burst.
-- **Not over the Hands.** A request burst keyed in the Hand window
-  would land tens of dB over the Hands in its passband, and no host
-  holds for them (a host holds its KISS bursts for a burst it hears
-  arriving or a CW ID, and a Hand has no header). So any station that
-  hears a seal's round, or a roll call, keeps its request bursts until
-  that window is over (the delay, 10.56 s and the 0.6 s search after it
-  heard the burst), then waits a random time within a listening window,
-  as after a seal (ragtime #185).
+- **Not over the Hands.** A burst keyed in the Hand window would land
+  tens of dB over the Hands in its passband, and no host holds for them
+  (a host holds its KISS bursts for a burst it hears arriving or a CW
+  ID, and a Hand has no header). So any station that hears a seal's
+  round, a roll call or a plugin's window keeps every burst of its own,
+  chat included, until that window is over (the delay, 10.56 s and the
+  0.6 s search after it heard the burst); its request bursts then wait a
+  random time within a listening window, as after a seal (ragtime
+  #185). Until 2026-12-04 only the request bursts waited, and a line
+  typed in the window went over the Hands (Spud's roll calls).
 - **The sender** takes each Hand that unpacks and sits in its call's
   channel as a RepairRequest for every item of the seal, with the
   number of symbols wanted, and repairs as for any request. The
@@ -1182,12 +1240,20 @@ asking by Hand over a seal sent again.
 - The first pass goes one burst at a time, so others can get a word
   in: the announce, then the pieces, with the announce again ahead of
   every 20 pieces. A burst Not sent goes once more.
-- **Room to answer.** A file's burst (and a repair round's) yields: it
+- **Room to answer.** A file's burst (and a repair round's, and a
+  plugin's App records', "Apps" below) yields: it
   goes no sooner than 4 s after any burst of ours was sent, a chat line
   included, while our own messages may go ahead of it. 4 s is counted
-  from the host's Sent, about half a second before its PTT goes off; a
-  station answering at once keys about a second in, and its header
-  decodes here about a second after that, which holds our next burst.
+  from the host's Sent, about half a second before its PTT goes off, or
+  from PTT OFF when the host reports it, whichever is later, and nothing
+  yields while our PTT is on; a station answering at once keys about a
+  second in, and its header decodes here about a second after that,
+  which holds our next burst. Then each such burst waits 0, 1.5 or 3 s
+  more, drawn at random when it is queued: two stations whose bursts
+  collided end them together, and with the same wait they handed their
+  next to the host on the same clear channel, which sends at once, and
+  collided again. 1.5 s is longer than a host takes to hear another
+  station key.
   After a message addressed to a station, which asks for its Ack, a
   file's bursts also wait until the Ack is heard or a listening window
   in the message's mode has passed (3 one-codeword bursts and 4 s). An
@@ -1473,7 +1539,11 @@ flags, so in its record digest.
 
 - **On D2G** App records go in Ragtime's bursts through the same queue,
   gear and channel access as chat, packed into frames beside other
-  records. A to is a label, as on an addressed Text: every station
+  records. A burst of them yields as a file's does ("Room to answer"
+  under Broadcast files): no sooner than 4 s after any burst of ours was
+  sent, so the station it answered can answer in turn, and a chat line
+  typed meanwhile goes ahead of it; one with a Hand window too, its
+  window asked for only when it may go, and with no Hello ahead of it. A to is a label, as on an addressed Text: every station
   hears the record. A record never spans two frames, so data, to and
   notice must fit the frame (docs/PLUGINS.md, "The largest message").
 - **In a ragchew** they go into the stream to the partner, ahead of file
@@ -1505,7 +1575,8 @@ square and the S/N.
   has one window at a time (the host keeps one), shared by roll calls,
   seal rounds and plugins: a plugin's waits until the others' are over,
   and while it is open no roll call is called and a seal goes without
-  its round.
+  its round. None opens while we are in a ragchew: Data2G keeps a
+  session's bursts going through the window.
 - **The tag** is byte 4 of SHA-256 over the sender's callsign, the byte
   2, the app number and the round (both big-endian), so a plugin's
   Hands never count in a roll call (byte 0), a seal round (byte 1) or
@@ -1550,6 +1621,7 @@ request to this table.
 | 2 | Pixel QSO | https://github.com/tcarwash/pixelqso |
 | 3 | Telautograph (the whiteboard) | this repository, `plugins/python/telautograph/` |
 | 4 | Tic-tac-toe (the bench's game, PLUGINS.md "The bench's game") | this repository, `tests/TicTacToe.h` |
+| 5 | Snow Globus (Christmas lights and snow on Globus; sends nothing) | this repository, `plugins/python/snow_globus/` |
 | `0xF000` to `0xFFFE` | for trying things out, never in a released plugin (`0xF000`: the Hello example, `plugins/python/examples/hello/`) | |
 | `0xFFFF` | never sent | |
 

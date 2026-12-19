@@ -1,6 +1,8 @@
 #include "GlobusView.h"
+#include "../Language.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -8,10 +10,12 @@
 #include <string>
 
 #include <wx/dcbuffer.h>
+#include <wx/dcmemory.h>
 #include <wx/graphics.h>
 #include <wx/image.h>
 #include <wx/settings.h>
 #include <wx/time.h>
+#include <wx/toplevel.h>
 
 using namespace ragtime::globus;
 
@@ -72,9 +76,43 @@ constexpr double HOVER_PAD = 3.0;
 
 // How to work the globe. It shows off the globe only: over it, the tooltip
 // would cover the locator in the corner.
-const char* const HELP = "Drag the globe to spin it and hold it to stop it; turn the mouse wheel over it to "
-                         "zoom; double-click to fit the path again. Over the globe, the locator under the "
-                         "pointer shows in the lower right corner.";
+const char* const HELP = RT_N_("Drag the globe to spin it and hold it to stop it; turn the mouse wheel over it to "
+                         "zoom; double-click to fit the path again; right-click it for its menu. Over the "
+                         "globe, the locator under the pointer shows in the lower right corner.");
+
+// A station's dot is under the pointer this far from its middle.
+constexpr double DOT_REACH = DOT_RADIUS + 3.0;
+
+// Plugins' marks: a fill a quarter as opaque as its colour, a point's
+// label beside it, and a dashed line's dashes.
+constexpr double FILL_SHARE = 0.25;
+constexpr double LABEL_GAP = 3.0;
+
+wxColour themeColour(ragtime::plugin::ThemeColour c)
+{
+    using ragtime::plugin::ThemeColour;
+    switch (c)
+    {
+        case ThemeColour::Window: return wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW);
+        case ThemeColour::Text: return wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
+        case ThemeColour::Face: return wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE);
+        case ThemeColour::FaceText: return wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT);
+        case ThemeColour::Grey: return wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT);
+        case ThemeColour::Highlight: return wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT);
+        case ThemeColour::HighlightText: return wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT);
+        case ThemeColour::None: break;
+    }
+    return *wxBLACK;
+}
+
+// A plugin's colour as drawn, a theme colour as the theme has it now; its
+// alpha scaled by share.
+wxColour colourOf(const ragtime::plugin::Colour& c, double share = 1.0)
+{
+    if (c.none) return wxTransparentColour;
+    wxColour base = c.theme != ragtime::plugin::ThemeColour::None ? themeColour(c.theme) : wxColour(c.r, c.g, c.b, c.a);
+    return wxColour(base.Red(), base.Green(), base.Blue(), (unsigned char)std::lround(base.Alpha() * share));
+}
 
 // Eases the path out quickly and in slowly, like the globe.
 double eased(double t)
@@ -129,10 +167,18 @@ bool sameView(const View& a, const View& b)
            && a.attitude.up.y == b.attitude.up.y && a.attitude.up.z == b.attitude.up.z;
 }
 
+// A clock that only goes forward, for painted layers' frames.
+std::uint64_t steadyMs()
+{
+    using namespace std::chrono;
+    return (std::uint64_t)duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
 } // namespace
 
 GlobusView::GlobusView(wxWindow* parent, wxWindowID id)
     : wxWindow(parent, id, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxFULL_REPAINT_ON_RESIZE)
+    , paintTimer_(this)
     , blinkTimer_(this)
     , timer_(this)
 {
@@ -144,7 +190,7 @@ GlobusView::GlobusView(wxWindow* parent, wxWindowID id)
     roller_.jump(fitted());
     setTime((std::int64_t)std::time(nullptr));
 
-    SetToolTip(HELP);
+    SetToolTip(wxGetTranslation(HELP));
     SetCursor(wxCursor(wxCURSOR_HAND));
     Bind(wxEVT_PAINT, &GlobusView::OnPaint, this);
     Bind(wxEVT_SIZE, &GlobusView::OnSize, this);
@@ -156,6 +202,7 @@ GlobusView::GlobusView(wxWindow* parent, wxWindowID id)
     Bind(wxEVT_MOTION, &GlobusView::OnMouseMove, this);
     Bind(wxEVT_MOUSE_CAPTURE_LOST, &GlobusView::OnCaptureLost, this);
     Bind(wxEVT_LEAVE_WINDOW, &GlobusView::OnMouseLeave, this);
+    Bind(wxEVT_RIGHT_UP, &GlobusView::OnRightUp, this);
 }
 
 wxSize GlobusView::DoGetBestClientSize() const
@@ -246,17 +293,44 @@ void GlobusView::setLocators(const std::string& home, const std::string& station
     Refresh();
 }
 
-void GlobusView::setStations(const std::vector<std::pair<std::string, bool>>& stations)
+void GlobusView::setStations(const std::vector<Dot>& stations)
 {
     if (stations == stations_) return;
     stations_ = stations;
     dots_.clear();
-    for (const auto& station : stations)
+    for (const Dot& station : stations)
     {
         LatLon where;
-        if (locatorCentre(station.first, where)) dots_.push_back({where, station.second});
+        if (locatorCentre(station.locator, where)) dots_.push_back({station.call, where, station.current});
     }
     Refresh();
+}
+
+void GlobusView::setPluginLayers(std::vector<PluginLayer> layers)
+{
+    layers_ = std::move(layers);
+    drawnFresh_ = false;
+    // The frames of painted layers no longer shown go.
+    for (auto it = paintings_.begin(); it != paintings_.end();)
+    {
+        bool shown = std::any_of(layers_.begin(), layers_.end(), [&](const PluginLayer& l) {
+            return l.layer.painted && l.plugin == it->first.first && l.layer.id == it->first.second;
+        });
+        it = shown ? std::next(it) : paintings_.erase(it);
+    }
+    restartPaintClock();
+    askPaints();
+    Refresh();
+    // What is under the pointer may have come or gone.
+    if (pointerIn_ && !roller_.held()) hoverChanged();
+}
+
+void GlobusView::centreOn(const LatLon& at)
+{
+    View view = roller_.target();
+    view.attitude = lookingAt(toVector(at));
+    roller_.rollTo(view);
+    wake();
 }
 
 void GlobusView::setTime(std::int64_t unixSeconds)
@@ -281,8 +355,80 @@ void GlobusView::OnSize(wxSizeEvent& event)
     event.Skip();
 }
 
+void GlobusView::restartPaintClock()
+{
+    int fps = 0;
+    for (const PluginLayer& l : layers_)
+        if (l.layer.painted) fps = std::max(fps, l.layer.fps);
+    int every = fps > 0 ? std::max(1, 1000 / fps) : 0;
+    if (every == paintEveryMs_ && (every == 0) != paintTimer_.IsRunning()) return;
+    paintEveryMs_ = every;
+    if (every == 0) earthBitmap_ = wxBitmap();
+    if (every == 0) paintTimer_.Stop();
+    else paintTimer_.Start(every);
+}
+
+int GlobusView::askPaints()
+{
+    if (!askPaint_ || paintEveryMs_ == 0 || !IsShownOnScreen()) return 0;
+    // Nothing to paint for while the window is down in the task bar.
+    if (const auto* top = dynamic_cast<const wxTopLevelWindow*>(wxGetTopLevelParent(this)); top && top->IsIconized())
+        return 0;
+    const std::uint64_t now = steadyMs();
+    ragtime::plugin::GlobusFrame frame;
+    frame.width = window_.width;
+    frame.height = window_.height;
+    frame.scale = GetContentScaleFactor();
+    frame.view = roller_.view();
+    frame.sun = sun_;
+    frame.pointerIn = pointerIn_;
+    frame.x = pointerAt_.x;
+    frame.y = pointerAt_.y;
+    frame.held = roller_.held();
+    frame.ms = now;
+    int asked = 0;
+    for (const PluginLayer& l : layers_)
+    {
+        if (!l.layer.painted) continue;
+        Painting& p = paintings_[{l.plugin, l.layer.id}];
+        // Due by its clock, or because the globe has moved since: a frame
+        // painted for another view would slide over the earth.
+        bool moved = !p.asked || !sameView(p.askedView, frame.view) || p.askedWindow.width != window_.width ||
+                     p.askedWindow.height != window_.height;
+        bool due = moved || now - p.askedMs + 2 >= (std::uint64_t)(1000 / std::max(1, l.layer.fps));
+        if (!due || !askPaint_(l.plugin, l.layer.id, frame)) continue;
+        p.asked = true;
+        p.askedMs = now;
+        p.askedView = frame.view;
+        p.askedWindow = window_;
+        asked++;
+    }
+    return asked;
+}
+
+void GlobusView::layerPainted(const std::string& plugin, const std::string& layer,
+                              std::vector<ragtime::plugin::PaintOp> ops)
+{
+    bool shown = std::any_of(layers_.begin(), layers_.end(), [&](const PluginLayer& l) {
+        return l.layer.painted && l.plugin == plugin && l.layer.id == layer;
+    });
+    if (!shown) return;
+    paintings_[{plugin, layer}].ops = std::move(ops);
+    if (awaiting_ > 0 && --awaiting_ > 0) return;
+    Refresh();
+}
+
 void GlobusView::OnTimer(wxTimerEvent& event)
 {
+    if (&event.GetTimer() == &paintTimer_)
+    {
+        // The frames asked together are drawn together, once all are back.
+        int asked = askPaints();
+        if (asked == 0) return;
+        if (awaiting_ > 0) Refresh();
+        awaiting_ = asked;
+        return;
+    }
     if (&event.GetTimer() == &blinkTimer_)
     {
         blinkLit_ = !blinkLit_;
@@ -303,7 +449,13 @@ void GlobusView::OnTimer(wxTimerEvent& event)
     roller_.step(seconds);
     pathDrawn_ = std::min(1.0, pathDrawn_ + seconds / PATH_SECONDS);
     if (!roller_.moving() && pathDrawn_ >= 1.0) timer_.Stop();
-    Refresh();
+    // With painted layers the globe is drawn once their frames for where it
+    // has turned to are back, unless the last ones never came.
+    int asked = askPaints();
+    if (asked == 0 || awaiting_ > 0) Refresh();
+    awaiting_ = asked;
+    // The globe turning under a still pointer: what is under it changes.
+    if (pointerIn_ && !roller_.held()) hoverChanged();
 }
 
 void GlobusView::OnMouseWheel(wxMouseEvent& event)
@@ -318,6 +470,8 @@ void GlobusView::OnMouseWheel(wxMouseEvent& event)
 
 void GlobusView::OnDoubleClick(wxMouseEvent&)
 {
+    // The second press of a double-click is no click of its own.
+    pressed_ = false;
     rollTo(fitted());
 }
 
@@ -325,7 +479,11 @@ void GlobusView::OnMouseDown(wxMouseEvent& event)
 {
     double x = 0.0, y = 0.0;
     pointer(event, x, y);
+    pressed_ = false;
     if (!roller_.grab(x, y)) return;
+    pressed_ = true;
+    pressMoved_ = false;
+    pressAt_ = event.GetPosition();
 
     // With nothing but our own square to show, nothing draws the globe
     // back: let go, it is free to spin.
@@ -334,10 +492,26 @@ void GlobusView::OnMouseDown(wxMouseEvent& event)
     wake();
 }
 
-void GlobusView::OnMouseUp(wxMouseEvent&)
+void GlobusView::OnMouseUp(wxMouseEvent& event)
 {
     if (HasCapture()) ReleaseMouse();
     roller_.letGo();
+    bool click = pressed_ && !pressMoved_;
+    pressed_ = false;
+    if (click && onClick_)
+    {
+        Pointer here;
+        if (pointerAt(pressAt_, &event, here)) onClick_(here);
+    }
+    // The drag over: what is under the pointer now.
+    if (pointerIn_) hoverChanged();
+}
+
+void GlobusView::OnRightUp(wxMouseEvent& event)
+{
+    if (roller_.held() || !onMenu_) return;
+    Pointer here;
+    if (pointerAt(event.GetPosition(), &event, here)) onMenu_(here);
 }
 
 void GlobusView::OnMouseMove(wxMouseEvent& event)
@@ -352,9 +526,15 @@ void GlobusView::OnMouseMove(wxMouseEvent& event)
     {
         helpHidden_ = overGlobe;
         if (overGlobe) UnsetToolTip();
-        else SetToolTip(HELP);
+        else SetToolTip(wxGetTranslation(HELP));
     }
-    if (!roller_.held()) return;
+    if (!roller_.held())
+    {
+        hoverChanged();
+        return;
+    }
+    if (pressed_ && std::hypot(event.GetX() - pressAt_.x, event.GetY() - pressAt_.y) > ragtime::plugin::CLICK_SLOP_PX)
+        pressMoved_ = true;
     double x = 0.0, y = 0.0;
     pointer(event, x, y);
     roller_.dragTo(x, y);
@@ -362,6 +542,7 @@ void GlobusView::OnMouseMove(wxMouseEvent& event)
 
 void GlobusView::OnCaptureLost(wxMouseCaptureLostEvent&)
 {
+    pressed_ = false;
     roller_.letGo();
 }
 
@@ -370,12 +551,181 @@ void GlobusView::OnMouseLeave(wxMouseEvent&)
     // Still held, the pointer may come back: the drag goes on.
     if (HasCapture()) return;
     pointerIn_ = false;
-    if (!hoveredShown_.empty()) Refresh();
+    hoverChanged();
+    if (!hoveredShown_.empty() || !tipShown_.empty()) Refresh();
     if (helpHidden_)
     {
         helpHidden_ = false;
-        SetToolTip(HELP);
+        SetToolTip(wxGetTranslation(HELP));
     }
+}
+
+bool GlobusView::pointerAt(const wxPoint& at, const wxMouseEvent* keys, Pointer& out)
+{
+    const View view = roller_.view();
+    const Point p{(double)at.x, (double)at.y};
+    Vec3 earth;
+    if (!fromScreen(view, window_, p, earth)) return false;
+    out = Pointer();
+    out.at = at;
+    out.spot = ragtime::plugin::spotAt(toLatLon(earth));
+    if (keys != nullptr)
+    {
+        out.spot.shift = keys->ShiftDown();
+        out.spot.ctrl = keys->ControlDown();
+        out.spot.alt = keys->AltDown();
+    }
+    // The nearest station's dot within reach.
+    double nearest = DOT_REACH;
+    for (const Placed& dot : dots_)
+    {
+        Vec3 v = toVector(dot.at);
+        if (dot.call.empty() || toView(view.attitude, v).z <= 0.0) continue;
+        Point q = onScreen(view, window_, v);
+        double d = std::hypot(q.x - p.x, q.y - p.y);
+        if (d <= nearest)
+        {
+            nearest = d;
+            out.spot.station = dot.call;
+        }
+    }
+    // Each plugin's topmost mark with an id, and the topmost tip of all.
+    const auto& drawn = marksOnScreen(view);
+    for (size_t l = layers_.size(); l-- > 0;)
+    {
+        const PluginLayer& layer = layers_[l];
+        for (size_t m = layer.layer.marks.size(); m-- > 0;)
+        {
+            const ragtime::plugin::GlobusMark& mark = layer.layer.marks[m];
+            bool wanted = (!mark.id.empty() && out.marks.count(layer.plugin) == 0) || (!mark.tip.empty() && out.tip.empty());
+            if (!wanted || !ragtime::plugin::markHit(mark, drawn[l][m], p)) continue;
+            if (!mark.id.empty() && out.marks.count(layer.plugin) == 0)
+                out.marks[layer.plugin] = {layer.layer.id, mark.id};
+            if (!mark.tip.empty() && out.tip.empty()) out.tip = mark.tip;
+        }
+    }
+    return true;
+}
+
+void GlobusView::hoverChanged()
+{
+    Pointer here;
+    bool on = pointerIn_ && pointerAt(pointerAt_, nullptr, here);
+    if (!on) here = Pointer();
+    std::string key = on ? ragtime::plugin::hoverKey(here.spot) : "off";
+    for (const auto& m : here.marks) key += "\x1e" + m.first + "\x1f" + m.second.first + "\x1f" + m.second.second;
+    if (here.tip != tipShown_) Refresh();
+    if (key == hoverKey_) return;
+    hoverKey_ = key;
+    if (onHover_) onHover_(here);
+}
+
+const std::vector<std::vector<ragtime::plugin::MarkOnScreen>>& GlobusView::marksOnScreen(const View& view)
+{
+    if (!drawnFresh_ || !sameView(view, drawnView_) || window_.width != drawnWindow_.width
+        || window_.height != drawnWindow_.height)
+    {
+        drawn_.clear();
+        for (const PluginLayer& layer : layers_)
+        {
+            std::vector<ragtime::plugin::MarkOnScreen> marks;
+            marks.reserve(layer.layer.marks.size());
+            for (const ragtime::plugin::GlobusMark& mark : layer.layer.marks)
+                marks.push_back(ragtime::plugin::markOnScreen(mark, view, window_));
+            drawn_.push_back(std::move(marks));
+        }
+        drawnView_ = view;
+        drawnWindow_ = window_;
+        drawnFresh_ = true;
+    }
+    return drawn_;
+}
+
+void GlobusView::drawPluginLayers(wxGraphicsContext* gc, const View& view, bool above)
+{
+    if (layers_.empty()) return;
+    const auto& drawn = marksOnScreen(view);
+    wxFont small = GetFont();
+    small.SetFractionalPointSize(small.GetFractionalPointSize() * 0.9);
+    for (size_t l = 0; l < layers_.size(); l++)
+    {
+        const PluginLayer& layer = layers_[l];
+        if (layer.layer.painted)
+        {
+            if (layer.layer.above != above || !replay_) continue;
+            auto it = paintings_.find({layer.plugin, layer.layer.id});
+            if (it != paintings_.end() && !it->second.ops.empty()) replay_(gc, layer.plugin, it->second.ops);
+            continue;
+        }
+        if (above) continue;
+        for (size_t m = 0; m < layer.layer.marks.size(); m++)
+        {
+            const ragtime::plugin::GlobusMark& mark = layer.layer.marks[m];
+            const ragtime::plugin::MarkOnScreen& on = drawn[l][m];
+            if (!mark.fill.none && !on.fills.empty())
+            {
+                wxGraphicsPath fill = gc->CreatePath();
+                for (const Outline& outline : on.fills)
+                {
+                    fill.MoveToPoint(at(outline.front()));
+                    for (size_t i = 1; i < outline.size(); i++) fill.AddLineToPoint(at(outline[i]));
+                    fill.CloseSubpath();
+                }
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->SetBrush(wxBrush(colourOf(mark.fill, FILL_SHARE)));
+                gc->FillPath(fill, wxWINDING_RULE);
+            }
+            wxColour colour = colourOf(mark.colour);
+            if (!on.lines.empty() && !mark.colour.none)
+            {
+                wxGraphicsPenInfo pen(colour, mark.width);
+                pen.Join(wxJOIN_ROUND).Cap(mark.dash ? wxCAP_BUTT : wxCAP_ROUND);
+                if (mark.dash) pen.Style(wxPENSTYLE_SHORT_DASH);
+                wxGraphicsPath path = gc->CreatePath();
+                addLines(path, on.lines);
+                gc->SetPen(gc->CreatePen(pen));
+                gc->StrokePath(path);
+            }
+            if (on.dot)
+            {
+                drawDot(gc, at(*on.dot), colour, mark.size / 2.0);
+                if (!mark.label.empty())
+                {
+                    gc->SetFont(small, wxColour(0x14, 0x30, 0x68));
+                    wxString label = wxString::FromUTF8(mark.label.c_str());
+                    double w = 0.0, h = 0.0;
+                    gc->GetTextExtent(label, &w, &h);
+                    double x = on.dot->x + mark.size / 2.0 + LABEL_GAP;
+                    // Off the right of the window, it goes on the left.
+                    if (x + w > window_.width) x = on.dot->x - mark.size / 2.0 - LABEL_GAP - w;
+                    gc->DrawText(label, x, on.dot->y - h / 2.0);
+                }
+            }
+        }
+    }
+}
+
+void GlobusView::drawTip(wxGraphicsContext* gc)
+{
+    Pointer here;
+    bool on = pointerIn_ && !roller_.held() && pointerAt(pointerAt_, nullptr, here);
+    tipShown_ = on ? here.tip : std::string();
+    if (tipShown_.empty()) return;
+    wxColour text = wxSystemSettings::GetColour(wxSYS_COLOUR_INFOTEXT);
+    wxColour back = wxSystemSettings::GetColour(wxSYS_COLOUR_INFOBK);
+    gc->SetFont(GetFont(), text);
+    wxString label = wxString::FromUTF8(tipShown_.c_str());
+    double w = 0.0, h = 0.0;
+    gc->GetTextExtent(label, &w, &h);
+    // Above the pointer, kept inside the window.
+    double x = std::clamp((double)pointerAt_.x - w / 2.0, HOVER_MARGIN + HOVER_PAD,
+                          std::max(HOVER_MARGIN + HOVER_PAD, window_.width - HOVER_MARGIN - HOVER_PAD - w));
+    double y = pointerAt_.y - 18.0 - h;
+    if (y < HOVER_MARGIN + HOVER_PAD) y = pointerAt_.y + 22.0;
+    gc->SetPen(gc->CreatePen(wxGraphicsPenInfo(wxColour(text.Red(), text.Green(), text.Blue(), 90), 1.0)));
+    gc->SetBrush(wxBrush(wxColour(back.Red(), back.Green(), back.Blue(), 235)));
+    gc->DrawRoundedRectangle(x - HOVER_PAD, y - HOVER_PAD, w + 2.0 * HOVER_PAD, h + 2.0 * HOVER_PAD, 3.0);
+    gc->DrawText(label, x, y);
 }
 
 std::string GlobusView::hovered() const
@@ -432,15 +782,8 @@ const wxBitmap& GlobusView::lighting(const View& view, double scale)
     return lightingBitmap_;
 }
 
-void GlobusView::OnPaint(wxPaintEvent&)
+void GlobusView::drawEarth(wxGraphicsContext* gc, const View& view)
 {
-    wxAutoBufferedPaintDC dc(this);
-    dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
-    dc.Clear();
-    std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-    if (!gc || window_.width <= 0 || window_.height <= 0) return;
-
-    const View view = roller_.view();
     const double cx = window_.width / 2.0;
     const double cy = window_.height / 2.0;
     const double radius = view.radius;
@@ -475,12 +818,75 @@ void GlobusView::OnPaint(wxPaintEvent&)
     const wxBitmap& light = lighting(view, GetContentScaleFactor());
     if (light.IsOk()) gc->DrawBitmap(light, 0.0, 0.0, window_.width, window_.height);
 
-    stroke(gc.get(), graticule(view, window_, 30), GRATICULE, GRATICULE_WIDTH);
-    stroke(gc.get(), admin1Lines(view, window_), ADMIN1, ADMIN1_WIDTH);
-    stroke(gc.get(), borderLines(view, window_), BORDER, BORDER_WIDTH);
-    stroke(gc.get(), coastLines(view, window_), COAST, COAST_WIDTH);
+    stroke(gc, graticule(view, window_, 30), GRATICULE, GRATICULE_WIDTH);
+    stroke(gc, admin1Lines(view, window_), ADMIN1, ADMIN1_WIDTH);
+    stroke(gc, borderLines(view, window_), BORDER, BORDER_WIDTH);
+    stroke(gc, coastLines(view, window_), COAST, COAST_WIDTH);
     // The lake shores last, over the ends of the borders that meet them.
-    stroke(gc.get(), lakeShores(view, window_), ADMIN1, ADMIN1_WIDTH);
+    stroke(gc, lakeShores(view, window_), ADMIN1, ADMIN1_WIDTH);
+}
+
+const wxBitmap& GlobusView::earthPicture(const View& view)
+{
+    const double scale = GetContentScaleFactor();
+    const wxColour background = GetParent()->GetBackgroundColour();
+    if (earthBitmap_.IsOk() && sameView(view, earthView_) && scale == earthScale_ && sun_.lat == earthSun_.lat &&
+        sun_.lon == earthSun_.lon && window_.width == earthWindow_.width && window_.height == earthWindow_.height &&
+        background == earthBackground_)
+    {
+        return earthBitmap_;
+    }
+    earthView_ = view;
+    earthScale_ = scale;
+    earthSun_ = sun_;
+    earthWindow_ = window_;
+    earthBackground_ = background;
+    int w = std::max(1, (int)std::lround(window_.width * scale));
+    int h = std::max(1, (int)std::lround(window_.height * scale));
+    earthBitmap_ = wxBitmap(w, h, 24);
+    wxMemoryDC dc(earthBitmap_);
+    dc.SetBackground(wxBrush(background));
+    dc.Clear();
+    std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+    if (!gc)
+    {
+        dc.SelectObject(wxNullBitmap);
+        earthBitmap_ = wxBitmap();
+        return earthBitmap_;
+    }
+    gc->Scale(scale, scale);
+    drawEarth(gc.get(), view);
+    gc.reset();
+    dc.SelectObject(wxNullBitmap);
+    return earthBitmap_;
+}
+
+void GlobusView::OnPaint(wxPaintEvent&)
+{
+    wxAutoBufferedPaintDC dc(this);
+    dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
+    dc.Clear();
+    std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+    if (!gc || window_.width <= 0 || window_.height <= 0) return;
+
+    const View view = roller_.view();
+
+    // The earth, lit, and its lines; kept as a picture while painted
+    // layers are shown, since they have the globe drawn many times a
+    // second with the earth under them the same.
+    if (paintEveryMs_ > 0)
+    {
+        const wxBitmap& earth = earthPicture(view);
+        if (earth.IsOk()) gc->DrawBitmap(earth, 0.0, 0.0, window_.width, window_.height);
+        else drawEarth(gc.get(), view);
+    }
+    else
+    {
+        drawEarth(gc.get(), view);
+    }
+
+    // The plugins' layers over the land, under the path and the dots.
+    drawPluginLayers(gc.get(), view, false);
 
     const Vec3 home = toVector(homeAt_);
     const Vec3 station = toVector(stationAt_);
@@ -515,12 +921,12 @@ void GlobusView::OnPaint(wxPaintEvent&)
     }
 
     // The other stations, then the station picked and home on top.
-    for (const auto& dot : dots_)
+    for (const Placed& dot : dots_)
     {
-        Vec3 v = toVector(dot.first);
+        Vec3 v = toVector(dot.at);
         if (toView(view.attitude, v).z <= 0.0) continue;
         wxColour red = STATION;
-        if (!dot.second) red = wxColour(red.Red(), red.Green(), red.Blue(), STALE_ALPHA);
+        if (!dot.current) red = wxColour(red.Red(), red.Green(), red.Blue(), STALE_ALPHA);
         drawDot(gc.get(), at(onScreen(view, window_, v)), red, DOT_RADIUS);
     }
     if (haveStation_ && toView(view.attitude, station).z > 0.0 && !blink_)
@@ -539,6 +945,9 @@ void GlobusView::OnPaint(wxPaintEvent&)
     {
         drawBlink(gc.get(), at(onScreen(view, window_, station)), blinkLit_);
     }
+    // The plugins' skies over all of it.
+    drawPluginLayers(gc.get(), view, true);
 
     drawHovered(gc.get(), hovered());
+    drawTip(gc.get());
 }

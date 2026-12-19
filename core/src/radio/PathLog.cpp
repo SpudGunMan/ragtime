@@ -1,4 +1,5 @@
 #include "ragtime/radio/PathLog.h"
+#include "ragtime/Translate.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -121,7 +122,11 @@ std::string pathLine(const PathEntry& e)
     }
     return loglines::join({utcStamp(e.atMs), escape(e.call), snr, escape(e.mode), escape(e.band),
                            e.dialHz == 0 ? std::string() : std::to_string(e.dialHz), escape(e.gear),
-                           e.locatorOnly ? "locator" : e.worked ? "work" : e.session ? "session" : "D2G",
+                           e.heardBy       ? "heardby"
+                           : e.locatorOnly ? "locator"
+                           : e.worked      ? "work"
+                           : e.session     ? "session"
+                                           : "D2G",
                            globus::tidyLocator(e.locator)});
 }
 
@@ -144,10 +149,12 @@ bool parsePathLine(const std::string& line, PathEntry& e)
     out.band = unescape(f[4]);
     if (!f[5].empty() && !number(f[5], out.dialHz)) return false;
     out.gear = unescape(f[6]);
-    if (f[7] != "session" && f[7] != "D2G" && f[7] != "work" && f[7] != "locator") return false;
+    if (f[7] != "session" && f[7] != "D2G" && f[7] != "work" && f[7] != "locator" && f[7] != "heardby")
+        return false;
     out.session = f[7] == "session";
     out.worked = f[7] == "work";
     out.locatorOnly = f[7] == "locator";
+    out.heardBy = f[7] == "heardby";
     if (f.size() > 8) out.locator = globus::tidyLocator(unescape(f[8]));
     if (out.locatorOnly && out.locator.empty()) return false;
     e = std::move(out);
@@ -177,7 +184,7 @@ PathStrip pathStrip(const std::vector<const PathEntry*>& entries, const std::str
     std::map<std::string, Gather> byBand;
     for (const PathEntry* e : entries)
     {
-        if (e == nullptr || e->worked || e->locatorOnly || e->call != call || e->atMs < since || e->atMs > nowMs + HOUR_MS)
+        if (e == nullptr || e->worked || e->locatorOnly || e->heardBy || e->call != call || e->atMs < since || e->atMs > nowMs + HOUR_MS)
             continue;
         Gather& g = byBand[e->band];
         size_t hour = (size_t)(e->atMs / HOUR_MS % 24);
@@ -217,7 +224,7 @@ PathStrip pathStrip(const std::vector<const PathEntry*>& entries, const std::str
 
 std::string rowSummary(const BandRow& row)
 {
-    std::string out = (row.band.empty() ? std::string("Band not known") : row.band) + ": ";
+    std::string out = (row.band.empty() ? tr("Band not known") : row.band) + colon();
 
     // Runs of hours with bursts, around the clock.
     struct Run
@@ -231,7 +238,7 @@ std::string rowSummary(const BandRow& row)
     for (const HourCell& c : row.hours) lit += c.bursts > 0 ? 1 : 0;
     if (lit == 24)
     {
-        out += "all day";
+        out += tr("all day");
     }
     else if (lit > 0)
     {
@@ -257,13 +264,13 @@ std::string rowSummary(const BandRow& row)
         std::sort(runs.begin(), runs.end(), [](const Run& a, const Run& b) { return a.start < b.start; });
         for (size_t i = 0; i < runs.size(); i++)
         {
-            if (i > 0) out += i + 1 == runs.size() && !more ? " and " : ", ";
+            if (i > 0) out += i + 1 == runs.size() && !more ? tr(" and ") : std::string(", ");
             out += hourText(runs[i].start) + "\xE2\x80\x93" + hourText(runs[i].start + runs[i].length) + "Z";
         }
-        if (more) out += " and other hours";
+        if (more) out += tr(" and other hours");
     }
-    out += " on " + std::to_string(row.days) + (row.days == 1 ? " day" : " days");
-    if (row.medianDb) out += ", median " + gearbox::formatDb(*row.medianDb);
+    out += subst(trn(" on {0} day", " on {0} days", (unsigned long)row.days), {std::to_string(row.days)});
+    if (row.medianDb) out += subst(tr(", median {0}"), {gearbox::formatDb(*row.medianDb)});
     return out;
 }
 
@@ -351,7 +358,7 @@ void PathLog::add(const PathEntry& entry)
         out_.open(path_, std::ios::out | std::ios::app | std::ios::binary);
         if (!out_)
         {
-            problem_ = "Can't write the path log " + path_;
+            problem_ = subst(tr("Can't write the path log {0}"), {path_});
             out_.clear();
             return;
         }
@@ -360,7 +367,7 @@ void PathLog::add(const PathEntry& entry)
     out_.flush();
     if (!out_)
     {
-        problem_ = "Can't write the path log " + path_;
+        problem_ = subst(tr("Can't write the path log {0}"), {path_});
         out_.close();
         out_.clear();
     }
@@ -384,7 +391,7 @@ std::string PathLog::lastLocator(const std::string& call) const
 {
     for (auto e = entries_.rbegin(); e != entries_.rend(); ++e)
     {
-        if (e->call == call && !e->locator.empty()) return e->locator;
+        if (e->call == call && !e->heardBy && !e->locator.empty()) return e->locator;
     }
     return "";
 }

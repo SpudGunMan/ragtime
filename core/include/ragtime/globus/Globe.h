@@ -305,6 +305,18 @@ std::vector<Outline> admin1Lines(const View& view, const Window& window);
 // Canada), which is left to that line.
 std::vector<Outline> graticule(const View& view, const Window& window, int stepDegrees = 30);
 
+// Any run of earth points (unit vectors) as the window shows it: the
+// stretches on the near side, as lines to stroke, each ending on the rim
+// where it goes behind. Plugins' marks are drawn with these
+// (plugin/Globus.h).
+std::vector<Outline> nearRuns(const std::vector<Vec3>& points, const View& view, const Window& window);
+
+// A closed ring of earth points (the last joined to the first) as
+// outlines to fill by the non-zero winding rule, following the rim where
+// it goes round the back of the globe, as the land is. The ring bounds the
+// side round its own middle (the mean of its points).
+std::vector<Outline> areaOutlines(const std::vector<Vec3>& ring, const View& view, const Window& window);
+
 // Whether the outlines have land at a position, counting the lakes as land
 // as the 1:110m countries do; and whether a big lake is there.
 bool isLand(const LatLon& position);

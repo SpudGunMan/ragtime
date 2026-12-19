@@ -1,6 +1,7 @@
 #include "ragtime/broadcast/BroadcastChat.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -8,8 +9,11 @@
 
 #include "ragtime/broadcast/Airtime.h"
 #include "ragtime/broadcast/BroadcastLog.h"
+#include "ragtime/broadcast/Stations.h"
 #include "ragtime/gearbox/Gearbox.h"
 #include "ragtime/radio/Bands.h"
+#include "ragtime/text/PlainText.h"
+#include "ragtime/Translate.h"
 
 namespace ragtime
 {
@@ -65,83 +69,84 @@ State fromBurst(BurstState state)
 
 } // namespace
 
-const char* stateLabel(Message::State state)
+std::string stateLabel(Message::State state)
 {
     switch (state)
     {
         case State::Heard:
-            return "";
+            return std::string();
         case State::Queued:
-            return "Queued";
+            return tr("Queued");
         case State::Sending:
-            return "Sending";
+            return tr("Sending");
         case State::Held:
-            return "Waiting for the session to go idle";
+            return tr("Waiting for the session to go idle");
         case State::Sent:
-            return "Sent";
+            return tr("Sent");
         case State::NotSent:
-            return "Not sent";
+            return tr("Not sent");
         case State::Cancelled:
-            return "Cancelled";
+            return tr("Cancelled");
         case State::Acknowledged:
-            return "Acknowledged";
+            return tr("Acknowledged");
     }
-    return "";
+    return std::string();
 }
 
 std::string pingLine(const Message& m)
 {
     if (m.ours)
     {
-        const std::string ping = "Ping " + m.to;
         switch (m.state)
         {
             case State::Queued:
-                return ping + ", queued";
+                return subst(tr("Ping {0}, queued"), {m.to});
             case State::Sending:
-                return ping + ", sending";
+                return subst(tr("Ping {0}, sending"), {m.to});
             case State::Held:
-                return ping + ", held until the session goes idle";
+                return subst(tr("Ping {0}, held until the session goes idle"), {m.to});
             case State::NotSent:
-                return ping + " not sent";
+                return subst(tr("Ping {0} not sent"), {m.to});
             case State::Cancelled:
-                return ping + " cancelled";
+                return subst(tr("Ping {0} cancelled"), {m.to});
             case State::Sent:
             case State::Heard:
                 break;
             case State::Acknowledged:
             {
                 uint64_t took = m.answeredMs > m.sentMs ? (m.answeredMs - m.sentMs + 500) / 1000 : 0;
-                std::string line = "Pong from " + m.to + " in " + std::to_string(took) + " s: ";
-                line += m.theyHear ? "it hears us at " + gearbox::formatDb(*m.theyHear) : "it gave no S/N for us";
-                line += m.weHear ? ", we hear it at " + gearbox::formatDb(*m.weHear) : ", our host gave no S/N for it";
+                std::string line = subst(tr("Pong from {0} in {1} s: "), {m.to, std::to_string(took)});
+                line += m.theyHear ? subst(tr("it hears us at {0}"), {gearbox::formatDb(*m.theyHear)})
+                                   : tr("it gave no S/N for us");
+                line += m.weHear ? subst(tr(", we hear it at {0}"), {gearbox::formatDb(*m.weHear)})
+                                 : tr(", our host gave no S/N for it");
                 return line;
             }
         }
-        if (!m.unanswered) return ping + ", waiting for its pong";
+        if (!m.unanswered) return subst(tr("Ping {0}, waiting for its pong"), {m.to});
         uint64_t waited = m.dueMs > m.sentMs ? (m.dueMs - m.sentMs + 500) / 1000 : 0;
-        return "No pong from " + m.to + " in " + std::to_string(waited) + " s";
+        return subst(tr("No pong from {0} in {1} s"), {m.to, std::to_string(waited)});
     }
-    std::string line = m.from + " pinged us";
-    if (m.weHear) line += "; we hear it at " + gearbox::formatDb(*m.weHear);
+    std::string line = m.weHear ? subst(tr("{0} pinged us; we hear it at {1}"), {m.from, gearbox::formatDb(*m.weHear)})
+                                : subst(tr("{0} pinged us"), {m.from});
     switch (m.state)
     {
         case State::Sent:
-            return line + ". Pong sent";
+            return line + tr(". Pong sent");
         case State::NotSent:
-            return line + ". Pong not sent";
+            return line + tr(". Pong not sent");
         case State::Cancelled:
-            return line + ". Pong cancelled";
+            return line + tr(". Pong cancelled");
         case State::Held:
-            return line + ". Pong held until the session goes idle";
+            return line + tr(". Pong held until the session goes idle");
         case State::Sending:
-            return line + ". Pong sending";
+            return line + tr(". Pong sending");
         case State::Queued:
         case State::Heard:
         case State::Acknowledged:
             break;
     }
-    return line + ". Pong queued";
+    return line + tr(". Pong queued");
 }
 
 namespace
@@ -149,16 +154,16 @@ namespace
 
 std::string handText(const Message::Hand& h)
 {
-    std::string who = !h.call.empty() ? h.call : "a call we haven't heard (#" + [&] {
+    std::string who = !h.call.empty() ? h.call : subst(tr("a call we haven't heard (#{0})"), {[&] {
         static const char HEX[] = "0123456789abcdef";
         std::string x;
         for (int shift = 20; shift >= 0; shift -= 4) x += HEX[(h.hash >> shift) & 0xF];
         return x;
-    }() + ")";
+    }()});
     std::vector<std::string> about;
     if (!h.locator.empty()) about.push_back(h.locator);
     if (h.snr) about.push_back(gearbox::formatDb(*h.snr));
-    if (!h.acceptsSessions) about.push_back("no sessions");
+    if (!h.acceptsSessions) about.push_back(tr("no sessions"));
     if (about.empty()) return who;
     std::string line = who + " (";
     for (size_t i = 0; i < about.size(); i++) line += (i == 0 ? "" : ", ") + about[i];
@@ -173,58 +178,82 @@ std::string rollCallLine(const Message& m)
     const std::string place = m.dialHz != 0 ? " " + radio::dialPhrase(m.dialHz) : std::string();
     if (!m.ours)
     {
-        const std::string head = m.from + " called the roll" + place + ": ";
-        const std::string channel = " (Hand channel " + std::to_string(m.answerChannel) + ")";
+        const std::string head = subst(tr("{0} called the roll{1}: "), {m.from, place});
+        const std::string channel = subst(tr(" (Hand channel {0})"), {std::to_string(m.answerChannel)});
         switch (m.answer)
         {
             case Message::Answer::Waiting:
-                return head + "checking in by Hand" + channel;
+                return head + tr("checking in by Hand") + channel;
             case Message::Answer::Sent:
-                return head + "checked in by Hand" + channel;
+                return head + tr("checked in by Hand") + channel;
             case Message::Answer::Dropped:
-                return head + "our Hand didn't go, the radio was busy";
+                return head + tr("our Hand didn't go, the radio was busy");
             case Message::Answer::Refused:
-                return head + "data2g-host wouldn't send our Hand";
+                return head + tr("data2g-host wouldn't send our Hand");
             case Message::Answer::NotAnswered:
                 break;
         }
-        return head + "not answered" + (m.answerWhy.empty() ? std::string() : ", " + m.answerWhy);
+        return head + (m.answerWhy.empty() ? tr("not answered") : subst(tr("not answered, {0}"), {m.answerWhy}));
     }
-    const std::string channels = std::to_string(m.rollChannels) + " Hand channel" + (m.rollChannels == 1 ? "" : "s");
+    if (m.roll == Message::Roll::NoWindow && !m.answerWhy.empty())
+    {
+        // A plain check-in from the start: no roll called, and why.
+        switch (m.state)
+        {
+            case State::Queued:
+                return subst(tr("Your check-in{0}, queued: no roll call, {1}"), {place, m.answerWhy});
+            case State::Sending:
+                return subst(tr("Your check-in{0}, sending: no roll call, {1}"), {place, m.answerWhy});
+            case State::Held:
+                return subst(tr("Your check-in{0}, held until the session goes idle"), {place});
+            case State::NotSent:
+                return tr("Your check-in didn't go");
+            case State::Cancelled:
+                return tr("Your check-in cancelled");
+            default:
+                return subst(tr("You checked in{0}, with no roll call: {1}"), {place, m.answerWhy});
+        }
+    }
+    const std::string channels = subst(trn("{0} Hand channel", "{0} Hand channels", (unsigned long)m.rollChannels),
+                                       {std::to_string(m.rollChannels)});
     switch (m.state)
     {
         case State::Queued:
-            return "Your check-in, calling the roll" + place + " (" + channels + "), queued";
+            return subst(tr("Your check-in, calling the roll{0} ({1}), queued"), {place, channels});
         case State::Sending:
-            return "Your check-in, calling the roll" + place + " (" + channels + "), sending";
+            return subst(tr("Your check-in, calling the roll{0} ({1}), sending"), {place, channels});
         case State::Held:
-            return "Your check-in, calling the roll" + place + ", held until the session goes idle";
+            return subst(tr("Your check-in, calling the roll{0}, held until the session goes idle"), {place});
         case State::NotSent:
-            return "Your check-in and roll call didn't go";
+            return tr("Your check-in and roll call didn't go");
         case State::Cancelled:
-            return "Your check-in and roll call cancelled";
+            return tr("Your check-in and roll call cancelled");
         default:
             break;
     }
     if (m.roll == Message::Roll::NoWindow)
-        return "Your check-in went as a plain one: data2g-host wouldn't open a window for Hands";
+        return tr("Your check-in went as a plain one: data2g-host wouldn't open a window for Hands");
     if (m.roll == Message::Roll::Lost)
-        return "Roll call: no window, so no Hands heard. data2g-host gave up waiting for your check-in to go "
-               "(it waits 30 s); request a roll call again when the channel is quiet";
+        return tr("Roll call: no window, so no Hands heard. data2g-host gave up waiting for your check-in to go "
+                  "(it waits 30 s); request a roll call again when the channel is quiet");
     std::string line;
+    const std::string count = std::to_string(m.hands.size());
     if (m.roll == Message::Roll::Done)
     {
-        if (m.hands.empty()) line = "Roll call" + place + ": no Hands heard";
+        if (m.hands.empty())
+            line = subst(tr("Roll call{0}: no Hands heard"), {place});
         else
-            line = "Roll call" + place + ": " + std::to_string(m.hands.size()) + " checked in by Hand";
+            line = subst(trn("Roll call{0}: {1} checked in by Hand", "Roll call{0}: {1} checked in by Hand",
+                             (unsigned long)m.hands.size()),
+                         {place, count});
     }
     else
     {
-        line = "Roll call" + place + ": listening for Hands (" + channels + ")";
-        if (!m.hands.empty()) line += ", " + std::to_string(m.hands.size()) + " so far";
+        line = subst(tr("Roll call{0}: listening for Hands ({1})"), {place, channels});
+        if (!m.hands.empty()) line += subst(tr(", {0} so far"), {count});
     }
-    for (size_t i = 0; i < m.hands.size(); i++) line += (i == 0 ? ": " : ", ") + handText(m.hands[i]);
-    if (m.windowShort) line += " (the window's start was missed)";
+    for (size_t i = 0; i < m.hands.size(); i++) line += (i == 0 ? colon() : std::string(", ")) + handText(m.hands[i]);
+    if (m.windowShort) line += tr(" (the window's start was missed)");
     return line;
 }
 
@@ -455,11 +484,33 @@ bool BroadcastChat::checkIn(const std::string& mode, uint64_t nowMs)
     uint32_t time = seconds(nowMs);
     if (!canCallRoll())
     {
+        // A plain check-in, a Hello alone, with a row that says why it
+        // calls no roll: with none, Request roll call looked dead (issue
+        // #263).
+        std::string why = whyNoRollCall();
         std::vector<uint8_t> frame = protocol::encodeFrame({helloRecord(time)});
         if (frame.empty()) return false;
+        uint64_t burst = broadcast({frame}, mode, nowMs, "check-in");
+        if (burst == 0) return false;
         helloSent_ = true;
         helloMs_ = nowMs;
-        return broadcast({frame}, mode, nowMs, "check-in") != 0;
+        Message m;
+        m.id = nextId_++;
+        m.kind = Message::Kind::RollCall;
+        m.ours = true;
+        m.from = settings_.callsign;
+        m.atMs = nowMs;
+        m.time = time;
+        m.state = State::Queued;
+        m.burst = burst;
+        m.mode = mode;
+        m.roll = Message::Roll::NoWindow;
+        m.answerWhy = why;
+        m.dialHz = dialHz_;
+        messages_.push_back(m);
+        trim();
+        version_++;
+        return true;
     }
 
     // A round number of our own, never 0, never the last one.
@@ -521,17 +572,28 @@ bool BroadcastChat::rollUnderWay() const
 
 std::string BroadcastChat::whyNoRollCall() const
 {
-    if (settings_.callsign.empty()) return "no callsign set";
-    if (link_.plainKiss()) return "this modem has no Hands (KISS without extensions, not data2g-host)";
-    if (!link_.handsSeen()) return "data2g-host hasn't shown it does Hands yet (Data2G PR #146)";
-    if (link_.handChannels() <= 0) return "no Hand channels";
-    if (pluginWindowOpen()) return "a plugin's Hand window is open";
+    if (settings_.callsign.empty()) return tr("no callsign set");
+    if (link_.plainKiss()) return tr("this modem has no Hands (KISS without extensions, not data2g-host)");
+    // Before asking about Hands: with no link up, blaming PR #146 sent
+    // the operator after the wrong thing (issue #263).
+    if (!link_.commandConnected()) return tr("Ragtime isn't connected to data2g-host's command port");
+    if (!link_.groupOpen()) return tr("data2g-host hasn't opened the D2G group yet");
+    if (link_.handsMissing()) return tr("this data2g-host does no Hands: it is older than Data2G PR #146");
+    if (!link_.handsSeen()) return tr("data2g-host hasn't said yet whether it does Hands (Data2G PR #146)");
+    if (link_.handChannels() <= 0) return tr("no Hand channels");
+    if (pluginWindowOpen()) return tr("a plugin's Hand window is open");
+    // Data2G keeps a ragchew's bursts going through a Hand window, ours
+    // and the partner's, and they run over the Hands (Spud's roll calls,
+    // 2026-12-04).
+    if (link_.sessionState() != link::HostLink::SessionState::None)
+        return tr("you're in a ragchew, whose bursts don't stop for Hands: leave it first");
+    if (link_.windowQueued()) return tr("a seal's Hand window is waiting to go");
     for (const Message& m : messages_)
     {
         if (m.kind == Message::Kind::RollCall && m.ours
             && (m.roll == Message::Roll::Calling || m.roll == Message::Roll::Listening)
             && m.state != State::NotSent && m.state != State::Cancelled)
-            return "a roll call of ours is still under way";
+            return tr("a roll call of ours is still under way");
     }
     return std::string();
 }
@@ -597,6 +659,7 @@ void BroadcastChat::answerRollCall(const protocol::Record& record, const protoco
     row.round = roll.round;
     row.rollChannels = roll.channels;
     row.dialHz = dialHz_;
+    row.mode = heardMode_;
     row.answer = Message::Answer::NotAnswered;
     auto add = [&](const std::string& why) {
         row.answerWhy = why;
@@ -605,26 +668,26 @@ void BroadcastChat::answerRollCall(const protocol::Record& record, const protoco
         version_++;
     };
 
-    if (!settings_.answerRollCalls) return add("Check in by Hand is off in Settings");
-    if (me.empty()) return add("no callsign set");
-    if (!ref) return add("data2g-host gave its burst no Hand reference");
+    if (!settings_.answerRollCalls) return add(tr("Check in by Hand is off in Settings"));
+    if (me.empty()) return add(tr("no callsign set"));
+    if (!ref) return add(tr("data2g-host gave its burst no Hand reference"));
     // Stations in a ragchew raise no hand.
-    if (link_.sessionState() != link::HostLink::SessionState::None) return add("we're in a ragchew");
+    if (link_.sessionState() != link::HostLink::SessionState::None) return add(tr("we're in a ragchew"));
     // The host sends one Hand at a time: a roll call heard while ours for
     // another waits goes unanswered.
     if (handTo_.empty() && handWaiting())
     {
-        handNotes_.push_back("Heard " + from + "'s roll call while a plugin's Hand waits to go: one at a time");
-        return add("a plugin's Hand was still waiting to go");
+        handNotes_.push_back(subst(tr("Heard {0}'s roll call while a plugin's Hand waits to go: one at a time"), {from}));
+        return add(tr("a plugin's Hand was still waiting to go"));
     }
     if (!handTo_.empty())
     {
-        handNotes_.push_back("Heard " + from + "'s roll call while our Hand for " + handTo_
-                             + "'s waits to go: one at a time");
-        return add("our Hand for " + handTo_ + "'s roll call was still waiting to go");
+        handNotes_.push_back(
+            subst(tr("Heard {0}'s roll call while our Hand for {1}'s waits to go: one at a time"), {from, handTo_}));
+        return add(subst(tr("our Hand for {0}'s roll call was still waiting to go"), {handTo_}));
     }
     int width = std::min((int)roll.channels, link_.handChannels());
-    if (width <= 0) return add("data2g-host has no Hand channels");
+    if (width <= 0) return add(tr("data2g-host has no Hand channels"));
     protocol::HandCheckIn hand;
     hand.call = me;
     hand.locator = settings_.locator;
@@ -632,11 +695,11 @@ void BroadcastChat::answerRollCall(const protocol::Record& record, const protoco
     hand.acceptsSessions = settings_.acceptsSessions;
     hand.narrow = link_.handChannels() <= 8;
     uint64_t payload = protocol::packHand(hand);
-    if (payload == 0) return add("our callsign doesn't fit in a Hand");
+    if (payload == 0) return add(tr("our callsign doesn't fit in a Hand"));
     int channel = protocol::rollCallChannel(me, roll.round, width);
     if (!link_.handSend(ref->id, protocol::rollCallTag(from, roll.round), roll.delayTenths / 10.0, channel, payload,
                         nowMs))
-        return add("data2g-host couldn't take it");
+        return add(tr("data2g-host couldn't take it"));
     handTo_ = from;
     handRow_ = row.id;
     row.answer = Message::Answer::Waiting;
@@ -665,18 +728,18 @@ void BroadcastChat::onHandEvent(const Event& event, uint64_t /*nowMs*/)
     switch (event.type)
     {
         case Event::Type::HandSent:
-            if (!handTo_.empty()) handNotes_.push_back("Checked in by Hand to " + handTo_ + "'s roll call");
+            if (!handTo_.empty()) handNotes_.push_back(subst(tr("Checked in by Hand to {0}'s roll call"), {handTo_}));
             handSettled(Message::Answer::Sent);
             break;
         case Event::Type::HandDropped:
             if (!handTo_.empty())
-                handNotes_.push_back("Our Hand for " + handTo_ + "'s roll call didn't go: the radio was busy");
+                handNotes_.push_back(subst(tr("Our Hand for {0}'s roll call didn't go: the radio was busy"), {handTo_}));
             handSettled(Message::Answer::Dropped);
             break;
         case Event::Type::Refused:
             if (event.text.rfind("HAND SEND", 0) == 0 && !handTo_.empty())
             {
-                handNotes_.push_back("data2g-host wouldn't send our Hand for " + handTo_ + "'s roll call");
+                handNotes_.push_back(subst(tr("data2g-host wouldn't send our Hand for {0}'s roll call"), {handTo_}));
                 handSettled(Message::Answer::Refused);
             }
             else if (event.text.rfind("HAND LISTEN", 0) == 0)
@@ -787,6 +850,38 @@ bool BroadcastChat::announce(protocol::Status::State state, const std::string& p
     return id != 0;
 }
 
+uint64_t BroadcastChat::closeDown(const std::string& mode, uint64_t nowMs)
+{
+    if (settings_.callsign.empty()) return 0;
+    protocol::Status status;
+    status.state = protocol::Status::State::Qrt;
+    std::vector<uint8_t> frame = protocol::encodeFrame({numbering_.record(status, seconds(nowMs))});
+    if (frame.empty()) return 0;
+    uint64_t id = link_.broadcast({frame}, mode, nowMs, "QRT");
+    if (id == 0) return 0;
+    qrlOut_ = false;
+    addNote(settings_.callsign, std::string(), tr("QRT, closing down"), std::string(), true, nowMs);
+    return id;
+}
+
+uint64_t BroadcastChat::announceQsy(uint64_t hz, protocol::Status::Width width, const std::string& mode,
+                                    uint64_t nowMs)
+{
+    if (settings_.callsign.empty() || hz == 0 || hz > UINT32_MAX) return 0;
+    protocol::Status status;
+    status.state = protocol::Status::State::Qsy;
+    status.qsyHz = (uint32_t)hz;
+    status.qsyWidth = width;
+    std::vector<uint8_t> frame = protocol::encodeFrame({numbering_.record(status, seconds(nowMs))});
+    if (frame.empty()) return 0;
+    uint64_t id = link_.broadcast({frame}, mode, nowMs, "QSY");
+    if (id == 0) return 0;
+    qrlOut_ = false;
+    addNote(settings_.callsign, std::string(), subst(tr("QSY to {0}"), {qsyWhere(hz, width)}), std::string(), true,
+            nowMs);
+    return id;
+}
+
 uint64_t BroadcastChat::ping(const std::string& call, const std::string& mode, uint64_t nowMs)
 {
     std::string to = protocol::normalCallsign(call);
@@ -832,6 +927,18 @@ bool BroadcastChat::pingGoingOut(const std::string& call) const
 
 void BroadcastChat::tick(uint64_t nowMs)
 {
+    // Plain text whose sender the host never named.
+    for (size_t i = 0; i < plainWaiting_.size();)
+    {
+        if (nowMs < plainWaiting_[i].atMs + PLAIN_CALL_MS)
+        {
+            i++;
+            continue;
+        }
+        addPlain(std::string(), plainWaiting_[i].text, plainWaiting_[i].mode, plainWaiting_[i].atMs);
+        plainWaiting_.erase(plainWaiting_.begin() + (long)i);
+    }
+
     // A window the host never closed (the link dropped, an old host).
     for (Message& m : messages_)
     {
@@ -908,6 +1015,7 @@ void BroadcastChat::onPing(const protocol::Record& record, const protocol::Ping&
     m.atMs = nowMs;
     m.state = State::Queued;
     m.pingNumber = ping.number;
+    m.mode = heardMode_;
     m.weHear = recentSnr(from, nowMs);
     due.row = m.id;
     messages_.push_back(std::move(m));
@@ -961,6 +1069,59 @@ void BroadcastChat::onPong(const protocol::Record& record, const protocol::Pong&
         ackHeard(m.id, nowMs);
         version_++;
     }
+}
+
+void BroadcastChat::plainHeard(const std::vector<uint8_t>& frame, const std::string& mode, uint64_t nowMs)
+{
+    text::PlainLines lines;
+    lines.feed(frame, nowMs);
+    lines.flush();
+    bool named = lastCallMs_ != 0 && nowMs <= lastCallMs_ + PLAIN_CALL_MS;
+    for (std::string& line : lines.take())
+    {
+        if (named)
+            addPlain(lastCall_, line, mode, nowMs);
+        else
+            plainWaiting_.push_back({std::move(line), mode, nowMs});
+    }
+}
+
+void BroadcastChat::heardCall(const std::string& call, uint64_t nowMs)
+{
+    if (call.empty()) return;
+    lastCall_ = call;
+    lastCallMs_ = nowMs;
+    // Plain text that came just before the host named its sender.
+    for (size_t i = 0; i < plainWaiting_.size();)
+    {
+        if (nowMs > plainWaiting_[i].atMs + PLAIN_CALL_MS)
+        {
+            i++;
+            continue;
+        }
+        addPlain(call, plainWaiting_[i].text, plainWaiting_[i].mode, plainWaiting_[i].atMs);
+        plainWaiting_.erase(plainWaiting_.begin() + (long)i);
+    }
+}
+
+void BroadcastChat::addPlain(const std::string& from, const std::string& text, const std::string& mode,
+                             uint64_t atMs)
+{
+    if (!from.empty() && from == settings_.callsign) return;
+    Message m;
+    m.id = nextId_++;
+    m.from = from;
+    m.text = text;
+    m.plain = true;
+    m.time = seconds(atMs);
+    m.atMs = atMs;
+    m.state = State::Heard;
+    m.mode = mode;
+    auto at = placeFor(m);
+    if (log_ != nullptr) log_->added(m, at != messages_.end() ? at->id : 0);
+    messages_.insert(at, std::move(m));
+    trim();
+    version_++;
 }
 
 void BroadcastChat::heardSnr(const std::string& call, double dB, uint64_t nowMs)
@@ -1101,7 +1262,10 @@ uint64_t BroadcastChat::sendApps(const std::vector<protocol::App>& apps, const s
     if (settings_.callsign.empty() || apps.empty()) return 0;
     uint32_t time = seconds(nowMs);
     std::vector<protocol::Record> records;
-    bool hello = helloDue(nowMs);
+    // Not ahead of a Hand window's record: the window is armed on the
+    // burst's first frame, which the Hello could take alone (as with a
+    // roll call, it rides in our next burst instead).
+    bool hello = window == nullptr && helloDue(nowMs);
     if (hello) records.push_back(helloRecord(time));
     std::vector<protocol::Record> items;
     size_t coded = 0;
@@ -1123,7 +1287,12 @@ uint64_t BroadcastChat::sendApps(const std::vector<protocol::App>& apps, const s
     if (coded == 0) return 0;
     std::vector<std::vector<uint8_t>> frames = packFrames(records);
     if (frames.empty()) return 0;
-    uint64_t burst = broadcast(std::move(frames), mode, nowMs, label, window);
+    // A plugin can have its next message ready as its last goes, and the
+    // far end its answer as soon as it hears that: without the gap both
+    // keyed together, the far end's start unheard here while our host
+    // listened again after transmitting (Spud's reports, 2026-12-03).
+    // With a Hand window too: the window waits with it.
+    uint64_t burst = broadcast(std::move(frames), mode, nowMs, label, window, true);
     if (burst != 0 && hello)
     {
         helloSent_ = true;
@@ -1132,6 +1301,27 @@ uint64_t BroadcastChat::sendApps(const std::vector<protocol::App>& apps, const s
     }
     if (onItems_ && burst != 0 && !items.empty()) onItems_(items, burst, mode, nowMs);
     return burst;
+}
+
+void BroadcastChat::noteNewer(const std::string& call, int version, uint64_t nowMs)
+{
+    // Once an hour a station: it may send many bursts we can't read.
+    auto it = newerNotedMs_.find(call);
+    if (it != newerNotedMs_.end() && nowMs - it->second < NEWER_NOTE_MS) return;
+    newerNotedMs_[call] = nowMs;
+    std::string text;
+    if (call.empty())
+        text = version > 0 ? subst(tr("A station is sending on D2G in a newer Data2G format (version {0}) that this "
+                                      "data2g-host can't read. Update data2g-host to read it."),
+                                   {std::to_string(version)})
+                           : tr("A station is sending on D2G in a form this data2g-host can't read. Update "
+                                "data2g-host to read it.");
+    else
+        text = version > 0 ? subst(tr("Sending on D2G in a newer Data2G format (version {0}) that this data2g-host "
+                                      "can't read. Update data2g-host to read it."),
+                                   {std::to_string(version)})
+                           : tr("Sending on D2G in a form this data2g-host can't read. Update data2g-host to read it.");
+    addNote(call, std::string(), text, std::string(), false, nowMs);
 }
 
 uint64_t BroadcastChat::addNote(const std::string& from, const std::string& to, const std::string& text,
@@ -1218,7 +1408,7 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
             // A fresh start with the host: the next message says hello,
             // and no Hand of ours waits there.
             helloSent_ = false;
-            handSettled(Message::Answer::NotAnswered, "the link to data2g-host started again before it went");
+            handSettled(Message::Answer::NotAnswered, tr("the link to data2g-host started again before it went"));
             break;
         case Event::Type::Burst:
         {
@@ -1283,16 +1473,31 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
             break;
         case Event::Type::HeardFrom:
             if (event.snr) heardSnr(event.text, *event.snr, nowMs);
+            heardCall(event.text, nowMs);
+            break;
+        case Event::Type::Newer:
+            noteNewer(event.text, event.count, nowMs);
             break;
         case Event::Type::Heard:
         {
-            if (!protocol::decodeFrame(event.frame, heard) && heard.empty()) foreign_++;
+            if (!protocol::decodeFrame(event.frame, heard) && heard.empty())
+            {
+                // Not Ragtime's: shown if it reads as text (issue #274).
+                if (text::looksLikePlainText(event.frame))
+                    plainHeard(event.frame, event.rxMode, nowMs);
+                else
+                    foreign_++;
+            }
+            // The rows it makes carry the gear it came in, when the host
+            // says (Data2G PR #455).
+            heardMode_ = event.rxMode;
             for (const protocol::Record& r : heard)
             {
                 onRecord(r, nowMs);
                 if (const protocol::RollCall* roll = r.as<protocol::RollCall>())
                     answerRollCall(r, *roll, event.handRef, nowMs);
             }
+            heardMode_.clear();
             flushAcks(std::string(), nowMs);
             break;
         }
@@ -1326,6 +1531,27 @@ void BroadcastChat::onRecord(const protocol::Record& record, uint64_t nowMs)
     if (from.empty() || from == settings_.callsign) return;
     calls_.insert(from);
 
+    // A station closing down or moving says so in the tab as well as in
+    // the station list.
+    if (const protocol::Status* status = record.as<protocol::Status>())
+    {
+        if (status->state == protocol::Status::State::Qrt)
+            addNote(from, std::string(), tr("QRT, closing down"), std::string(), false, nowMs);
+        else if (status->state == protocol::Status::State::Qsy)
+        {
+            const uint64_t id = addNote(from, std::string(),
+                                        subst(tr("QSY to {0}"), {qsyWhere(status->qsyHz, status->qsyWidth)}),
+                                        std::string(), false, nowMs);
+            for (Message& m : messages_)
+                if (m.id == id)
+                {
+                    m.qsyHz = status->qsyHz;
+                    m.qsyWidth = status->qsyWidth;
+                }
+        }
+        return;
+    }
+
     if (const protocol::Text* text = record.as<protocol::Text>())
     {
         bool toMe = !settings_.callsign.empty() && text->to == settings_.callsign;
@@ -1355,6 +1581,7 @@ void BroadcastChat::onRecord(const protocol::Record& record, uint64_t nowMs)
         m.time = record.header.time;
         m.atMs = nowMs;
         m.state = State::Heard;
+        m.mode = heardMode_;
         auto at = placeFor(m);
         if (log_ != nullptr) log_->added(m, at != messages_.end() ? at->id : 0);
         Message& line = *messages_.insert(at, std::move(m));
@@ -1598,7 +1825,7 @@ std::vector<BroadcastChat::ReactionNote> BroadcastChat::takeReactionNotes()
 }
 
 uint64_t BroadcastChat::broadcast(std::vector<std::vector<uint8_t>> frames, const std::string& mode, uint64_t nowMs,
-                                  const std::string& label, const link::HostLink::HandWindow* window)
+                                  const std::string& label, const link::HostLink::HandWindow* window, bool yields)
 {
     // Our reactions waiting, in frames of their own after the burst's: a
     // frame is cut where a codeword ends anyway, so they cost what they
@@ -1649,10 +1876,10 @@ uint64_t BroadcastChat::broadcast(std::vector<std::vector<uint8_t>> frames, cons
     }
     const link::HostLink::HandWindow* w = window != nullptr ? window : sealWindow ? &*sealWindow : nullptr;
     std::string shown = sealRode ? what + ", sealed" : what;
-    uint64_t burst = w != nullptr ? link_.broadcast(frames, mode, nowMs, shown, *w)
-                                  : link_.broadcast(frames, mode, nowMs, shown);
+    uint64_t burst = w != nullptr ? link_.broadcast(frames, mode, nowMs, shown, *w, yields)
+                                  : link_.broadcast(frames, mode, nowMs, shown, yields);
     if (sealRode) sealRode_(burst);
-    if (sealRode && burst == 0 && sealWindow) burst = link_.broadcast(own, mode, nowMs, what);
+    if (sealRode && burst == 0 && sealWindow) burst = link_.broadcast(own, mode, nowMs, what, yields);
     if (burst == 0 || taken.empty()) return burst;
     reactionBursts_[burst] = taken;
     for (const auto& t : taken) reactionsOut_[t.first] = t.second;
@@ -1878,10 +2105,14 @@ void BroadcastChat::logState(const Message& m)
 
 std::deque<Message>::iterator BroadcastChat::placeFor(const Message& m)
 {
+    // Plain text has no numbers: it goes at the end, and is no mark for
+    // the lines that have.
+    if (m.plain) return messages_.end();
     // Numbers wrap after 0xFFFFFF: later means up to half the range on.
     auto later = [&m](const Message& o) {
         uint32_t ahead = (o.seq - m.seq) & 0xFFFFFF;
-        return o.kind == Message::Kind::Text && !o.past && o.from == m.from && ahead != 0 && ahead < 0x800000;
+        return o.kind == Message::Kind::Text && !o.plain && !o.past && o.from == m.from && ahead != 0
+               && ahead < 0x800000;
     };
     auto at = std::find_if(messages_.begin(), messages_.end(), later);
     if (at == messages_.end()) return at;

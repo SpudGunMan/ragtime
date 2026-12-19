@@ -15,9 +15,11 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <wx/event.h>
@@ -60,6 +62,18 @@ public:
         std::function<void()> appsChanged;
         // Something Settings > Plugins shows changed.
         std::function<void()> changed;
+        // A plugin's layers on Globus, its listening there or its items on
+        // the globe's menu changed, or a plugin with them started or
+        // stopped (docs/PLUGINS.md, "Globus").
+        std::function<void()> globusChanged;
+        // A frame of a plugin's painted layer on Globus came back: the
+        // plugin's id, the layer and its drawing.
+        std::function<void(const std::string& plugin, const std::string& layer,
+                           std::vector<ragtime::plugin::PaintOp> ops)>
+            globusPainted;
+        // The locator reports go with changed: a plugin set one for this
+        // run (`by`, its name), or it went back to the operator's own ("").
+        std::function<void(const std::string& locator, const std::string& by)> reportLocatorChanged;
     };
 
     enum class State
@@ -85,6 +99,8 @@ public:
         bool sends = true;
         bool seals = true;              // may seal, when its manifest asks to
         bool hands = true;              // may use Hands, when its manifest asks to
+        bool unrestricted = false;      // sends with no airtime budget
+        bool locator = false;           // may set the locator reports go with, when its manifest asks to
         State state = State::Off;
         std::string problem;
         std::deque<std::string> log;    // the last LOG_LINES of stderr
@@ -123,6 +139,16 @@ public:
     void setSends(const std::string& id, bool sends);
     void setSeals(const std::string& id, bool seals);
     void setHands(const std::string& id, bool hands);
+    void setUnrestricted(const std::string& id, bool unrestricted);
+    void setLocator(const std::string& id, bool locator);
+
+    // The locator reports go with for now, set by a plugin with
+    // station.report_locator (docs/PLUGINS.md, "Where reports come from"),
+    // and the id of the plugin that set it; "" for the operator's own. It
+    // lives only here: never saved, and gone when that plugin stops, may
+    // no longer set it, or Ragtime closes.
+    const std::string& reportLocator() const { return reportLocator_; }
+    const std::string& reportLocatorBy() const { return reportBy_; }
     void restart(const std::string& id);
     static const char* stateName(State state);
 
@@ -176,6 +202,38 @@ public:
     void invoke(const std::string& plugin, const std::string& item, const std::string& call,
                 const std::string& from);
     void showWindow(const std::string& plugin);
+
+    // Globus (docs/PLUGINS.md, "Globus"). The running plugins' layers, in
+    // the order they started and drew them.
+    struct GlobusLayerOf
+    {
+        std::string plugin;     // its id
+        std::string name;
+        const ragtime::plugin::GlobusLayer* layer = nullptr;
+    };
+    std::vector<GlobusLayerOf> globusLayers() const;
+    // A running plugin has a painted layer on Globus.
+    bool paintsGlobus() const;
+    // Each plugin's own mark under the pointer: plugin id, (layer, mark id).
+    using GlobusMarks = std::map<std::string, std::pair<std::string, std::string>>;
+    // A click on the globe, and the pointer over it (spot.off when it left),
+    // to each plugin listening, with its own mark there.
+    void globusClicked(const ragtime::plugin::GlobusSpot& spot, const GlobusMarks& marks);
+    void globusHovered(const ragtime::plugin::GlobusSpot& spot, const GlobusMarks& marks);
+    // Asks a plugin for a frame of its painted layer (globus.paint): false
+    // while the last is still out, or when it isn't running.
+    bool paintGlobus(const std::string& plugin, const std::string& layer, const ragtime::plugin::GlobusFrame& frame);
+    // The globe's menu: a submenu per running plugin with items for it.
+    struct GlobusSubmenu
+    {
+        std::string plugin;
+        std::string name;
+        bool greyed = false;
+        std::vector<ragtime::plugin::MenuItem> items;
+    };
+    std::vector<GlobusSubmenu> globusSubmenus() const;
+    void globusInvoke(const std::string& plugin, const std::string& item, const ragtime::plugin::GlobusSpot& spot,
+                      const GlobusMarks& marks);
     // A card of a plugin's clicked: its picture (button "") or a button.
     void cardClicked(const std::string& plugin, const std::string& tab, const std::string& id,
                      const std::string& button);
@@ -206,6 +264,9 @@ private:
     void appsMayHaveChanged();
     bool startWanted(uint16_t app);
     ragtime::plugin::Link::Callbacks callbacksFor(Plugin& p);
+    // The locator reports go with, set by plugin p ("" to drop it); a
+    // plugin can drop only its own.
+    void setReportLocator(const Plugin& p, const std::string& locator);
 
     Hooks hooks_;
     ragtime::plugin::Switchboard board_;
@@ -217,6 +278,8 @@ private:
     PluginTabs* tabs_ = nullptr;
     std::vector<uint16_t> lastApps_;
     ragtime::plugin::Station station_;
+    std::string reportLocator_;
+    std::string reportBy_;
     bool closing_ = false;
 };
 

@@ -9,9 +9,9 @@
 //
 //   ragtime_fake_air [--bots N] [--airtime MS] [--call CALL] [--fade] [--rate BPS]
 //                    [--loss PCT] [--files] [--voice] [--voice-file FILE.sot] [--no-snr] [--no-cut]
-//                    [--no-reasons] [--no-hands] [--lose-headers PCT] [--app-bot tictactoe|telautograph] [--plain-kiss [BYTES]]
-//                    [--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-swr X]
-//                     [--rig-noise DB]]
+//                    [--no-reasons] [--no-hands] [--no-rxmode] [--lose-headers PCT] [--newer PCT] [--status-keys] [--app-bot tictactoe|telautograph] [--plain-kiss [BYTES]]
+//                    [--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-no-tuner] [--rig-swr X]
+//                     [--rig-noise DB]] [--pskr PORT]
 //   ragtime_fake_air --replay FILE|FOLDER... [--from TIME] [--speed X]
 //
 // --call CALL has the first bot that takes sessions call CALL half a
@@ -32,7 +32,11 @@
 // share of the group frames they hear, so a Ragtime on them asks for
 // repairs; --lose-headers PCT has them lose that share of the headers of
 // the group bursts they hear, so the HEARD line names no call and the
-// station's SNR comes from its frames' Hand reference; --files has the first bot broadcast a short bulletin file a
+// station's SNR comes from its frames' Hand reference; --newer PCT has
+// them report that share as a later Data2G format they can't read (BCAST
+// NEWER, Data2G issue #468), and --status-keys puts key=value words at
+// the end of their HEARD, LOST and DROPPED lines, as that issue lets
+// data2g-host; --files has the first bot broadcast a short bulletin file a
 // minute in and every six minutes after. --voice has the last bot
 // broadcast a short voice message (a made-up clip, no speech) 40 s in and
 // every four minutes, and every bot answer a voice message sent to it in
@@ -52,7 +56,9 @@
 // with Data2G PR #146, a Hand keying for 10.56 s; --no-hands plays a host
 // from before it. The bots' check-ins call the roll, and they check in by
 // Hand to every roll call they hear, yours included (docs/PROTOCOL.md,
-// "Roll calls"); two Hands in one channel collide.
+// "Roll calls"); two Hands in one channel collide. Each group burst's
+// frames come after an RXMODE frame naming its mode, as data2g-host
+// sends them with Data2G PR #455; --no-rxmode plays a host from before it.
 //
 // --plain-kiss plays a KISS modem that isn't Data2G, as Mercury is, on
 // every host (tests/FakeHost.h): no groups, no Hands, no SNRs, its frames
@@ -75,7 +81,10 @@
 // (0.5), and takes the Ear's settings, "M USB 1800", "L PBT_IN 0.6510",
 // "U MN 1" and "L NOTCHF_RAW 0.25", printing each and answering with them
 // after. It takes a tune from the dial's dropdown, "F 7066000", the same
-// way, and the dial reads it after (until --dial-hop hops). It
+// way, and the dial reads it after (until --dial-hop hops). It answers
+// "G ?" with an IC-7300's VFO operations, TUNE among them, and takes the
+// tune button's "G TUNE", printing it; --rig-no-tuner plays a rig whose
+// list has no TUNE, which refuses it. It
 // prints anything else it is sent (Ragtime should only ever ask those).
 // --rig-vfo plays one started with --vfo: \chk_vfo is 1, and it answers
 // "f currVFO" and "+l currVFO ALC", but not a bare "f".
@@ -88,6 +97,13 @@
 // 1), set with "P DSP_IF_NOTCH_W 0" (no VFO named, even with --rig-vfo).
 // --dial-hop moves the dial to 14.250 MHz, outside the US data segments,
 // for one minute in every three, so receive only shows.
+//
+// --pskr PORT plays PSKReporter on 127.0.0.1 (tests/FakePskReporter.h):
+// the reception reports Ragtime sends to that UDP port are printed
+// decoded, and on the same TCP port an MQTT broker plays the feed, passing
+// each report to whoever follows its receiver and having a bot hear each
+// subscriber now and then. docs/PSKREPORTER.md says how to point Ragtime
+// at it. Ragtime never sends a report on the bench unless pointed there.
 //
 // --app-bot tictactoe has the first bot that takes sessions play
 // tic-tac-toe, the example plugin's game (app 4, tests/TicTacToe.h), with
@@ -147,6 +163,7 @@
 #include <unistd.h>
 
 #include "FakeHost.h"
+#include "FakePskReporter.h"
 #include "ReplayHost.h"
 #include "TelautographBot.h"
 #include "TicTacToe.h"
@@ -222,12 +239,13 @@ class FakeRig
 {
 public:
     // drive: the TX level of the host that keys this rig, dB.
-    FakeRig(int port, uint64_t dialHz, bool hop, bool vfo, bool yaesu, double swr, int noise,
+    FakeRig(int port, uint64_t dialHz, bool hop, bool vfo, bool yaesu, bool tuner, double swr, int noise,
             std::function<double()> drive)
         : dialHz_(dialHz)
         , hop_(hop)
         , vfo_(vfo)
         , yaesu_(yaesu)
+        , tuner_(tuner)
         , swr_(swr)
         , noise_(noise)
         , drive_(std::move(drive))
@@ -311,6 +329,17 @@ public:
                 {
                     answer = "get_mode:" + std::string(vfo_ ? " currVFO" : "") + "\nMode: " + mode_ +
                              "\nPassband: " + std::to_string(width_) + "\nRPRT 0\n";
+                }
+                else if (line == (vfo_ ? "G currVFO ?" : "G ?"))
+                {
+                    // An IC-7300's VFO operations, as rigctld lists them.
+                    answer = std::string("CPY XCHG FROM_VFO TO_VFO MCL ") + (tuner_ ? "TUNE " : "") + "\nRPRT 0\n";
+                }
+                else if (line == (vfo_ ? "G currVFO TUNE" : "G TUNE"))
+                {
+                    std::printf("fake rigctld set: %s%s\n", line.c_str(), tuner_ ? "" : " (refused: no tuner)");
+                    std::fflush(stdout);
+                    answer = tuner_ ? "RPRT 0\n" : "RPRT -11\n";
                 }
                 else if (filterSetting(line))
                 {
@@ -437,6 +466,7 @@ private:
     bool hop_;
     bool vfo_;
     bool yaesu_;
+    bool tuner_;
     double swr_;
     int noise_;
     std::function<double()> drive_;
@@ -1150,7 +1180,7 @@ struct Bot
             }
             else
             {
-                chat.send(profile.lines[line++ % 3], "", now);
+                chat.send(profile.lines[line++ % 3], gear, now);
             }
             std::uniform_int_distribution<int> wait(20000, 90000);
             nextMs = now + (uint64_t)wait(random);
@@ -1170,7 +1200,7 @@ struct Bot
         }
         if (!replyTo.empty() && now >= replyMs)
         {
-            chat.send("@" + replyTo + " copy you fine, thanks. 73 de " + profile.call, "", now);
+            chat.send("@" + replyTo + " copy you fine, thanks. 73 de " + profile.call, gear, now);
             replyTo.clear();
         }
         inSession(now);
@@ -1200,6 +1230,9 @@ struct Bot
     uint64_t leaveMs = 0;
     size_t chewed = 0;
     bool fades = false;
+    // The gear its chat lines go in, each bot its own, so the Broadcast
+    // tab shows (and can adopt) another station's gear.
+    std::string gear;
     uint64_t fadeAtMs = 0;
     std::string callWho;
     uint64_t callMs = 0;
@@ -1293,6 +1326,8 @@ int main(int argc, char** argv)
     bool fades = false;
     int lossPct = 0;
     int headerLossPct = 0;
+    int newerPct = 0;
+    bool statusKeys = false;
     bool share = false;
     bool voiceToo = false;
     int rate = 400;
@@ -1300,12 +1335,15 @@ int main(int argc, char** argv)
     bool cuts = true;
     bool reasons = true;
     bool hands = true;
+    bool rxModes = true;
     int plainBytes = 0;     // --plain-kiss: a modem with no Data2G groups, frames this long
     int rigPort = 0;
+    int pskrPort = 0;
     uint64_t dialHz = 14105000;
     bool dialHop = false;
     bool rigVfo = false;
     bool rigYaesu = false;
+    bool rigTuner = true;
     double rigSwr = 1.3;
     int rigNoise = -40;
     std::vector<std::string> replayPaths;
@@ -1326,6 +1364,10 @@ int main(int argc, char** argv)
             lossPct = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--lose-headers") == 0 && i + 1 < argc)
             headerLossPct = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--newer") == 0 && i + 1 < argc)
+            newerPct = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--status-keys") == 0)
+            statusKeys = true;
         else if (std::strcmp(argv[i], "--voice-file") == 0 && i + 1 < argc)
             voiceClip = argv[++i];
         else if (std::strcmp(argv[i], "--app-bot") == 0 && i + 1 < argc
@@ -1345,6 +1387,8 @@ int main(int argc, char** argv)
             reasons = false;
         else if (std::strcmp(argv[i], "--no-hands") == 0)
             hands = false;
+        else if (std::strcmp(argv[i], "--no-rxmode") == 0)
+            rxModes = false;
         else if (std::strcmp(argv[i], "--plain-kiss") == 0)
         {
             plainBytes = 126;
@@ -1360,10 +1404,14 @@ int main(int argc, char** argv)
             rigVfo = true;
         else if (std::strcmp(argv[i], "--rig-yaesu") == 0)
             rigYaesu = true;
+        else if (std::strcmp(argv[i], "--rig-no-tuner") == 0)
+            rigTuner = false;
         else if (std::strcmp(argv[i], "--rig-swr") == 0 && i + 1 < argc)
             rigSwr = std::atof(argv[++i]);
         else if (std::strcmp(argv[i], "--rig-noise") == 0 && i + 1 < argc)
             rigNoise = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--pskr") == 0 && i + 1 < argc)
+            pskrPort = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--replay") == 0 && i + 1 < argc)
         {
             while (i + 1 < argc && argv[i + 1][0] != '-') replayPaths.push_back(argv[++i]);
@@ -1377,9 +1425,9 @@ int main(int argc, char** argv)
         {
             std::fprintf(stderr, "usage: ragtime_fake_air [--bots N] [--airtime MS] [--call CALL] [--fade] "
                                  "[--rate BPS] [--loss PCT] [--files] [--voice] [--voice-file FILE.sot] "
-                                 "[--no-snr] [--no-cut] [--no-reasons] [--no-hands] [--lose-headers PCT] [--app-bot tictactoe|telautograph] [--plain-kiss [BYTES]] "
-                                 "[--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-swr X] "
-                                 "[--rig-noise DB]]\n"
+                                 "[--no-snr] [--no-cut] [--no-reasons] [--no-hands] [--no-rxmode] [--lose-headers PCT] [--newer PCT] [--status-keys] [--app-bot tictactoe|telautograph] [--plain-kiss [BYTES]] "
+                                 "[--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-no-tuner] [--rig-swr X] "
+                                 "[--rig-noise DB]] [--pskr PORT]\n"
                                  "       ragtime_fake_air --replay FILE|FOLDER... [--from 2026-10-25T16:20] "
                                  "[--speed X]\n");
             return 2;
@@ -1396,12 +1444,21 @@ int main(int argc, char** argv)
     FakeAir air;
     std::unique_ptr<FakeHost> a, b;
     std::unique_ptr<FakeRig> rig;
+    std::unique_ptr<FakePskReporter> pskr;
     try
     {
         a = std::make_unique<FakeHost>(air, 2, 8100, 8300);
         b = std::make_unique<FakeHost>(air, 2, 8110, 8310);
-        if (rigPort > 0) rig = std::make_unique<FakeRig>(rigPort, dialHz, dialHop, rigVfo, rigYaesu, rigSwr, rigNoise,
-                                                        [&a]() { return a->txPowerDb(); });
+        if (rigPort > 0)
+            rig = std::make_unique<FakeRig>(rigPort, dialHz, dialHop, rigVfo, rigYaesu, rigTuner, rigSwr, rigNoise,
+                                            [&a]() { return a->txPowerDb(); });
+        if (pskrPort > 0)
+        {
+            std::vector<FakePskReporter::Station> spotters;
+            for (const Profile& p : PROFILES)
+                if (p.locator[0]) spotters.push_back({p.call, p.locator});
+            pskr = std::make_unique<FakePskReporter>(pskrPort, spotters);
+        }
     }
     catch (const std::exception& e)
     {
@@ -1416,10 +1473,13 @@ int main(int argc, char** argv)
         h->setIdleBroadcastMs(3000);
         h->setLoss(std::min(100, std::max(0, lossPct)) / 100.0);
         h->setHeaderLoss(std::min(100, std::max(0, headerLossPct)) / 100.0);
+        h->setNewer(std::min(100, std::max(0, newerPct)) / 100.0);
+        h->setStatusKeys(statusKeys);
         h->setReportsSnr(snr);
         h->setCuts(cuts);
         h->setReasons(reasons);
         h->setHands(hands);
+        h->setRxModes(rxModes);
         h->setHandMs((int)(link::HAND_SECONDS * 1000.0));
         h->setSignalDb(5.0, 2.0);
         if (plainBytes > 0) h->setPlainKiss(plainBytes);
@@ -1433,6 +1493,9 @@ int main(int argc, char** argv)
         stations.push_back(std::make_unique<Bot>(air, PROFILES[i], airtimeMs, start + 3000 + 2500 * (uint64_t)i,
                                                  random));
         stations.back()->fades = fades;
+        static const char* const GEARS[] = {"qpsk-r1/3", "n10-qpsk-r1/3", "fsk8r50-r1/3", "w48-qpsk-r1/2",
+                                            "n10-16qam-r1/2", "fsk16r25-r1/3", "n10-qpsk-r1/5", "w48-16qam-r1/2"};
+        stations.back()->gear = GEARS[(size_t)i % (sizeof(GEARS) / sizeof(GEARS[0]))];
         stations.back()->host.setSessionRate(rate);
         // Each bot its own strength, strong to weak.
         static const double SIGNAL_DB[] = {12.0, -6.0, 3.0, -11.0, 8.0, -2.0, 15.0, -8.0};
@@ -1440,6 +1503,7 @@ int main(int argc, char** argv)
         stations.back()->host.setCuts(cuts);
         stations.back()->host.setReasons(reasons);
         stations.back()->host.setHands(hands);
+        stations.back()->host.setRxModes(rxModes);
         stations.back()->host.setSignalDb(SIGNAL_DB[(size_t)i % (sizeof(SIGNAL_DB) / sizeof(SIGNAL_DB[0]))], 2.0);
         if (plainBytes > 0) stations.back()->host.setPlainKiss(plainBytes);
     }
@@ -1490,6 +1554,8 @@ int main(int argc, char** argv)
         std::printf("A rigctld%s%s on 127.0.0.1:%d, the dial at %llu Hz%s.\n", rigYaesu ? " playing a Yaesu" : "",
                     rigVfo ? " with --vfo" : "", rigPort,
                     (unsigned long long)dialHz, dialHop ? " (14.250 MHz one minute in three)" : "");
+    if (pskr)
+        std::printf("A PSKReporter on 127.0.0.1:%d: reports by UDP, the feed by MQTT on TCP.\n", pskrPort);
     std::fflush(stdout);
     while (!stopping)
     {
@@ -1497,6 +1563,7 @@ int main(int argc, char** argv)
         uint64_t now = nowMs();
         for (auto& s : stations) s->pump(now);
         if (rig) rig->pump(now);
+        if (pskr) pskr->pump(now);
     }
     return 0;
 }

@@ -29,7 +29,7 @@ size_t characters(const std::string& s)
     return n;
 }
 
-bool parseItems(const json::Value& items, std::vector<MenuItem>& out, std::string& why, bool nested)
+bool parseItems(const json::Value& items, std::vector<MenuItem>& out, std::string& why, bool nested, bool globus)
 {
     if (!items.isArray())
     {
@@ -74,9 +74,11 @@ bool parseItems(const json::Value& items, std::vector<MenuItem>& out, std::strin
             if (needs->string == "any") item.needs = MenuItem::Needs::Any;
             else if (needs->string == "broadcast") item.needs = MenuItem::Needs::Broadcast;
             else if (needs->string == "session") item.needs = MenuItem::Needs::Session;
+            else if (globus && needs->string == "station") item.needs = MenuItem::Needs::Station;
             else
             {
-                why = "needs must be \"any\", \"broadcast\" or \"session\"";
+                why = globus ? "needs must be \"any\", \"broadcast\", \"session\" or \"station\""
+                             : "needs must be \"any\", \"broadcast\" or \"session\"";
                 return false;
             }
         }
@@ -96,7 +98,7 @@ bool parseItems(const json::Value& items, std::vector<MenuItem>& out, std::strin
                 why = "submenus go one level deep";
                 return false;
             }
-            if (!parseItems(*sub, item.items, why, true)) return false;
+            if (!parseItems(*sub, item.items, why, true, globus)) return false;
         }
         result.push_back(std::move(item));
     }
@@ -106,9 +108,9 @@ bool parseItems(const json::Value& items, std::vector<MenuItem>& out, std::strin
 
 } // namespace
 
-bool parseMenuItems(const json::Value& items, std::vector<MenuItem>& out, std::string& why)
+bool parseMenuItems(const json::Value& items, std::vector<MenuItem>& out, std::string& why, bool globus)
 {
-    return parseItems(items, out, why, false);
+    return parseItems(items, out, why, false, globus);
 }
 
 bool PluginMenu::setFor(const std::string& call, std::vector<MenuItem> items)

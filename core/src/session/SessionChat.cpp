@@ -43,10 +43,12 @@ std::string twoDigits(uint64_t n)
 // An idle timeout in words: "5 minutes", "24 hours".
 std::string idleLength(uint64_t ms)
 {
-    auto count = [](uint64_t n, const char* unit) { return std::to_string(n) + " " + unit + (n == 1 ? "" : "s"); };
-    if (ms >= 3600000 && ms % 3600000 == 0) return count(ms / 3600000, "hour");
-    if (ms >= 60000 && ms % 60000 == 0) return count(ms / 60000, "minute");
-    if (ms < 60000) return count(ms / 1000, "second");
+    if (ms >= 3600000 && ms % 3600000 == 0)
+        return subst(trn("{0} hour", "{0} hours", (unsigned long)(ms / 3600000)), {std::to_string(ms / 3600000)});
+    if (ms >= 60000 && ms % 60000 == 0)
+        return subst(trn("{0} minute", "{0} minutes", (unsigned long)(ms / 60000)), {std::to_string(ms / 60000)});
+    if (ms < 60000)
+        return subst(trn("{0} second", "{0} seconds", (unsigned long)(ms / 1000)), {std::to_string(ms / 1000)});
     return sessionLength(ms);
 }
 
@@ -119,28 +121,28 @@ void StreamAccount::reset()
 
 //-------------------------------------------------------------------------
 
-const char* stateLabel(Message::State state)
+std::string stateLabel(Message::State state)
 {
     switch (state)
     {
         case State::Heard:
-            return "";
+            return std::string();
         case State::Queued:
-            return "Queued";
+            return tr("Queued");
         case State::Sent:
-            return "Sent";
+            return tr("Sent");
         case State::Delivered:
-            return "Delivered";
+            return tr("Delivered");
         case State::NotDelivered:
-            return "Not delivered";
+            return tr("Not delivered");
     }
-    return "";
+    return std::string();
 }
 
 std::string sessionLength(uint64_t ms)
 {
     uint64_t min = ms / 60000;
-    if (min == 0) return "less than a minute";
+    if (min == 0) return tr("less than a minute");
     if (min < 60) return std::to_string(min) + " min";
     std::string out = std::to_string(min / 60) + " h";
     if (min % 60 != 0) out += " " + std::to_string(min % 60) + " min";
@@ -182,7 +184,7 @@ bool SessionChat::call(const std::string& peer, uint64_t nowMs)
     std::string them = protocol::normalCallsign(peer);
     if (active() || !dataUp_ || them.empty() || them == settings_.callsign) return false;
     if (!link_.call(them, nowMs)) return false;
-    endAfterglow();
+    endAfterglow(nowMs);
     phase_ = Phase::Calling;
     peer_ = them;
     incoming_ = false;
@@ -235,11 +237,15 @@ bool SessionChat::leave(uint64_t nowMs)
 // QRV, so the far end knows we left on purpose.
 void SessionChat::writeFarewell(uint64_t nowMs)
 {
+    // A plain far end can't read one: what we typed goes, then DISCONNECT.
     std::vector<uint8_t> out;
-    if (traffic_ != nullptr) traffic_->leaving(peer_, numbering_, nowMs, out);
-    protocol::Status qrv;
-    qrv.state = protocol::Status::State::Qrv;
-    protocol::encodeRecord(numbering_.record(qrv, seconds(nowMs)), out);
+    if (!reader_.plain())
+    {
+        if (traffic_ != nullptr) traffic_->leaving(peer_, numbering_, nowMs, out);
+        protocol::Status qrv;
+        qrv.state = protocol::Status::State::Qrv;
+        protocol::encodeRecord(numbering_.record(qrv, seconds(nowMs)), out);
+    }
     write(out, nowMs);
     farewellPending_ = true;
     farewellEnd_ = account_.written() + out_.size();
@@ -262,19 +268,41 @@ uint64_t SessionChat::send(const std::string& typed, uint64_t nowMs)
 {
     if (phase_ != Phase::Connected || settings_.callsign.empty() || blank(typed) || typed.size() > MAX_TYPED)
         return 0;
-    protocol::Text t;
-    t.text = typed;
-    protocol::Record record = numbering_.record(t, seconds(nowMs));
-    std::vector<uint8_t> bytes = protocol::encodeRecord(record);
-    if (bytes.empty()) return 0;
-
     Message m;
+    std::vector<uint8_t> bytes;
+    if (reader_.plain())
+    {
+        // To a far end that isn't Ragtime: the text as typed, ending in LF,
+        // each line break in it an LF.
+        for (size_t i = 0; i < typed.size(); i++)
+        {
+            char c = typed[i];
+            if (c == '\r')
+            {
+                if (i + 1 < typed.size() && typed[i + 1] == '\n') continue;
+                c = '\n';
+            }
+            bytes.push_back((uint8_t)c);
+        }
+        bytes.push_back('\n');
+        m.plain = true;
+        m.time = seconds(nowMs);
+    }
+    else
+    {
+        protocol::Text t;
+        t.text = typed;
+        protocol::Record record = numbering_.record(t, seconds(nowMs));
+        bytes = protocol::encodeRecord(record);
+        if (bytes.empty()) return 0;
+        m.seq = record.header.seq;
+        m.time = record.header.time;
+    }
+
     m.id = nextId_++;
     m.ours = true;
     m.from = settings_.callsign;
     m.text = typed;
-    m.seq = record.header.seq;
-    m.time = record.header.time;
     m.atMs = nowMs;
     m.state = State::Queued;
     queued_.push_back({m.id, std::move(bytes)});
@@ -306,7 +334,7 @@ uint64_t SessionChat::resend(uint64_t id, uint64_t nowMs)
 
 uint64_t SessionChat::sendApp(const protocol::App& app, uint64_t nowMs)
 {
-    if (phase_ != Phase::Connected || settings_.callsign.empty()) return 0;
+    if (phase_ != Phase::Connected || settings_.callsign.empty() || reader_.plain()) return 0;
     std::vector<uint8_t> bytes = protocol::encodeRecord(numbering_.record(app, seconds(nowMs)));
     if (bytes.empty()) return 0;
     AppOut out;
@@ -495,7 +523,8 @@ std::vector<uint8_t> SessionChat::takeDataOutput(uint64_t nowMs)
         }
         std::vector<uint8_t> more;
         traffic_->write(peer_, numbering_, account_.written() + out_.size(), nowMs, more);
-        write(more, nowMs);
+        // A plain far end takes no files (told so at its first bytes).
+        if (!reader_.plain()) write(more, nowMs);
     }
     std::vector<uint8_t> out;
     out.swap(out_);
@@ -512,7 +541,7 @@ std::vector<uint8_t> SessionChat::takeDataOutput(uint64_t nowMs)
         if (i == messages.size()) break;
         size_t to = i + 1 < messages.size() ? messages[i + 1].first : out.size();
         uint64_t start = sent_.end();
-        sent_.wrote(out.data() + next, to - next, messages[i].second);
+        sent_.wrote(out.data() + next, to - next, messages[i].second, isPlainMessage(messages[i].second));
         for (const StreamLog::Span& span : sent_.spans())
         {
             if (span.start != start) continue;
@@ -540,7 +569,7 @@ std::vector<uint8_t> SessionChat::takeDataOutput(uint64_t nowMs)
 bool SessionChat::canCut() const
 {
     bool up = phase_ == Phase::Connected || (phase_ == Phase::Leaving && leaveAfterCut_);
-    return up && dataUp_ && connectedMs_ != 0 && link_.canCut();
+    return up && dataUp_ && connectedMs_ != 0 && link_.canCut() && !reader_.plain();
 }
 
 void SessionChat::startCut(uint64_t nowMs)
@@ -706,11 +735,16 @@ void SessionChat::endCut()
 
 std::vector<protocol::Record> SessionChat::dataBytes(const uint8_t* bytes, size_t length, uint64_t nowMs)
 {
-    if (afterglowUntilMs_ != 0 && nowMs >= afterglowUntilMs_) endAfterglow();
+    if (afterglowUntilMs_ != 0 && nowMs >= afterglowUntilMs_) endAfterglow(nowMs);
     std::vector<protocol::Record> records;
     bool wasForeign = reader_.foreign();
     reader_.feed(bytes, length, records);
-    if (reader_.foreign() != wasForeign) changed();
+    if (reader_.foreign() != wasForeign)
+    {
+        if (reader_.plain()) plainSinceMs_ = nowMs;
+        changed();
+    }
+    if (reader_.plain()) plain_.feed(reader_.takePlain(), nowMs);
 
     if (afterglowUntilMs_ != 0)
     {
@@ -724,6 +758,7 @@ std::vector<protocol::Record> SessionChat::dataBytes(const uint8_t* bytes, size_
             ending_ = Ending::LeftThere;
             changed();
         }
+        showPlain(nowMs, false);
         return records;
     }
 
@@ -736,6 +771,7 @@ std::vector<protocol::Record> SessionChat::dataBytes(const uint8_t* bytes, size_
     }
     if (length > 0) heard(nowMs);
     for (const protocol::Record& r : records) onRecord(r, nowMs);
+    showPlain(nowMs, true);
     uint32_t offer = 0, offset = 0;
     const uint8_t* data = nullptr;
     size_t arrived = 0;
@@ -987,7 +1023,7 @@ void SessionChat::begin(const std::string& peer, bool incoming, int bandwidth, u
     // Our own call answered while we stop it. A call that ended stopped
     // leaves its flags for the strip; they don't stop the next session.
     bool stopping = phase_ == Phase::Leaving && connectedMs_ == 0 && (cancelling_ || gaveUp_);
-    endAfterglow();
+    endAfterglow(nowMs);
     if (incoming || phase_ != Phase::Calling || peer != peer_) showHistory(peer);
     if (log_ != nullptr) log_->began(peer, nowMs);
     phase_ = Phase::Connected;
@@ -1039,10 +1075,13 @@ void SessionChat::begin(const std::string& peer, bool incoming, int bandwidth, u
     write(protocol::streamOpening(numbering_.record(hello, seconds(nowMs))), nowMs);
 
     // Late bytes of the last session made the reader give up: start clean.
-    if (reader_.foreign() && early_.empty()) reader_.reset();
+    // Plain text that began a moment ago is this session's far end.
+    bool earlyPlain = reader_.plain() && nowMs < plainSinceMs_ + PLAIN_EARLY_MS;
+    if (reader_.foreign() && early_.empty() && !earlyPlain) resetReader();
     std::vector<protocol::Record> early;
     early.swap(early_);
     for (const protocol::Record& r : early) onRecord(r, nowMs);
+    showPlain(nowMs, true);
 }
 
 void SessionChat::finish(Ending ending, uint64_t nowMs)
@@ -1076,7 +1115,8 @@ void SessionChat::finish(Ending ending, uint64_t nowMs)
     }
     else
     {
-        reader_.reset();
+        flushPlain(nowMs);
+        resetReader();
         endLog();
     }
 
@@ -1088,12 +1128,84 @@ void SessionChat::finish(Ending ending, uint64_t nowMs)
     changed();
 }
 
-void SessionChat::endAfterglow()
+void SessionChat::endAfterglow(uint64_t nowMs)
 {
     if (afterglowUntilMs_ == 0) return;
     afterglowUntilMs_ = 0;
-    reader_.reset();
+    flushPlain(nowMs);
+    resetReader();
     endLog();
+}
+
+void SessionChat::resetReader()
+{
+    reader_.reset();
+    plain_.reset();
+    plainSinceMs_ = 0;
+    binaryTold_ = false;
+}
+
+void SessionChat::showPlain(uint64_t nowMs, bool up)
+{
+    if (!reader_.plain()) return;
+    if (up && !greetedTold_)
+    {
+        // A far end that isn't Ragtime takes no files: offers to it end
+        // at once, saying so.
+        greetedTold_ = true;
+        if (traffic_ != nullptr)
+        {
+            protocol::Hello none;
+            none.takes = 0;
+            none.acceptsSessions = false;
+            traffic_->greeted(peer_, none);
+        }
+        changed();
+    }
+    if (plain_.binary())
+    {
+        if (!binaryTold_)
+        {
+            binaryTold_ = true;
+            addNote(peer_, tr("is sending binary data, not shown"), std::string(), false, nowMs);
+        }
+        return;
+    }
+    for (std::string& line : plain_.take())
+    {
+        Message m;
+        m.id = nextId_++;
+        m.from = peer_;
+        m.text = std::move(line);
+        m.plain = true;
+        m.time = seconds(nowMs);
+        m.atMs = nowMs;
+        if (log_ != nullptr) log_->added(peer_, m);
+        messages_.push_back(m);
+        trim();
+        SessionChat::Event e;
+        e.type = SessionChat::Event::Type::Heard;
+        e.peer = peer_;
+        e.id = m.id;
+        emit(e);
+        changed();
+    }
+}
+
+void SessionChat::flushPlain(uint64_t nowMs)
+{
+    if (!reader_.plain()) return;
+    plain_.flush();
+    showPlain(nowMs, false);
+}
+
+bool SessionChat::isPlainMessage(uint64_t id) const
+{
+    for (auto m = messages_.rbegin(); m != messages_.rend(); ++m)
+    {
+        if (m->id == id) return m->plain;
+    }
+    return false;
 }
 
 void SessionChat::endLog()
@@ -1195,7 +1307,7 @@ void SessionChat::dataPort(bool up, uint64_t nowMs)
         else
         {
             afterglowUntilMs_ = 0;
-            reader_.reset();
+            resetReader();
             early_.clear();
         }
     }
@@ -1204,7 +1316,14 @@ void SessionChat::dataPort(bool up, uint64_t nowMs)
 
 void SessionChat::tick(uint64_t nowMs)
 {
-    if (afterglowUntilMs_ != 0 && nowMs >= afterglowUntilMs_) endAfterglow();
+    if (afterglowUntilMs_ != 0 && nowMs >= afterglowUntilMs_) endAfterglow(nowMs);
+    if (reader_.plain())
+    {
+        // A part line quiet long enough is shown.
+        plain_.tick(nowMs);
+        bool up = (phase_ == Phase::Connected || phase_ == Phase::Leaving) && connectedMs_ != 0;
+        if (up || afterglowUntilMs_ != 0) showPlain(nowMs, up);
+    }
     if (phase_ == Phase::Calling && nowMs >= sinceMs_ + CALL_GIVE_UP_MS)
     {
         gaveUp_ = true;
@@ -1280,107 +1399,122 @@ SessionChat::Strip SessionChat::strip(uint64_t nowMs, long utcOffsetS) const
     s.live = active();
     std::string at = clockTime(sinceMs_, utcOffsetS);
     int waiting = account_.waiting();
-    std::string bytes = std::to_string(waiting) + (waiting == 1 ? " byte" : " bytes");
+    const std::string bytes =
+        subst(trn("{0} byte", "{0} bytes", (unsigned long)waiting), {std::to_string(waiting)});
     switch (phase_)
     {
         case Phase::None:
-            s.text = "No session. Call a station from the Station menu or its right-click menu, "
-                     "or wait for one to call you.";
+            s.text = tr("No session. Call a station from the Station menu or its right-click menu, "
+                        "or wait for one to call you.");
             break;
         case Phase::Calling:
-            s.text = "Calling " + peer_ + ", try " + std::to_string(callTry()) + " of " + std::to_string(CALL_TRIES);
+            s.text = subst(tr("Calling {0}, try {1} of {2}"),
+                           {peer_, std::to_string(callTry()), std::to_string(CALL_TRIES)});
             break;
         case Phase::Connected:
         {
             if (quiet(nowMs))
             {
-                s.text = "Link quiet" + std::string(DOT) + clockLength(quietForMs(nowMs)) + DOT
-                         + "data2g-host is still retrying" + DOT + bytes + " waiting";
+                s.text = tr("Link quiet") + std::string(DOT) + clockLength(quietForMs(nowMs)) + DOT
+                         + tr("data2g-host is still retrying") + DOT + subst(tr("{0} waiting"), {bytes});
                 s.amber = true;
                 break;
             }
             bool fresh = incoming_ && nowMs < connectedMs_ + 60000;
-            s.text = fresh ? peer_ + " started a session with you" : "Connected to " + peer_;
+            s.text = fresh ? subst(tr("{0} started a session with you"), {peer_})
+                           : subst(tr("Connected to {0}"), {peer_});
             s.text += DOT + sessionLength(nowMs - std::min(nowMs, connectedMs_));
             if (bandwidthHz_ > 0) s.text += DOT + std::to_string(bandwidthHz_) + " Hz";
             if (!mode_.empty()) s.text += DOT + mode_;
-            if (waiting > 0) s.text += DOT + bytes + " waiting";
-            s.text += DOT + std::string("heard ") + broadcast::heardAgo(lastHeardMs_, nowMs);
-            if (reader_.foreign()) s.text += DOT + peer_ + "'s end isn't speaking Ragtime: nothing more is read from it";
+            if (waiting > 0) s.text += DOT + subst(tr("{0} waiting"), {bytes});
+            s.text += DOT + subst(tr("heard {0}"), {broadcast::heardAgo(lastHeardMs_, nowMs)});
+            if (plainBinary())
+                s.text += DOT + subst(tr("{0}'s end isn't speaking Ragtime and sends binary data: nothing more is shown"),
+                                      {peer_});
+            else if (reader_.plain())
+                s.text += DOT + subst(tr("{0}'s end is plain text: no files or reactions, and what you type goes as "
+                                         "plain lines"),
+                                      {peer_});
+            else if (reader_.foreign())
+                s.text += DOT + subst(tr("{0}'s end isn't speaking Ragtime: nothing more is read from it"), {peer_});
             break;
         }
         case Phase::Leaving:
             if (cancelling_ || gaveUp_ || connectedMs_ == 0)
-                s.text = "Stopping the call to " + peer_;
+                s.text = subst(tr("Stopping the call to {0}"), {peer_});
             else if (waiting > 0)
-                s.text = "Leaving, waiting for " + bytes + " to be acknowledged";
+                s.text = subst(tr("Leaving, waiting for {0} to be acknowledged"), {bytes});
             else
-                s.text = "Leaving the session with " + peer_;
+                s.text = subst(tr("Leaving the session with {0}"), {peer_});
             s.amber = quiet(nowMs);
             break;
         case Phase::Ended:
             switch (ending_)
             {
                 case Ending::NoAnswer:
-                    s.text = peer_ + " didn't answer (" + at + ")";
+                    s.text = subst(tr("{0} didn't answer ({1})"), {peer_, at});
                     break;
                 case Ending::Refused:
-                    s.text = "data2g-host wouldn't call " + peer_ + " (" + at + ")";
+                    s.text = subst(tr("data2g-host wouldn't call {0} ({1})"), {peer_, at});
                     break;
                 case Ending::Cancelled:
-                    s.text = "Call to " + peer_ + " cancelled at " + at;
+                    s.text = subst(tr("Call to {0} cancelled at {1}"), {peer_, at});
                     break;
                 case Ending::Left:
-                    s.text = "You left the session with " + peer_ + " at " + at + ", after "
-                             + sessionLength(sinceMs_ - std::min(sinceMs_, connectedMs_));
+                    s.text = subst(tr("You left the session with {0} at {1}, after {2}"),
+                                   {peer_, at, sessionLength(sinceMs_ - std::min(sinceMs_, connectedMs_))});
                     // The DISC went out, but no acknowledgement came back.
-                    if (why_.unconfirmed) s.text += DOT + peer_ + " didn't confirm it";
+                    if (why_.unconfirmed) s.text += DOT + subst(tr("{0} didn't confirm it"), {peer_});
                     break;
                 case Ending::LeftThere:
-                    s.text = "Session ended by " + peer_ + " at " + at;
+                    s.text = subst(tr("Session ended by {0} at {1}"), {peer_, at});
                     break;
                 case Ending::LinkLost:
                 {
                     uint64_t silent = sinceMs_ > lastHeardMs_ ? sinceMs_ - lastHeardMs_ : 0;
                     const std::string& why = why_.reason;
                     if (why == "LINK_FAILED")
-                        s.text = "Link failed at " + at + ": data2g-host gave up on it"
-                                 + (why_.detail.empty() ? std::string() : " (" + why_.detail + ")");
+                        s.text = why_.detail.empty()
+                                     ? subst(tr("Link failed at {0}: data2g-host gave up on it"), {at})
+                                     : subst(tr("Link failed at {0}: data2g-host gave up on it ({1})"), {at, why_.detail});
                     else if (why == "PEER_RECONNECTED")
-                        s.text = peer_ + " called again at " + at + ", which ended the session that was up";
+                        s.text = subst(tr("{0} called again at {1}, which ended the session that was up"), {peer_, at});
                     // An older host gives no reason: the quiet may have been its idle timeout.
                     else if (why.empty() && nearIdle(silent, idleCloseMs_, HOST_IDLE_EARLY_MS, HOST_IDLE_LATE_MS))
-                        s.text = "data2g-host closed the quiet session with " + peer_ + " at " + at
-                                 + ": it hangs up after " + idleLength(idleCloseMs_) + " with nothing sent either way";
+                        s.text = subst(tr("data2g-host closed the quiet session with {0} at {1}: it hangs up after "
+                                          "{2} with nothing sent either way"),
+                                       {peer_, at, idleLength(idleCloseMs_)});
                     else if (silent >= 60000)
-                        s.text = "Link lost at " + at + " after " + sessionLength(silent) + " without contact";
+                        s.text = subst(tr("Link lost at {0} after {1} without contact"), {at, sessionLength(silent)});
                     else if (why == "LINK_LOST")
-                        s.text = "Link lost at " + at;
+                        s.text = subst(tr("Link lost at {0}"), {at});
                     else
-                        s.text = "The session with " + peer_ + " ended at " + at;
+                        s.text = subst(tr("The session with {0} ended at {1}"), {peer_, at});
                     // Not when the far end called again or the host hung up a
                     // quiet session: the link itself may be fine.
                     if (why != "PEER_RECONNECTED"
                         && !(why.empty() && nearIdle(silent, idleCloseMs_, HOST_IDLE_EARLY_MS, HOST_IDLE_LATE_MS)))
-                        s.hint = LOST_HINT;
+                        s.hint = tr(LOST_HINT);
                     break;
                 }
                 case Ending::Busy:
-                    s.text = peer_ + " is in another session (" + at + ")";
+                    s.text = subst(tr("{0} is in another session ({1})"), {peer_, at});
                     break;
                 case Ending::NotListening:
-                    s.text = peer_ + " isn't taking sessions (" + at + ")";
+                    s.text = subst(tr("{0} isn't taking sessions ({1})"), {peer_, at});
                     break;
                 case Ending::RefusedThere:
                     if (why_.reason == "VERSION")
-                        s.text = peer_ + "'s data2g-host can't make sessions with yours: another version (" + at + ")";
+                        s.text = subst(tr("{0}'s data2g-host can't make sessions with yours: another version ({1})"),
+                                       {peer_, at});
                     else
-                        s.text = peer_ + "'s station refused the call ("
-                                 + (why_.detail.empty() ? std::string() : why_.detail + ", ") + at + ")";
+                        s.text = subst(tr("{0}'s station refused the call ({1})"),
+                                       {peer_, (why_.detail.empty() ? std::string() : why_.detail + ", ") + at});
                     break;
                 case Ending::IdleClosed:
-                    s.text = "data2g-host closed the quiet session with " + peer_ + " at " + at + ": it hangs up after "
-                             + idleLength(idleCloseMs_) + " with nothing sent either way";
+                    s.text = subst(tr("data2g-host closed the quiet session with {0} at {1}: it hangs up after "
+                                      "{2} with nothing sent either way"),
+                                   {peer_, at, idleLength(idleCloseMs_)});
                     break;
                 case Ending::ClosedThere:
                 {
@@ -1388,21 +1522,25 @@ SessionChat::Strip SessionChat::strip(uint64_t nowMs, long utcOffsetS) const
                     uint64_t silent = sinceMs_ > lastHeardMs_ ? sinceMs_ - lastHeardMs_ : 0;
                     if (nearIdle(silent, HOST_IDLE_CLOSE_MS, HOST_IDLE_EARLY_MS, HOST_IDLE_LATE_MS)
                         || nearIdle(silent, idleCloseMs_, HOST_IDLE_EARLY_MS, HOST_IDLE_LATE_MS))
-                        s.text = peer_ + "'s data2g-host closed the quiet session at " + at
-                                 + ": nothing was sent either way for " + sessionLength(silent);
+                        s.text = subst(tr("{0}'s data2g-host closed the quiet session at {1}: nothing was sent "
+                                          "either way for {2}"),
+                                       {peer_, at, sessionLength(silent)});
                     else
-                        s.text = peer_ + "'s end closed the session at " + at;
+                        s.text = subst(tr("{0}'s end closed the session at {1}"), {peer_, at});
                     break;
                 }
                 case Ending::ClosedHere:
-                    s.text = "Another program on data2g-host ended the session with " + peer_ + " at " + at
-                             + ", not Ragtime. Is Pat or another VARA program connected to it? Close it while Ragtime runs";
+                    s.text = subst(tr("Another program on data2g-host ended the session with {0} at {1}, not "
+                                      "Ragtime. Is Pat or another VARA program connected to it? Close it while "
+                                      "Ragtime runs"),
+                                   {peer_, at});
                     break;
                 case Ending::HostLost:
-                    s.text = "data2g-host went away at " + at + ", and the session with " + peer_ + " with it";
+                    s.text = subst(tr("data2g-host went away at {0}, and the session with {1} with it"), {at, peer_});
                     break;
                 case Ending::DataLost:
-                    s.text = "The session data port closed at " + at + ", so the session with " + peer_ + " ended";
+                    s.text = subst(tr("The session data port closed at {0}, so the session with {1} ended"),
+                                   {at, peer_});
                     break;
             }
             break;

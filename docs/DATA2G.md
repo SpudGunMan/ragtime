@@ -20,7 +20,14 @@ after v0.5.0; in v0.5.1). The universal front (Data2G PR #378, "Fronts"
 below), `REF ... LOST`, `HAND OVERHEAR`, one key-up for queued bursts
 and `TXPOWER`'s new top were read at
 [c25658d](https://github.com/arodland/Data2G/commit/c25658d)
-(2026-12-01).
+(2026-12-01). The mode heard (Data2G PR #455, "The mode heard" below)
+was read at its head,
+[e2e9275](https://github.com/arodland/Data2G/pull/455/commits/e2e9275)
+(2026-12-07), and merged unchanged on 2026-12-08, in v1.0.0-beta2.
+`NEWER` and the status lines' grammar (Data2G PR #469, issue #468)
+were read at master
+[85d10fa](https://github.com/arodland/Data2G/commit/85d10fa)
+(2026-12-10), after v1.0.0-beta2.
 
 ## Where to look in Data2G
 
@@ -46,7 +53,16 @@ Python host needs only numpy and scipy; torch is for training.
   a client of rigctld at localhost:4532, so Ragtime's dial reads (`f`)
   share that rigctld. An operator who gives the host a serial rig
   directly has no rigctld for Ragtime to read. The host can poll the
-  dial (`--rig-poll-interval`) but doesn't tell clients.
+  dial (`--rig-poll-interval`) but doesn't tell clients. With a rig
+  model picked, PTT set to VOX still opens the rig's port (Hamlib with
+  no PTT); only Rig **None** with PTT **None (VOX)** in the GUI, or
+  `--no-rig`, leaves the radio alone. The host says `PTT ON` and
+  `PTT OFF` to its command clients whether it keys anything or not,
+  for a client that keys the rig itself, as Ragtime's "Key the rig
+  when data2g-host keys" does (`Station::announce_ptt`; read at
+  v1.0.0-beta3,
+  [5bd22dd](https://github.com/arodland/Data2G/commit/5bd22dd)).
+  README.md, "Sharing the radio with Data2G", gives the two setups.
 - **Transmit level** is `--output-volume` (dB) at start. Since Data2G PR
   #122, `TXPOWER dB` changes it from the next audio block (with
   `DATA2G ON`), and it stays as set when the client goes.
@@ -94,17 +110,46 @@ and broadcasts on port 0 with KISS without extensions instead
 command and data ports. data2g-host never refuses `BCAST OPEN`, so
 nothing changes on it.
 
+Ion HF (jesseforkum/ion-hf) takes the same commands, groups included,
+and `IONHF ON`, which is its `DATA2G ON`. Ragtime sends `IONHF ON`
+after `CHAT ON` and waits for its answer before the rest of the
+opening. Ion HF answers `OK` (`HostLink::ionhf`) and is sent no
+`DATA2G ON`; any other host answers `WRONG` and is sent `DATA2G ON`
+ahead of `LISTEN`, so data2g-host and Mercury have answered it before
+the group opens, as they always did.
+
 Broadcast statuses reach a client only once it has sent a `BCAST`
 command:
 
 - `BCAST n HEARD [call] snr`: a burst for our port, at its end. The call
   is there when the control decoded (we open with `FROM`). The S/N is
-  always the last word. The burst's mode isn't given.
+  always the last positional word (below). The burst's mode isn't given
+  here; since Data2G PR #455 it comes on the KISS port ("The mode heard").
 - `BCAST n LOST k`: frames of that burst lost. "At least": see Loss.
 - `BCAST * MISSED submode n_cw [snr]`: a header with nothing else
   decoded. It may be another group's, and only outside a session.
 - `BCAST n DROPPED k`: frames of ours thrown out unsent (port closed,
   or a frame too big for the mode). They get no ACKMODE ack.
+- `BCAST n NEWER [call] snr [ver=N]` (Data2G PR #469, merged
+  2026-12-10, after v1.0.0-beta2): a burst for our group in a later
+  format this host can't read, with `ver` when its version is above the
+  host's (none when the cause is a critical TLV it doesn't know). No
+  frames follow. Ragtime counts the station as heard and puts a note in the
+  Broadcast tab, once an hour a station, saying data2g-host needs
+  updating (`BroadcastChat::noteNewer`).
+
+The same change sets one grammar for all these lines, frozen with
+Data2G 1.0 (its `docs/broadcast.md` §5): `BCAST <port|*>
+<WORD> <positional words> [key=value ...]`. Positional words never
+hold `=`; keys are `[a-z][a-z0-9_]*` and come after them, in any order;
+a client ignores a word or a key it doesn't know. `Data2GLink`'s
+`parseBcast` drops the keys before reading the line, so a key on
+`HEARD`, `LOST`, `DROPPED` or `MISSED` changes nothing it reads, and an
+unknown word (or `BCAST SOFT ...`) is Other. The bench's
+`--status-keys` puts keys on its lines, and `--newer PCT` plays NEWER.
+Only NEWER's `ver` is sent so far: Data2G keeps keys off `HEARD` until
+a Ragtime release that reads its S/N as the last positional word is
+out, which 0.6.0-beta is.
 
 When our command connection closes, the host closes our ports, puts
 port 0 back to its defaults, ends a session gracefully and stops
@@ -282,6 +327,39 @@ instead of every band's preamble and every FSK grid. FM has none.
   the caller polls every 15 to 30 s (`KEEPALIVE_S`). With nothing heard
   from the partner for 90 s (`LINK_LOST_S`) the session is lost.
 
+## The mode heard
+
+Data2G PR #455 (merged 2026-12-08, in v1.0.0-beta2; issue #454) tells a KISS
+client the mode each heard burst came in, which `BCAST HEARD` never
+says. The host knows it (the burst header carries the submode, as
+`MISSED` shows), and `docs/broadcast.md` §5 has the details:
+
+- A client asks with SetHardware `RXMODE ON` on any port (`RXMODE OFF`
+  stops it), per connection, read as `REFS ON` is: exactly the two
+  words, case folded. As hex: `C0 06 52 58 4D 4F 44 45 20 4F 4E C0`.
+- Each burst with a frame for a KISS port then sends that client an
+  RXMODE frame ahead of its frames: SetHardware on port 0, subcommand
+  byte `0x12`, then the ASCII text `RXMODE mode`, the mode named as
+  `MODES` names it. Every frame up to the next RXMODE frame came in it.
+- With `REFS ON` too: the burst's REF frame, then its RXMODE frame,
+  then its frames. Bursts with no frame for us (ARQ, CQ, another
+  group's, or every frame lost) send none.
+- A later host may add words after the mode: a client reads the second
+  word and skips the rest.
+- A host without it logs `RXMODE ON` as a SetHardware it doesn't know,
+  and its client never gets an RXMODE frame.
+
+Ragtime sends `RXMODE ON` beside `REFS ON` once `BCAST PORT` comes
+(`link::kissEncodeRxMode`). `HostLink` keeps the mode of the last RXMODE
+frame, clears it at each REF frame (so a burst from a host that sent no
+RXMODE never takes the one before's), and puts it on each Heard event
+(`Event::rxMode`). `BroadcastChat` gives it to the rows that burst
+makes: a line, a Ping, a roll call heard. Session bursts aren't KISS,
+so a ragchew partner's gear stays unknown, and a line rebuilt from
+parity came in no burst of its own, so it has none either. The path log
+keeps no mode for a broadcast heard yet: the `HEARD` line comes on the
+command port and the frames on the KISS port, in no fixed order.
+
 ## Hands
 
 Data2G PR #146 (merged at e09e19d, 2026-11-11) adds the Hand, the D2G
@@ -375,15 +453,34 @@ design is in Data2G's `docs/hand-burst.md`, the commands in `docs/arq.md`
   a station that didn't open the window can hear the Hands in it.
   Ragtime doesn't use it yet.
 - **Holds.** While a Hand waits or a window is open the host starts no
-  CQ, broadcast, ID or KISS burst of its own; session bursts still go.
-  So broadcasts queue behind a round, for at most about 42 s.
+  CQ, broadcast, ID or KISS burst of its own; session bursts still go
+  (`Engine::process` at d4d2db5: `session_->poll` ignores `hand_hold_`).
+  So broadcasts queue behind a round, for at most about 42 s, and a
+  window opened from a ragchew is keyed over by the session's own
+  bursts, ours and the partner's: Ragtime opens none then (no roll call,
+  no seal round, no plugin window). A second `HAND LISTEN` while the
+  first window still owes its `HAND END` is WRONG (`Engine::hand_listen`:
+  "a Hand window is already waiting"), so `HostLink` holds a burst with a
+  window until the window before it has ended. Nothing holds a host for
+  another station's window, which it can't see: Ragtime holds its own
+  bursts for one it heard (`HostLink::holdForHands`), but a burst
+  already handed to the host goes when the host likes.
 - **Numbers** are strict: digits only, and the delay digits and a point
   (`link::handDelayText`), never an exponent or a comma.
-- **Does this host do Hands?** No command says. A host from before the
-  PR answers `HAND` with `WRONG`, but only after a roll call has gone, so
-  Ragtime waits for a reference instead: a REF line or frame for any
-  burst decoded shows it (`HostLink::handsSeen`), and until one comes a
-  check-in goes as a plain Hello.
+- **Does this host do Hands?** No command says outright, but `HAND
+  CANCEL` comes close: always OK at a host that does Hands (`host.py`
+  and the native `host.cpp`, read at v1.0.0-beta1), and WRONG, an
+  unknown command, at one from before the PR. So once `DATA2G ON` is
+  taken `HostLink` sends it, with no Hand or window of ours to stop
+  (issue #263: until then Ragtime waited for a reference, so a fresh
+  start on a quiet band sent its check-ins as plain Hellos).
+  `HostLink::handsSeen` is that OK or a REF line or frame for any burst
+  decoded; `handsMissing` is the WRONG with no REF since. The host's
+  cancel is the whole engine's, not one client's, so it would stop a
+  window another command client of the same host had open; Ragtime is
+  normally the host's only one. Until either answer, and with the
+  WRONG, a check-in goes as a plain Hello, with a row that says why;
+  with no command port or no D2G group the row says that instead.
 
 Not in it, from our review (2026-11-09): the 10-minute forced CW ID
 still ignores the Hand's holds (`CW_FORCE_S` in `data2g/arq/engine.py`
@@ -396,7 +493,6 @@ payload, which Jeff has decided for Ragtime (2026-11-08).
 - `TXPOWER` back to the station's own level when the client goes, as
   `TIMEOUT` is (asked in the PR #122 review), so a Ragtime that quits
   doesn't leave the next client a level it set.
-- The mode on `BCAST HEARD` (the path log's mode column).
 - A dial report from the host's own rig control.
 - A 200 Hz session cap.
 - The 10-minute forced CW ID made to wait for a Hand or an open window

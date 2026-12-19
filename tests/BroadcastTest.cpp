@@ -6,7 +6,9 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -286,6 +288,54 @@ void testMessageBothWays()
     s = b.stations.find("TEST1");
     CHECK(s != nullptr && s->locator == "CN88");
     CHECK_EQ(a.chat.newestItem(), (uint32_t)4);
+}
+
+// QRT and QSY (Jeff, 2026-12-05): each goes alone, says so in both tabs,
+// and the station list shows it until the station is heard again.
+void testQrtAndQsy()
+{
+    End a("TEST1", "CN87ux"), b("TEST2", "FN31pr");
+    a.link.commandUp(now);
+    b.link.commandUp(now);
+    settle(a, b);
+    a.chat.send("CQ CQ de TEST1", "", now);
+    settle(a, b);
+
+    uint64_t burst = a.chat.announceQsy(7110000, protocol::Status::Width::Narrow, "", now);
+    CHECK(burst != 0);
+    const Message* ours = a.chat.messages().empty() ? nullptr : &a.chat.messages().back();
+    CHECK(ours != nullptr && ours->kind == Message::Kind::Note && ours->ours &&
+          ours->text == "QSY to 7.110 MHz (500 Hz)");
+    // Our own QSY's line offers nothing to follow.
+    CHECK(ours != nullptr && ours->qsyHz == 0);
+    settle(a, b);
+    const Message* heard = b.chat.messages().empty() ? nullptr : &b.chat.messages().back();
+    CHECK(heard != nullptr && heard->kind == Message::Kind::Note && heard->from == "TEST1" &&
+          heard->text == "QSY to 7.110 MHz (500 Hz)");
+    // A heard one keeps where the station went, for the Follow link.
+    CHECK(heard != nullptr && heard->qsyHz == 7110000 && heard->qsyWidth == protocol::Status::Width::Narrow);
+    const broadcast::Station* s = b.stations.find("TEST1");
+    CHECK(s != nullptr);
+    if (s)
+    {
+        CHECK_EQ(b.stations.status(*s, now).word, std::string("QSY 7.110"));
+        CHECK(!b.stations.status(*s, now).filled);
+    }
+
+    // Heard here again: back.
+    now += 1000;
+    a.chat.send("back on this one", "", now);
+    settle(a, b);
+    s = b.stations.find("TEST1");
+    CHECK(s != nullptr && b.stations.status(*s, now).word == "QRV");
+
+    now += 1000;
+    CHECK(a.chat.closeDown("", now) != 0);
+    settle(a, b);
+    heard = b.chat.messages().empty() ? nullptr : &b.chat.messages().back();
+    CHECK(heard != nullptr && heard->kind == Message::Kind::Note && heard->text == "QRT, closing down");
+    s = b.stations.find("TEST1");
+    CHECK(s != nullptr && b.stations.status(*s, now).word == "QRT");
 }
 
 void testAddressedAndAcknowledged()
@@ -618,6 +668,102 @@ void testDuplicateFrame()
     CHECK_EQ(b.chat.messages().size(), (size_t)1);
     CHECK_EQ(b.chat.foreignFrames(), (size_t)1);
     CHECK(b.stations.find("W1AW") != nullptr);
+}
+
+// A frame that isn't Ragtime's but reads as text (issue #274): shown as
+// a plain line, its sender the call the host's HEARD names next to it,
+// either side, or unknown; a frame that isn't text is still dropped.
+void testPlainTextFrames()
+{
+    End a("TEST1", "CN87"), b("TEST2", "FN31");
+    b.link.commandUp(now);
+    settle(a, b);
+    size_t rows = b.chat.messages().size();
+    auto heardFrom = [&](const std::string& call) {
+        std::string line = "BCAST " + std::to_string(GROUP_PORT) + " HEARD " + call + " -3.0\r";
+        b.link.commandBytes(line.data(), line.size(), now);
+    };
+    auto frame = [&](const std::string& text) {
+        std::vector<uint8_t> kiss = link::kissEncode(GROUP_PORT, std::vector<uint8_t>(text.begin(), text.end()));
+        b.link.kissBytes(kiss.data(), kiss.size(), now);
+    };
+
+    // The HEARD first, then the frame: two lines.
+    heardFrom("W1AW");
+    frame("CQ CQ de W1AW\r\nQRV for a chat");
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), rows + 2);
+    const Message& cq = b.chat.messages()[rows];
+    CHECK(cq.plain && cq.from == "W1AW" && cq.text == "CQ CQ de W1AW" && cq.seq == 0 && cq.state == State::Heard);
+    CHECK_EQ(b.chat.messages()[rows + 1].text, std::string("QRV for a chat"));
+    CHECK(!b.chat.canReact(cq));
+    // Not a station heard on Ragtime's account.
+    CHECK(b.heard.empty() || b.heard.back().header.callsign != "W1AW");
+
+    // The frame, then its HEARD a moment later.
+    now += 5000;
+    frame("second burst");
+    b.events();
+    b.chat.tick(now);
+    CHECK_EQ(b.chat.messages().size(), rows + 2);
+    now += 100;
+    heardFrom("K1ABC");
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), rows + 3);
+    CHECK(b.chat.messages().back().from == "K1ABC" && b.chat.messages().back().text == "second burst");
+
+    // A frame the host names nobody for: unknown, once the wait is over.
+    now += 5000;
+    frame("who said this?");
+    b.events();
+    b.chat.tick(now + broadcast::PLAIN_CALL_MS - 1);
+    CHECK_EQ(b.chat.messages().size(), rows + 3);
+    b.chat.tick(now + broadcast::PLAIN_CALL_MS);
+    CHECK_EQ(b.chat.messages().size(), rows + 4);
+    CHECK(b.chat.messages().back().plain && b.chat.messages().back().from.empty());
+
+    // Not text: dropped, as before.
+    size_t foreign = b.chat.foreignFrames();
+    std::vector<uint8_t> junk = link::kissEncode(GROUP_PORT, {0x55, 0x01, 0x02, 0xFF});
+    b.link.kissBytes(junk.data(), junk.size(), now);
+    b.events();
+    CHECK_EQ(b.chat.foreignFrames(), foreign + 1);
+    CHECK_EQ(b.chat.messages().size(), rows + 4);
+
+    // A later line of Ragtime's from W1AW goes below the plain ones.
+    protocol::Numbering numbering("W1AW");
+    protocol::Text t;
+    t.text = "now in Ragtime";
+    std::vector<uint8_t> kiss = link::kissEncode(GROUP_PORT, protocol::encodeFrame({numbering.record(t, (uint32_t)(now / 1000))}));
+    b.link.kissBytes(kiss.data(), kiss.size(), now);
+    b.events();
+    CHECK(b.chat.messages().back().text == "now in Ragtime" && !b.chat.messages().back().plain);
+
+    // The log keeps a line's plain mark.
+    std::filesystem::path dir = std::filesystem::temp_directory_path() / "ragtime-broadcast-plain-test";
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    std::string path = (dir / "broadcast.log").string();
+    {
+        broadcast::BroadcastLog log(path);
+        log.began(now);
+        log.added(cq);
+        log.added(b.chat.messages().back());
+        log.ended(now + 1000);
+    }
+    std::ifstream in(path, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    std::vector<Message> back = broadcast::parseBroadcastLog(text.str(), 100);
+    size_t plain = 0, ragtime = 0;
+    for (const Message& m : back)
+    {
+        if (m.kind != Message::Kind::Text) continue;
+        if (m.plain && m.text == "CQ CQ de W1AW") plain++;
+        if (!m.plain && m.text == "now in Ragtime") ragtime++;
+    }
+    CHECK(plain == 1 && ragtime == 1);
+    std::filesystem::remove_all(dir, ec);
 }
 
 void testStations()
@@ -1296,13 +1442,84 @@ void testEdits()
     CHECK(a.chat.edit(ids[0], "now gone", "", now) == BroadcastChat::EditResult::Busy);
 }
 
+// A line heard carries the gear it came in when the host names it (Data2G
+// PR #455's RXMODE frame ahead of its burst's frames), and none from an
+// older host.
+void testHeardInAGear()
+{
+    End a("TEST1", "CN87"), b("TEST2", "FN31");
+    b.link.commandUp(now);
+    settle(a, b);
+    protocol::Numbering numbering("W1AW");
+    protocol::Text text;
+    text.text = "QST QST";
+    std::string rx = "RXMODE n10-qpsk-r1/3";
+    std::vector<uint8_t> sub{link::KISS_RXMODE};
+    sub.insert(sub.end(), rx.begin(), rx.end());
+    std::vector<uint8_t> in = link::kissEncodeSetHardware(0, sub);
+    std::vector<uint8_t> frame = link::kissEncode(GROUP_PORT, protocol::encodeFrame({numbering.record(text, 1792627200)}));
+    in.insert(in.end(), frame.begin(), frame.end());
+    b.link.kissBytes(in.data(), in.size(), now);
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), (size_t)1);
+    CHECK_EQ(b.chat.messages().back().mode, std::string("n10-qpsk-r1/3"));
+    CHECK(!b.chat.messages().back().ours);
+
+    // The same host, a burst with no RXMODE before it (its REF clears the last).
+    std::string ref = "REF 2 1.00 0.0 1.0";
+    std::vector<uint8_t> refSub{link::KISS_REF};
+    refSub.insert(refSub.end(), ref.begin(), ref.end());
+    in = link::kissEncodeSetHardware(0, refSub);
+    text.text = "CQ CQ";
+    frame = link::kissEncode(GROUP_PORT, protocol::encodeFrame({numbering.record(text, 1792627210)}));
+    in.insert(in.end(), frame.begin(), frame.end());
+    b.link.kissBytes(in.data(), in.size(), now + 1000);
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), (size_t)2);
+    CHECK(b.chat.messages().back().mode.empty());
+}
+
+// A station heard in a Data2G format the host can't read (BCAST NEWER,
+// Data2G issue #468): a note, once an hour a station.
+void testNewerFormat()
+{
+    End a("TEST1", "CN87"), b("TEST2", "FN31");
+    b.link.commandUp(now);
+    settle(a, b);
+    size_t before = b.chat.messages().size();
+    std::string lines = "BCAST " + std::to_string(GROUP_PORT) + " NEWER K2XYZ -3.0 ver=4\r";
+    b.link.commandBytes(lines.data(), lines.size(), now);
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), before + 1);
+    const Message* note = b.chat.messages().empty() ? nullptr : &b.chat.messages().back();
+    CHECK(note != nullptr && note->kind == Message::Kind::Note && note->from == "K2XYZ" &&
+          note->text.find("version 4") != std::string::npos && note->text.find("data2g-host") != std::string::npos);
+    // Again soon: no second note. Another station: its own.
+    now += 60 * 1000;
+    b.link.commandBytes(lines.data(), lines.size(), now);
+    std::string other = "BCAST " + std::to_string(GROUP_PORT) + " NEWER 1.0\r";
+    b.link.commandBytes(other.data(), other.size(), now);
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), before + 2);
+    CHECK(b.chat.messages().back().from.empty() &&
+          b.chat.messages().back().text.find("A station") == 0);
+    // An hour on: noted again.
+    now += broadcast::NEWER_NOTE_MS;
+    b.link.commandBytes(lines.data(), lines.size(), now);
+    b.events();
+    CHECK_EQ(b.chat.messages().size(), before + 3);
+}
+
 int main()
 {
     testAddressee();
+    testNewerFormat();
+    testHeardInAGear();
     testPhrasesTyped();
     testMessageBothWays();
     testAddressedAndAcknowledged();
     testAnAckHoldsFilesOff();
+    testQrtAndQsy();
     testPingAndPong();
     testPongWaitsForItsFigure();
     testPingUnanswered();
@@ -1310,6 +1527,7 @@ int main()
     testLongMessageSplits();
     testPauseCancelResend();
     testDuplicateFrame();
+    testPlainTextFrames();
     testHistory();
     testHistoryByPages();
     testStations();

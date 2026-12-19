@@ -1,3 +1,4 @@
+#include "Language.h"
 #include "Prefs.h"
 
 #include <algorithm>
@@ -5,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <locale>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -116,6 +118,8 @@ StationPrefs loadStationPrefs()
     p.autoAccept = loadAutoAccept();
     p.sealChat = config().ReadBool("/Broadcast/SealChat", p.sealChat);
     p.answerRollCalls = config().ReadBool("/Broadcast/AnswerRollCalls", p.answerRollCalls);
+    p.qrtOnClose = config().ReadBool("/Broadcast/QrtOnClose", p.qrtOnClose);
+    p.askQsy = config().ReadBool("/Broadcast/AskQsy", p.askQsy);
     p.notifyBroadcast = config().ReadBool("/Broadcast/Notify", p.notifyBroadcast);
     p.picturesAsTheyCome = config().ReadBool(keys::PICTURES_AS_THEY_COME, p.picturesAsTheyCome);
     p.slowRepairMinutes = (int)config().ReadLong("/Broadcast/SlowRepairMinutes", p.slowRepairMinutes);
@@ -130,6 +134,13 @@ StationPrefs loadStationPrefs()
     p.voice.speaker = readString(keys::VOICE_SPEAKER, "");
     p.voice.volumeDb = std::min(std::max(config().ReadDouble(keys::VOICE_VOLUME, 0.0), VOICE_VOLUME_MIN_DB),
                                 VOICE_VOLUME_MAX_DB);
+    p.spotReport = config().ReadBool(keys::SPOT_REPORT, p.spotReport);
+    p.spotFeed = config().ReadBool(keys::SPOT_FEED, p.spotFeed);
+    p.spotFourCharLocator = config().ReadBool(keys::SPOT_FOUR_CHAR_LOCATOR, p.spotFourCharLocator);
+    p.spotAntenna = readString(keys::SPOT_ANTENNA, p.spotAntenna);
+    p.seatOn = config().ReadBool("/Seat/On", p.seatOn);
+    p.seatPort = std::min(std::max((int)config().ReadLong("/Seat/Port", p.seatPort), 1), 65535);
+    p.controlSocketOn = config().ReadBool("/Control/Socket", p.controlSocketOn);
     return p;
 }
 
@@ -147,6 +158,8 @@ void saveStationPrefs(const StationPrefs& p)
     saveAutoAccept(p.autoAccept);
     config().Write("/Broadcast/SealChat", p.sealChat);
     config().Write("/Broadcast/AnswerRollCalls", p.answerRollCalls);
+    config().Write("/Broadcast/QrtOnClose", p.qrtOnClose);
+    config().Write("/Broadcast/AskQsy", p.askQsy);
     config().Write("/Broadcast/Notify", p.notifyBroadcast);
     config().Write(keys::PICTURES_AS_THEY_COME, p.picturesAsTheyCome);
     config().Write("/Broadcast/SlowRepairMinutes", (long)p.slowRepairMinutes);
@@ -158,6 +171,13 @@ void saveStationPrefs(const StationPrefs& p)
     config().Write(keys::VOICE_MICROPHONE, wxString::FromUTF8(p.voice.microphone));
     config().Write(keys::VOICE_SPEAKER, wxString::FromUTF8(p.voice.speaker));
     config().Write(keys::VOICE_VOLUME, p.voice.volumeDb);
+    config().Write(keys::SPOT_REPORT, p.spotReport);
+    config().Write(keys::SPOT_FEED, p.spotFeed);
+    config().Write(keys::SPOT_FOUR_CHAR_LOCATOR, p.spotFourCharLocator);
+    config().Write(keys::SPOT_ANTENNA, wxString::FromUTF8(p.spotAntenna));
+    config().Write("/Seat/On", p.seatOn);
+    config().Write("/Seat/Port", (long)p.seatPort);
+    config().Write("/Control/Socket", p.controlSocketOn);
     config().Flush();
 }
 
@@ -443,7 +463,7 @@ std::string receivedFolder()
     std::string folder = readString(keys::RECEIVED_FOLDER, "");
     if (!folder.empty()) return folder;
     wxFileName dir = wxFileName::DirName(wxStandardPaths::Get().GetDocumentsDir());
-    dir.AppendDir("Ragtime received");
+    dir.AppendDir(_("Ragtime received"));
     return std::string(dir.GetPath().utf8_str());
 }
 
@@ -576,6 +596,23 @@ std::string sentPicturesDir()
     return std::string(dir.GetPath().utf8_str());
 }
 
+std::string seatUploadsDir()
+{
+    if (!configPath.empty()) return configPath + ".seat-uploads";
+    wxFileName dir = wxFileName::DirName(wxString::FromUTF8(appDataDir()));
+    dir.AppendDir("seat-uploads");
+    return std::string(dir.GetPath().utf8_str());
+}
+
+// "Token" in the key keeps it out of reports (link::reportableSetting).
+std::string loadSeatPhones() { return readString("/Seat/PhoneTokens", ""); }
+
+void saveSeatPhones(const std::string& text)
+{
+    config().Write("/Seat/PhoneTokens", wxString::FromUTF8(text));
+    config().Flush();
+}
+
 std::string sentVoiceDir()
 {
     if (!configPath.empty()) return configPath + ".sent-voice";
@@ -665,6 +702,47 @@ bool pluginHands(const std::string& id)
 void setPluginHands(const std::string& id, bool hands)
 {
     saveBool(pluginKey(id, "Hands").c_str(), hands);
+}
+
+bool pluginUnrestricted(const std::string& id)
+{
+    return loadBool(pluginKey(id, "Unrestricted").c_str(), false);
+}
+
+void setPluginUnrestricted(const std::string& id, bool unrestricted)
+{
+    saveBool(pluginKey(id, "Unrestricted").c_str(), unrestricted);
+}
+
+bool pluginLocator(const std::string& id)
+{
+    return loadBool(pluginKey(id, "Locator").c_str(), false);
+}
+
+void setPluginLocator(const std::string& id, bool locator)
+{
+    saveBool(pluginKey(id, "Locator").c_str(), locator);
+}
+
+std::map<std::string, bool> pluginLayerChoices(const std::string& id)
+{
+    // Layer ids have no spaces: one line of "+id" (ticked) and "-id"
+    // (unticked), a space between.
+    std::istringstream in(loadString(pluginKey(id, "Layers").c_str(), ""));
+    std::map<std::string, bool> choices;
+    std::string word;
+    while (in >> word)
+    {
+        if (word.size() > 1 && (word[0] == '+' || word[0] == '-')) choices[word.substr(1)] = word[0] == '+';
+    }
+    return choices;
+}
+
+void setPluginLayerChoices(const std::string& id, const std::map<std::string, bool>& choices)
+{
+    std::string line;
+    for (const auto& c : choices) line += (line.empty() ? "" : " ") + std::string(c.second ? "+" : "-") + c.first;
+    saveString(pluginKey(id, "Layers").c_str(), line);
 }
 
 std::string spellingWordsPath()

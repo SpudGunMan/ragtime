@@ -60,7 +60,7 @@ std::vector<uint16_t> tagsWritten(HostLink& link, int port, std::vector<std::vec
     std::vector<uint16_t> tags;
     for (const KissFrame& f : kiss)
     {
-        if (f.command == KISS_SETHARDWARE) continue;   // REFS ON, as the ports come up
+        if (f.command == KISS_SETHARDWARE) continue;   // REFS ON and RXMODE ON, as the ports come up
         CHECK(f.command == KISS_ACKMODE && f.port == port && f.payload.size() >= 2);
         if (f.payload.size() < 2) continue;
         tags.push_back((uint16_t)((f.payload[0] << 8) | f.payload[1]));
@@ -87,7 +87,7 @@ HostLink opened(uint64_t nowMs, bool narrow = false)
     HostLink link({"ag7ew", true, narrow});
     link.commandUp(nowMs);
     link.takeCommandOutput();
-    std::string answers = "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\r";
+    std::string answers = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\r";
     for (const ModeInfo& m : knownModes())
     {
         answers += "MODE " + m.name + " " + std::to_string(m.bandwidthHz) + " " + std::to_string(m.bytesPerCodeword) +
@@ -95,11 +95,14 @@ HostLink opened(uint64_t nowMs, bool narrow = false)
     }
     answers += "OK\r";
     say(link, answers, nowMs);
+    link.takeCommandOutput();
     link.takeEvents();
-    // KISS P and REFS ON went as the ports came up.
+    // KISS P, REFS ON and RXMODE ON went as the ports came up.
     std::vector<uint8_t> up = {0xC0, KISS_PERSIST, HostLink::KISS_P, 0xC0};
     std::vector<uint8_t> refs = kissEncodeRefs(true);
     up.insert(up.end(), refs.begin(), refs.end());
+    std::vector<uint8_t> rxmode = kissEncodeRxMode(true);
+    up.insert(up.end(), rxmode.begin(), rxmode.end());
     CHECK(link.takeKissOutput() == up);
     return link;
 }
@@ -110,12 +113,19 @@ void testTheOpening()
     CHECK(!link.commandConnected());
     link.commandUp(1000);
     std::vector<std::string> lines = linesOf(link.takeCommandOutput());
-    const std::vector<std::string> expected = {"MYCALL AG7EW", "CHAT ON", "DATA2G ON", "LISTEN ON", "BW2300",
-                                               "BCAST OPEN D2G FROM AG7EW", "MODES"};
+    // The rest waits for IONHF ON's answer.
+    CHECK(lines == std::vector<std::string>({"MYCALL AG7EW", "CHAT ON", "IONHF ON"}));
+    say(link, "OK\rOK\rWRONG\r", 1050);
+    // Not Ion HF: DATA2G ON, where it always was.
+    lines = linesOf(link.takeCommandOutput());
+    const std::vector<std::string> expected = {"DATA2G ON", "LISTEN ON", "BW2300", "BCAST OPEN D2G FROM AG7EW",
+                                               "MODES"};
     CHECK(lines == expected);
-    CHECK(!link.groupOpen());
+    CHECK(!link.groupOpen() && !link.ionhf());
 
-    say(link, "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\rMODE fsk16r25-r1/3 500 38 9 4.98 89.22\r", 1100);
+    // This host doesn't take DATA2G ON either.
+    say(link, "WRONG\rOK\rOK\rBCAST PORT 2\rMODE fsk16r25-r1/3 500 38 9 4.98 89.22\r", 1100);
+    CHECK(!link.data2g() && !link.ionhf());
     CHECK(link.groupOpen());
     CHECK_EQ(link.groupPort(), 2);
     // The list counts once its OK comes.
@@ -131,7 +141,7 @@ void testTheOpening()
     HostLink given({"ag7ew", true, false});
     given.commandUp(0);
     given.takeCommandOutput();
-    say(given, "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\rMODE qpsk-r1/3 1200 76 64 1.78 74.36\r"
+    say(given, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rMODE qpsk-r1/3 1200 76 64 1.78 74.36\r"
                "CHANNELS awgn mpg\rTHRESHOLD qpsk-r1/3 -4.5 -\rTHRESHOLD qpsk-r1/3 1\rOK\r", 100);
     CHECK_EQ(given.modes().size(), (size_t)1);
     CHECK(given.modes()[0].thresholds.size() == 2 && given.modes()[0].thresholds.at("awgn") == -4.5 &&
@@ -140,8 +150,10 @@ void testTheOpening()
     // Not taking sessions, and the 500 Hz button.
     HostLink narrow({"W1AW", false, true});
     narrow.commandUp(0);
+    narrow.takeCommandOutput();
+    say(narrow, "OK\rOK\rWRONG\r", 10);
     lines = linesOf(narrow.takeCommandOutput());
-    CHECK(lines.size() == 7 && lines[3] == "LISTEN OFF" && lines[4] == "BW500");
+    CHECK(lines.size() == 5 && lines[1] == "LISTEN OFF" && lines[2] == "BW500");
 
     // Changed later: the host is told, and the modes asked for again.
     link.setNarrow(true, 2000);
@@ -172,7 +184,7 @@ HostLink plainOpened(uint64_t nowMs, int frameBytes = 120)
     HostLink link(settings);
     link.commandUp(nowMs);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rWRONG\rOK\rOK\rWRONG\rMODE 1 DATAC3\rOK\r", nowMs);
+    say(link, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rWRONG\rMODE 1 DATAC3\rOK\r", nowMs);
     link.takeEvents();
     return link;
 }
@@ -187,7 +199,7 @@ void testPlainKiss()
     uint64_t early = link.broadcast({{0x01, 0x02}, big}, "n10-qpsk-r1/2", 10);
     CHECK(early != 0 && link.burstState(early) == BurstState::Queued);
 
-    say(link, "OK\rOK\rWRONG\rOK\rOK\rWRONG\rMODE 1 DATAC3\rOK\r", 20);
+    say(link, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rWRONG\rMODE 1 DATAC3\rOK\r", 20);
     CHECK(link.plainKiss());
     CHECK(link.groupOpen() && link.groupPort() == 0);
     std::vector<HostLink::Event> events = link.takeEvents();
@@ -250,11 +262,13 @@ void testPlainKiss()
     CHECK(!link.plainKiss() && !link.groupOpen());
     link.commandUp(90);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rOK\rOK\rOK\rBCAST PORT 1\r", 100);
+    say(link, "OK\rOK\rWRONG\rOK\rOK\rOK\rBCAST PORT 1\r", 100);
     CHECK(link.groupOpen() && !link.plainKiss() && link.groupPort() == 1);
     std::vector<uint8_t> up = {0xC0, KISS_PERSIST, HostLink::KISS_P, 0xC0};
     std::vector<uint8_t> refs = kissEncodeRefs(true);
     up.insert(up.end(), refs.begin(), refs.end());
+    std::vector<uint8_t> rxmode = kissEncodeRxMode(true);
+    up.insert(up.end(), rxmode.begin(), rxmode.end());
     CHECK(link.takeKissOutput() == up);
 }
 
@@ -352,6 +366,18 @@ void testSnrReports()
         CHECK(events[2].type == Type::HeardFrom && events[2].text == "K1ABC" && !events[2].snr);
     }
 
+    // Keys on the lines (Data2G issue #468) leave the SNR read, and NEWER
+    // on our group comes through; another port's doesn't.
+    say(link, "BCAST 2 HEARD W1AW 9.5 mode=qpsk-r1/2\rBCAST 2 NEWER K2XYZ -3.0 ver=4\rBCAST 5 NEWER K2XYZ 1.0\r", 20);
+    events = link.takeEvents();
+    CHECK_EQ(events.size(), (size_t)2);
+    if (events.size() == 2)
+    {
+        CHECK(events[0].type == Type::HeardFrom && events[0].text == "W1AW" && events[0].snr == 9.5);
+        CHECK(events[1].type == Type::Newer && events[1].text == "K2XYZ" && events[1].snr == -3.0 &&
+              events[1].count == 4);
+    }
+
     // In a session, SN once the partner's burst has likely come.
     CHECK(link.call("W1AW", 100));
     say(link, "OK\rCONNECTED AG7EW W1AW 2300\r", 200);
@@ -443,7 +469,8 @@ void testTheModeWaitsForEarlierAnswers()
     HostLink link({"AG7EW", true, false});
     link.commandUp(0);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\r", 10);
+    say(link, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\r", 10);
+    link.takeCommandOutput();
     uint64_t id = link.broadcast({{0xA0, 1}}, "qpsk-r1/3", 20);
     CHECK(link.takeCommandOutput().empty());
     say(link, "MODE qpsk-r1/3 1200 76 64 1.78 74.36\rOK\r", 30);
@@ -526,7 +553,7 @@ void testDroppedAndPortLost()
     // Back again, it goes.
     link.commandUp(50);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 3\rOK\r", 60);
+    say(link, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 3\rOK\r", 60);
     CHECK_EQ(tagsWritten(link, 3).size(), (size_t)1);
     CHECK(link.burstState(third) == BurstState::Sending);
 }
@@ -645,8 +672,12 @@ void testCuts()
     HostLink link({"ag7ew", true, false});
     link.commandUp(0);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rOK\rOK\rOK\rBCAST PORT 2\rOK\rTIMEOUT 300.0\rTXPOWER 0.0\r", 10);
+    CHECK(!link.handsSeen() && !link.handsMissing());
+    say(link, "OK\rOK\rWRONG\rOK\rOK\rOK\rBCAST PORT 2\rOK\rTIMEOUT 300.0\rTXPOWER 0.0\rOK\r", 10);
     CHECK(link.data2g());
+    // HAND CANCEL, asked once DATA2G ON was taken, came back OK: this
+    // host does Hands, with no burst heard yet (issue #263).
+    CHECK(link.handsSeen() && !link.handsMissing());
     CHECK(!link.canCut());
     CHECK(!link.cleanTxBuffer(100, 20)); // no session
     CHECK(link.call("W1AW", 30));
@@ -695,12 +726,16 @@ void testTimeoutAndTxPower()
     HostLink link(settings);
     link.commandUp(0);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rOK\r", 10);
+    say(link, "OK\rOK\rWRONG\r", 10);
+    link.takeCommandOutput();
+    say(link, "OK\r", 10);
     CHECK(linesOf(link.takeCommandOutput())
-          == std::vector<std::string>({"TIMEOUT", "TIMEOUT 86400.0", "TIMEOUT", "TXPOWER"}));
-    say(link, "OK\rOK\rBCAST PORT 2\rOK\rTIMEOUT 300.0\rOK\rTIMEOUT 86400.0\rTXPOWER -3.0\r", 20);
+          == std::vector<std::string>({"TIMEOUT", "TIMEOUT 86400.0", "TIMEOUT", "TXPOWER", "HAND CANCEL"}));
+    // A host from before Data2G PR #146 doesn't know HAND CANCEL.
+    say(link, "OK\rOK\rBCAST PORT 2\rOK\rTIMEOUT 300.0\rOK\rTIMEOUT 86400.0\rTXPOWER -3.0\rWRONG\r", 20);
     std::vector<HostLink::Event> events = link.takeEvents();
     CHECK(!hasEvent(events, Type::Refused));
+    CHECK(!link.handsSeen() && link.handsMissing());
     CHECK(link.idleTimeout() && *link.idleTimeout() == 86400.0);
     CHECK(link.txPower() && *link.txPower() == -3.0);
     int timeouts = 0;
@@ -736,11 +771,27 @@ void testTimeoutAndTxPower()
     link.commandDown(100);
     CHECK(!link.idleTimeout() && !link.txPower());
 
+    // Ion HF takes IONHF ON in place of DATA2G ON: no DATA2G ON, and the
+    // same lines after MODES.
+    HostLink ion({"ag7ew", true, false});
+    ion.commandUp(0);
+    ion.takeCommandOutput();
+    say(ion, "OK\rOK\rOK\r", 10);
+    CHECK(ion.ionhf() && ion.data2g());
+    CHECK(linesOf(ion.takeCommandOutput())
+          == std::vector<std::string>({"LISTEN ON", "BW2300", "BCAST OPEN D2G FROM AG7EW", "MODES", "TIMEOUT",
+                                       "TXPOWER", "HAND CANCEL"}));
+    say(ion, "OK\rOK\rBCAST PORT 2\rOK\rTIMEOUT 300.0\rTXPOWER 0.0\rOK\r", 20);
+    CHECK(ion.groupOpen() && ion.handsSeen() && ion.idleTimeout() && ion.txPower());
+    CHECK(!hasEvent(ion.takeEvents(), Type::Refused));
+    ion.commandDown(30);
+    CHECK(!ion.ionhf() && !ion.data2g());
+
     // A host between PRs #118 and #122 answers WRONG: nothing refused.
     HostLink between({"ag7ew", true, false});
     between.commandUp(0);
     between.takeCommandOutput();
-    say(between, "OK\rOK\rOK\rOK\rOK\rBCAST PORT 2\rOK\rWRONG\rWRONG\r", 10);
+    say(between, "OK\rOK\rWRONG\rOK\rOK\rOK\rBCAST PORT 2\rOK\rWRONG\rWRONG\r", 10);
     CHECK(between.data2g() && !between.idleTimeout() && !between.txPower());
     CHECK(!hasEvent(between.takeEvents(), Type::Refused));
 }
@@ -801,13 +852,28 @@ void testAnUnansweredCommandIsNotWaitedOnForEver()
     HostLink link({"AG7EW", true, false});
     link.commandUp(0);
     link.takeCommandOutput();
-    say(link, "OK\rOK\rWRONG\rOK\rBCAST PORT 2\r", 10); // one OK short, and no MODES answer
+    say(link, "OK\rOK\rWRONG\rWRONG\rOK\rBCAST PORT 2\r", 10); // one OK short, and no MODES answer
+    link.takeCommandOutput();
     uint64_t id = link.broadcast({{0xA0, 1}}, "qpsk-r1/3", 20);
     CHECK(link.takeCommandOutput().empty());
     link.tick(HostLink::ANSWER_MS + 20);
     CHECK(linesOf(link.takeCommandOutput()) == std::vector<std::string>({"BCAST MODE 2 qpsk-r1/3"}));
     say(link, "OK\r", HostLink::ANSWER_MS + 30);
     CHECK(link.burstState(id) == BurstState::Sending);
+
+    // A host that never answers IONHF ON: the rest of the opening goes
+    // once the wait runs out.
+    HostLink mute({"AG7EW", true, false});
+    mute.commandUp(0);
+    mute.takeCommandOutput();
+    say(mute, "OK\rOK\r", 10);
+    mute.tick(HostLink::ANSWER_MS);
+    CHECK(mute.takeCommandOutput().empty());
+    mute.tick(HostLink::ANSWER_MS + 20);
+    CHECK(linesOf(mute.takeCommandOutput())
+          == std::vector<std::string>({"LISTEN ON", "BW2300", "BCAST OPEN D2G FROM AG7EW", "MODES"}));
+    say(mute, "OK\rOK\rBCAST PORT 2\r", HostLink::ANSWER_MS + 30);
+    CHECK(mute.groupOpen() && !mute.ionhf() && !mute.data2g());
 }
 
 void testNothingWithoutTheHost()
@@ -880,6 +946,7 @@ void testBurstsThatYield()
 {
     const uint64_t gap = HostLink::YIELD_GAP_MS;
     HostLink link = opened(0);
+    link.setYieldSlots(1);  // the gap alone, counted exactly
     // A chat line goes, and is sent at 1000.
     uint64_t chat = link.broadcast({{0xA0, 1}}, "", 100, "hi");
     ackTags(link, 2, tagsWritten(link, 2), 1000);
@@ -931,6 +998,49 @@ void testBurstsThatYield()
     uint64_t chat2 = link.broadcast({{0xA0, 6}}, "", 31100, "hi again");
     CHECK_EQ(tagsWritten(link, 2).size(), (size_t)1);
     CHECK(link.burstState(chat2) == BurstState::Sending);
+}
+
+// The mode heard (Data2G PR #455): an RXMODE frame names the mode of the
+// frames after it, and the next burst's REF clears it.
+void testRxMode()
+{
+    HostLink link = opened(0);
+    auto setHardware = [](uint8_t sub, const std::string& text) {
+        std::vector<uint8_t> payload{sub};
+        payload.insert(payload.end(), text.begin(), text.end());
+        return kissEncodeSetHardware(0, payload);
+    };
+    auto add = [](std::vector<uint8_t>& to, const std::vector<uint8_t>& more) {
+        to.insert(to.end(), more.begin(), more.end());
+    };
+    // A host from before it: no RXMODE frame, no mode.
+    std::vector<uint8_t> in = kissEncode(2, {1});
+    link.kissBytes(in.data(), in.size(), 10);
+    std::vector<HostLink::Event> events = link.takeEvents();
+    CHECK(events.size() == 1 && events[0].type == Type::Heard && events[0].rxMode.empty());
+
+    // REF, RXMODE, then the burst's frames, all in the mode named; later
+    // words are a later host's, and skipped.
+    in = setHardware(KISS_REF, "REF 3 10.00 0.0 1.0");
+    add(in, setHardware(KISS_RXMODE, "RXMODE n10-qpsk-r1/3 something more"));
+    add(in, kissEncode(2, {1, 2}));
+    add(in, kissEncode(2, {3}));
+    link.kissBytes(in.data(), in.size(), 20);
+    events = link.takeEvents();
+    CHECK_EQ(events.size(), (size_t)2);
+    for (const auto& e : events) CHECK(e.type == Type::Heard && e.rxMode == "n10-qpsk-r1/3");
+
+    // The next burst's REF with no RXMODE (an older host's, or a burst
+    // with nothing for us before it): no mode carried over.
+    in = setHardware(KISS_REF, "REF 4 20.00 0.0 1.0");
+    add(in, kissEncode(2, {4}));
+    link.kissBytes(in.data(), in.size(), 30);
+    events = link.takeEvents();
+    CHECK(events.size() == 1 && events[0].type == Type::Heard && events[0].rxMode.empty());
+
+    CHECK_EQ(parseRxMode("RXMODE qpsk-r1/5"), std::string("qpsk-r1/5"));
+    CHECK_EQ(parseRxMode("RXMODE"), std::string());
+    CHECK_EQ(parseRxMode("REF 1 2 3 4"), std::string());
 }
 
 // Hands (Data2G PR #146): references, a Hand sent, net control's window.
@@ -1098,6 +1208,155 @@ void testHands()
     CHECK(!down.handSend(1, 1, 3.0, 0, 1, 0) && !down.handCancel(0));
 }
 
+// One window at a time at the host (Spud's roll call of 2026-12-04 went
+// while our seal round's window was still open: WRONG, and nobody heard
+// the Hands): a burst with a window waits for the HAND END before it. And
+// another station's window, heard, holds every burst of ours, chat too.
+void testOneWindowAndHandsHold()
+{
+    HostLink link = opened(0);
+    say(link, "REF 1 1.00 0.0 0.0\r", 10);
+    link.takeEvents();
+    HostLink::HandWindow window;
+    window.delayS = 3.0;
+    window.tag = 7;
+    window.channels = {0, 1};
+
+    // A seal round's window: armed, its burst sent, the window open.
+    CHECK(link.broadcast({{1}}, "", 1000, "seal", window) != 0);
+    CHECK(linesOf(link.takeCommandOutput()).size() == 1);
+    say(link, "OK\r", 1010);
+    std::vector<uint16_t> tags = tagsWritten(link, 2);
+    ackTags(link, 2, tags, 4000);
+    CHECK(link.windowBusy() && !link.windowQueued());
+
+    // A roll call while it is open: queued, but no HAND LISTEN until the
+    // host says the window before it is over.
+    window.tag = 9;
+    uint64_t roll = link.broadcast({{2}}, "", 5000, "roll call", window);
+    CHECK(roll != 0);
+    CHECK(link.windowQueued());
+    link.tick(10000);
+    CHECK(link.takeCommandOutput().empty());
+    CHECK(link.takeKissOutput().empty());
+    CHECK(link.burstState(roll) == BurstState::Queued);
+    say(link, "HAND END\r", 18000);
+    link.tick(18000);
+    std::vector<std::string> lines = linesOf(link.takeCommandOutput());
+    CHECK(lines.size() == 1 && lines[0].compare(0, 19, "HAND LISTEN 3.000 9") == 0);
+    say(link, "OK\r", 18010);
+    tags = tagsWritten(link, 2);
+    CHECK_EQ(tags.size(), (size_t)1);
+    ackTags(link, 2, tags, 21000);
+    link.takeEvents();
+
+    // A window whose HAND END never comes doesn't hold the next for ever.
+    uint64_t next = link.broadcast({{3}}, "", 22000, "roll call", window);
+    link.tick(21000 + HostLink::WINDOW_STALE_MS - 1);
+    CHECK(link.takeCommandOutput().empty());
+    link.tick(21000 + HostLink::WINDOW_STALE_MS);
+    CHECK_EQ(linesOf(link.takeCommandOutput()).size(), (size_t)1);
+    say(link, "OK\r", 21000 + HostLink::WINDOW_STALE_MS);
+    tags = tagsWritten(link, 2);
+    CHECK_EQ(tags.size(), (size_t)1);
+    uint64_t t = 21000 + HostLink::WINDOW_STALE_MS + 10;
+    ackTags(link, 2, tags, t);
+    CHECK(link.burstState(next) == BurstState::Sent);
+    say(link, "HAND END\r", t + 15000);
+    link.takeEvents();
+
+    // Another station's window, heard: a chat line, which yields to
+    // nothing, waits until it is over.
+    t += 20000;
+    link.holdForHands(t + 14000);
+    link.holdForHands(t + 5000);      // the later hold stands
+    CHECK_EQ(link.handsHold(), t + 14000);
+    uint64_t chat = link.broadcast({{4}}, "", t, "chat");
+    CHECK(link.takeKissOutput().empty());
+    link.tick(t + 13999);
+    CHECK(link.takeKissOutput().empty());
+    CHECK(link.burstState(chat) == BurstState::Queued);
+    link.tick(t + 14000);
+    CHECK_EQ(tagsWritten(link, 2).size(), (size_t)1);
+
+    // The rig's tuner started (the tune button): the same, for its hold.
+    HostLink tuned = opened(0);
+    tuned.holdForTuner(10000);
+    tuned.holdForTuner(4000);         // the later hold stands
+    CHECK_EQ(tuned.tunerHold(), (uint64_t)10000);
+    uint64_t after = tuned.broadcast({{5}}, "", 100, "chat");
+    tuned.tick(9999);
+    CHECK(tuned.takeKissOutput().empty());
+    CHECK(tuned.burstState(after) == BurstState::Queued);
+    tuned.tick(10000);
+    CHECK_EQ(tagsWritten(tuned, 2).size(), (size_t)1);
+}
+
+// The gap counts from PTT OFF when that comes after Sent, nothing yields
+// while our PTT is on, and each yielding burst waits a further whole
+// number of slots, drawn apart from another station's.
+void testYieldAfterPttAndSpread()
+{
+    const uint64_t gap = HostLink::YIELD_GAP_MS;
+    HostLink link = opened(0);
+    link.setYieldSlots(1);
+    uint64_t chat = link.broadcast({{0xA0, 1}}, "", 100, "hi");
+    say(link, "PTT ON\r", 200);
+    ackTags(link, 2, tagsWritten(link, 2), 1000);
+    CHECK(link.burstState(chat) == BurstState::Sent);
+    uint64_t piece = link.broadcast({{0xA0, 2}}, "", 1100, "piece", true);
+    // Still keyed past the gap from Sent: it waits.
+    link.tick(1000 + gap);
+    CHECK(link.takeKissOutput().empty());
+    say(link, "PTT OFF\r", 1700);
+    link.tick(1700 + gap - 1);
+    CHECK(link.takeKissOutput().empty());
+    link.tick(1700 + gap);
+    CHECK_EQ(tagsWritten(link, 2).size(), (size_t)1);
+    CHECK(link.burstState(piece) == BurstState::Sending);
+
+    // The spread: whole slots, 0 to YIELD_SLOTS - 1 of them, and two
+    // stations don't wait alike.
+    auto waits = [&](const std::string& call) {
+        std::vector<uint64_t> out;
+        HostLink other({call, true, false});
+        other.commandUp(0);
+        say(other, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r", 0);
+        other.takeKissOutput();
+        uint64_t t = 1000;
+        for (int i = 0; i < 12; i++)
+        {
+            other.broadcast({{0xA0, (uint8_t)(i + 1)}}, "", t, "first");
+            ackTags(other, 2, tagsWritten(other, 2), t + 500);
+            uint64_t sentAt = t + 500;
+            other.broadcast({{0xA0, 0x7F}}, "", sentAt + 100, "next", true);
+            uint64_t at = sentAt + gap;
+            std::vector<uint16_t> next;
+            for (;; at += 100)
+            {
+                other.tick(at);
+                next = tagsWritten(other, 2);
+                if (!next.empty() || at > sentAt + gap + 10000) break;
+            }
+            out.push_back(at - (sentAt + gap));
+            ackTags(other, 2, next, at + 500);
+            t = at + 60000;
+        }
+        return out;
+    };
+    std::vector<uint64_t> a = waits("AG7EW");
+    std::vector<uint64_t> b = waits("K7MHI");
+    bool spread = false;
+    for (size_t i = 0; i < a.size(); i++)
+    {
+        CHECK_EQ(a[i] % HostLink::YIELD_SLOT_MS, (uint64_t)0);
+        CHECK(a[i] < (uint64_t)HostLink::YIELD_SLOTS * HostLink::YIELD_SLOT_MS);
+        if (a[i] != a[0]) spread = true;
+    }
+    CHECK(spread);
+    CHECK(a != b);
+}
+
 int main()
 {
     testTheOpening();
@@ -1113,6 +1372,7 @@ int main()
     testDroppedAndPortLost();
     testPauseSending();
     testBurstsThatYield();
+    testYieldAfterPttAndSpread();
     testCallingAndLeaving();
     testAbortTransmit();
     testCuts();
@@ -1123,6 +1383,8 @@ int main()
     testNothingWithoutTheHost();
     testWhatIsGoingOut();
     testSnippets();
+    testRxMode();
     testHands();
+    testOneWindowAndHandsHold();
     return ragtime_test::finish();
 }

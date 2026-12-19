@@ -49,6 +49,10 @@ struct PathEntry
     // Neither a burst heard nor a contact: a locator came from the station
     // that the log didn't have for it yet, or a new one. Only the locator.
     bool locatorOnly = false;
+    // Not a burst we heard but one of ours that this station heard, as
+    // PSKReporter's feed told us (spot/Feed.h): its S/N is our signal
+    // there, its band and dial ours, its locator from PSKReporter.
+    bool heardBy = false;
 };
 
 // "2026-10-25T16:30:12Z", and back (false for anything else).
@@ -56,7 +60,8 @@ std::string utcStamp(uint64_t ms);
 bool parseUtcStamp(const std::string& text, uint64_t& ms);
 
 // One line of the file, without its newline: tab-separated time, call,
-// S/N, mode, band, dial, gear, "D2G", "session", "work" or "locator",
+// S/N, mode, band, dial, gear, "D2G", "session", "work", "locator" or
+// "heardby",
 // and the locator; an unknown field is empty. And back: false for a line
 // that isn't one (a line from before the locator field reads without it).
 std::string pathLine(const PathEntry& entry);
@@ -81,8 +86,8 @@ struct BandRow
 };
 
 // A station's strip: a row for each band it was heard on in the last
-// `days` days, lowest band first and the dial-unknown row last. Worked
-// and locator lines aren't bursts heard, so they are left out.
+// `days` days, lowest band first and the dial-unknown row last. Worked,
+// locator and heard-by lines aren't bursts heard, so they are left out.
 struct PathStrip
 {
     std::string call;
@@ -120,7 +125,8 @@ public:
     // The entries kept, oldest first; and a station's, since a time.
     const std::vector<PathEntry>& entries() const { return entries_; }
     std::vector<const PathEntry*> of(const std::string& call, uint64_t sinceMs) const;
-    // The station's newest locator among the entries kept, or "".
+    // The station's newest locator from the air among the entries kept
+    // (heard-by lines' come from PSKReporter, so not those), or "".
     std::string lastLocator(const std::string& call) const;
 
     // Drops what is older than KEEP_DAYS from memory (never from the file).

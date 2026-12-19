@@ -44,7 +44,7 @@ A first exchange, plugin lines marked `>`, Ragtime's `<`:
 
     > {"jsonrpc":"2.0","id":1,"method":"hello","params":{"api":1,"app":1,"name":"Radio Arcade","version":"0.9.0","max_data":224}}
     < {"jsonrpc":"2.0","id":1,"result":{"api":1,"ragtime":"0.5.0","call":"AG7EW","locator":"CN85pm","max_data":{"broadcast":224,"session":224}}}
-    < {"jsonrpc":"2.0","method":"transport","params":{"host":"up","broadcast":{"ready":true,"mode":"n10-r1/2"},"session":{"up":false},"budget":{"seconds_left":60.0,"window_s":600}}}
+    < {"jsonrpc":"2.0","method":"transport","params":{"host":"up","broadcast":{"ready":true,"mode":"n10-r1/2"},"session":{"up":false},"budget":{"seconds_left":60.0,"limit_s":60.0,"used_s":0.0,"window_s":600,"next_refill_s":0.0,"full_refill_s":0.0,"override_remaining_s":0.0}}}
     > {"jsonrpc":"2.0","id":2,"method":"send","params":{"path":"broadcast","to":"K7ABC","data":"AQIDBAUGBwgJ","notice":"invites K7ABC to tic-tac-toe","start":true}}
     < {"jsonrpc":"2.0","id":2,"result":{"id":17,"state":"accepted"}}
     < {"jsonrpc":"2.0","method":"send.state","params":{"id":17,"state":"queued","why":"channel"}}
@@ -77,8 +77,12 @@ Result:
 | `max_data` | object | `broadcast` and `session`: the most bytes of `data` one `send` may carry on each path (below) |
 | `seals` | boolean | Whether it may send sealed (Sealed sends, below): its manifest asks for seals and the operator lets it |
 | `hands` | boolean | Whether it may use Hands (Hands, below): its manifest asks for them and the operator lets it |
+| `locator_override` | boolean | Whether it may set the locator reports go with (Where reports come from, below): its manifest asks and the operator lets it |
+| `report_locator` | string | The locator PSKReporter reports go with for now, when a plugin has set one; empty when they go with `locator` |
 | `tabs` | boolean | Whether this Ragtime shows plugins' tabs (Tabs, below). A Ragtime without them leaves it out |
 | `cards` | boolean | Whether this Ragtime shows cards in chat (`chat.card`, below). A Ragtime without them leaves it out |
+| `globus` | boolean | Whether this Ragtime takes layers, clicks, hover and menu items on Globus (Globus, below). A Ragtime without them leaves it out |
+| `globus_paint` | boolean | Whether this Ragtime takes painted layers on Globus (Painted layers, below). A Ragtime without them leaves it out |
 | `theme` | object | Light or dark, and the theme's colours (Light and dark, below) |
 
 An `api` Ragtime doesn't speak gets error `-32003`, and Ragtime says so
@@ -136,7 +140,7 @@ forward through these and never back:
 | State | Meaning |
 | --- | --- |
 | `accepted` | Ragtime took it: it fits, its path and `to` make sense, and the plugin may send. Only in `send`'s result |
-| `queued` | It waits its turn. `why` says for what: `channel` (the next burst, or the host is busy with another station), `budget` (the plugin's airtime budget, below; `after_s` says when there is room), `session` (the ragchew's stream is busy with a file; the message goes in ahead of more file bytes) or `held` (sending is held: `held` says why). It may come again with another `why` |
+| `queued` | It waits its turn. `why` says for what: `channel` (the next burst, or the host is busy with another station), `budget` (the plugin's airtime budget, below; `after_s` says when there is room), `throttle` (the 30 s gap between bursts nobody just asked for, below; `after_s` says when it ends), `session` (the ragchew's stream is busy with a file; the message goes in ahead of more file bytes) or `held` (sending is held: `held` says why). It may come again with another `why` |
 | `transmitted` | It went on the air. On D2G: data2g-host has sent the burst carrying it (the burst's ACKMODE answer, PROTOCOL.md "Broadcast"). In a ragchew: the host has read it from the stream, so it will go in the next burst. `time` says when, and `made` is the time in the record's header, which the far end's `message` gives as `time`: a plugin that orders things by when they were sent uses it, so every station agrees |
 | `sealed` | Sent sealed, on D2G only: the seal listing it has gone, so a station that missed it can ask for it. It comes after `transmitted`, a minute or so later, and not at all if the seal never goes |
 | `delivered` | In a ragchew only: the far end's host has acknowledged it (data2g-host's `BUFFER` count, PROTOCOL.md "Sessions"). Nothing on D2G is ever delivered: nobody acknowledges a broadcast |
@@ -174,7 +178,7 @@ lost with the ragchew; the `session` event that ends it says so.
 | `no_seals` | Sent sealed, and this plugin may not seal: its manifest doesn't ask for seals, or the operator unticked May seal. Send it unsealed, or not at all |
 | `no_hands` | Asked for a Hand window, and this plugin may not use Hands: its manifest doesn't ask for them, or the operator unticked May raise hands |
 | `bad_hands` | Asked for a Hand window in a ragchew, sealed, or with a `delay_s` or `channels` out of range |
-| `hands_unavailable` | Asked for a Hand window, and data2g-host hasn't shown it does Hands (no Hand reference heard yet, or a KISS modem without extensions), or no channel could be had |
+| `hands_unavailable` | Asked for a Hand window, and data2g-host hasn't shown it does Hands (no OK to `HAND CANCEL` and no Hand reference heard yet, or a KISS modem without extensions), or no channel could be had |
 
 ### Why sending is held
 
@@ -210,6 +214,19 @@ figures, which the operator may change in Settings > Plugins:
 | Share of a ragchew while a file moves | at most half |
 | Messages waiting | 8 |
 
+**Unrestrict airtime**, a box per plugin in Settings > Plugins, off by
+default, lifts the first two rows for that plugin: no airtime budget,
+and no gap between bursts nobody asked for. Ticking it asks the
+operator first, since such a plugin can keep the channel busy for
+everyone. Its airtime is still counted, so the budget is as it would be
+the moment the box is unticked. Everything else stays: the holds above
+(the operator pausing, being away, the SWR trip and the rest), the wait
+that leaves the far end room to answer (below), the share of a
+ragchew, the 8 messages waiting, `max_data` and the station's one Hand
+window. `transport`'s `budget` says `unrestricted: true`, and its
+`seconds_left` is then the whole budget, so a plugin that weighs its
+sends by it isn't held back.
+
 Two kinds of send go at once, with no gap, so a game's moves flow
 (Jeff, 2026-11-30): one within 10 s of the operator using the plugin
 (their own move), and, while the operator is present, one within 10 s
@@ -222,12 +239,47 @@ is made, addressed to the other player, and not gather moves to send
 later: Ragtime puts what several plugins let go at once into one burst
 already.
 
+"At once" still leaves the far end room to answer: on D2G a burst of
+App records goes no sooner than 4 s after our last burst was sent
+(and a random 0, 1.5 or 3 s more), as a file's pieces do, and a chat
+line the operator types goes ahead of it (PROTOCOL.md, "Apps"). A
+message with `hands` waits the same way. A message ready the moment the last one goes
+waits those few seconds, so the other player's answer, which goes as
+soon as it hears ours, never has our next burst keyed over it. Without
+the wait two stations playing a game keyed together again and again:
+data2g-host holds a burst while it hears a signal, but just after
+transmitting it can miss the start of the far end's.
+
 What several plugins let go at once shares one burst, and a message
 with `ride_s` shares a chat line's (below); otherwise an App record
-goes in a burst of its own. `transport`'s `budget` says how many
-seconds are left. A message over
+goes in a burst of its own. A message over
 the budget waits (`queued`, `why: "budget"`) rather than being
-rejected, unless 8 are waiting.
+rejected, unless 8 are waiting, and one waiting out the gap between
+unasked bursts says `why: "throttle"`. When both hold it, `why` names
+the one that ends later, and `after_s` is when it can go.
+
+`transport`'s `budget` says how the budget stands, for a plugin that
+shows it or plans its sends by it:
+
+- `limit_s` is the whole budget (60 s), and `used_s` the airtime spent
+  in the window, so `used_s` / `limit_s` fills a progress bar. Both
+  count while Unrestrict airtime is ticked, so `used_s` may then pass
+  `limit_s`; `seconds_left` is what may still go.
+- `next_refill_s` is how long until the oldest send in the window falls
+  out of it and its airtime comes back, and `full_refill_s` until the
+  newest does and the whole budget is back. Both are 0 with nothing
+  spent.
+- `override_remaining_s` is how long sends still go with no gap: the 10 s
+  after the operator used the plugin, or after a message sent to us by
+  name with the operator present (above). It is 0 when the gap applies,
+  and null while Unrestrict airtime is ticked, an override with no end.
+  Ragtime has no timed override of the budget itself.
+
+The three clocks are as they stood when `transport` was written, and
+`transport` doesn't come again as they count down, only when what they
+count to happens: a send's airtime comes back, or the override ends. A
+plugin that shows them counts them down itself from when the
+notification came. `transport.get` gives them as they stand now.
 
 ### Riding along
 
@@ -303,7 +355,10 @@ in the App record: a `round` of Ragtime's own, the delay after the
 burst at which the Hands go, and the channels. Ragtime arms the host
 before the burst can go and sends the record in a burst of its own,
 once the station's one window is free (a roll call's, a seal round's
-and other plugins' come first; `queued`, `why: "channel"`, meanwhile).
+and other plugins' come first; `queued`, `why: "channel"`, meanwhile)
+and no ragchew is up, whose bursts don't stop for Hands. While another
+station's window is open, one this station heard, nothing of ours goes,
+so a plugin's sends wait for its end too.
 The window holds the channel for its delay, the Hand and the search
 either side, about `delay_s` + 12 s, and that time counts against the
 plugin's airtime budget beside the burst's. A longer delay gives
@@ -417,16 +472,62 @@ the same object at any time.
 | `session.ready` | boolean | A message sent in it now would go |
 | `session.held` | string, optional | Why it wouldn't |
 | `budget.seconds_left` | number | Airtime this plugin may still use on D2G in the window |
+| `budget.limit_s` | number | The whole budget in the window, in seconds, unrestricted or not |
+| `budget.used_s` | number | Airtime this plugin has spent on D2G in the window, unrestricted or not |
 | `budget.window_s` | number | The window, in seconds |
+| `budget.next_refill_s` | number | Seconds until the oldest send in the window falls out of it and some airtime comes back; 0 when nothing is spent |
+| `budget.full_refill_s` | number | Seconds until the whole budget is back; 0 when nothing is spent |
+| `budget.override_remaining_s` | number or null | Seconds sends still skip the gap between unasked bursts (The airtime budget, above); 0 when they don't, null while unrestricted |
+| `budget.unrestricted` | boolean, optional | `true` while the operator has ticked Unrestrict airtime for this plugin (The airtime budget, above); missing otherwise |
 | `budget.bytes_per_s` | number, optional | Bytes a second on D2G at the gear in use, from the mode's airtime: what a plugin can weigh a long send by (Telautograph answers a request by itself under 10 s of it). A burst's own cost is on top, so a short send takes longer than this says. Missing when no mode is known |
 
-`limits` is a notification with a new `max_data`, `seals` and `hands`,
-as `hello`'s result gives them, when any changes.
+`limits` is a notification with a new `max_data`, `seals`, `hands` and
+`locator_override`, as `hello`'s result gives them, when any changes.
 
 ## This station: `station`
 
 A notification when the operator changes this station's callsign or
-locator: `call` and `locator`, as in `hello`'s result.
+locator, or the locator reports go with changes: `call`, `locator` and
+`report_locator`, as in `hello`'s result.
+
+## Where reports come from: `station.report_locator`
+
+Ragtime's PSKReporter reports (docs/PSKREPORTER.md) say where the
+stations were heard: the operator's locator in Settings. A plugin that
+feeds data2g-host from somewhere else, such as a remote receiver
+(WebSDR), can have the reports say that receiver's locator instead:
+
+    > {"jsonrpc":"2.0","id":9,"method":"station.report_locator","params":{"locator":"JO22ab"}}
+    < {"jsonrpc":"2.0","id":9,"result":{"set":true}}
+
+`locator` is 4 or 6 characters of a Maidenhead square, any case
+(Ragtime tidies it to `JO22ab`), or `null` or `""` to go back to the
+operator's own. A refusal answers `set: false` with a `reason`:
+`not_allowed` (the plugin may not, below) or `bad_locator`. Every plugin
+then hears `station` with the new `report_locator`.
+
+So that a plugin can't leave Ragtime saying the wrong place, the
+locator it sets:
+
+- is only for a plugin whose plugin.json says `"locator": true`, and
+  only once the operator ticks **May set the reporting locator** for it
+  in Settings > Plugins (off by default);
+- lives in memory only: it is never saved, Settings > Station keeps the
+  operator's own locator, and it goes when the plugin stops (or
+  restarts, or is switched off), when the operator unticks the box, and
+  when Ragtime closes;
+- is said in the Broadcast tab when it is set and when it goes, and
+  Settings > Spotting and Settings > Plugins say it while it lasts;
+- changes only the reports' receiver locator, sent as the plugin gave
+  it (the operator's "first four characters" box is for their own).
+  Nothing on the air changes: the Hello and roll-call answers still
+  carry the operator's square, as does Globus. A spot heard before a
+  change goes with the locator it was heard at, and a station already
+  reported from one place is news from another.
+
+One plugin's locator at a time: the last one set is used, and a plugin
+can only drop its own. A report also needs the dial (the rig's,
+through rigctld or Hamlib), as every spot does.
 
 ## Ragchews: `session` and `session.request_call`
 
@@ -483,8 +584,8 @@ submenu, and items for at most 32 stations.
 
 A click sends `menu.invoked` (notification): `item` (its `id`), `call`
 (the station whose menu it was) and `from` (`stations`, `recent`,
-`chat`, `hands`, `session` for the Session tab's plug button, or
-`other`). It counts as the operator using the
+`chat`, `hands`, `session` for the Session tab's plug button,
+`globus` for the globe's menu (Globus, below), or `other`). It counts as the operator using the
 plugin (Budget).
 
 A plugin that stops answering keeps its last menu, greyed, until it
@@ -801,6 +902,245 @@ when the plugin stops.
 
 `tab.bell` (notification) is the system's beep: no, that can't be done.
 
+## Globus: layers, clicks, hover and the globe's menu
+
+A plugin may draw on Globus, the globe in the pane at the right of
+Ragtime's window, hear where the operator clicks or points on it, and put items on
+the menu the globe gives on a right-click. Ragtime keeps the globe: it
+turns, zooms and lights it as ever, and draws what the plugin gives it
+in its place on the earth. A layer of marks never sees the screen, the
+spin or the zoom; everything it gives or hears is a place on the earth,
+in degrees of latitude and longitude or as a Maidenhead locator. A
+painted layer (below) is the one exception: the plugin paints it in
+the window's pixels, frame by frame, told how the globe lies and where
+the pointer is.
+
+Nothing here goes on the air. A plugin that wants other stations to see
+its marks sends what they mean in its own App records, and the plugin at
+each station draws them there.
+
+`hello`'s result has `globus: true` from a Ragtime that does this. One
+without it leaves it out and refuses the methods below as unknown.
+
+### Layers: `globus.layer`
+
+`globus.layer` (request) draws one of the plugin's layers, or draws it
+again: everything the layer held before is replaced. It answers `{}`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `layer` | string | The plugin's own id for it, letters, digits and `-_.:`, at most 32. A plugin may have 4 layers |
+| `title` | string | The layer's name in the Globus pane's layer list, at most 32 characters |
+| `marks` | array | What it draws (below). An empty list leaves the layer in the list with nothing on the globe |
+| `visible` | boolean, optional | The plugin's own wish, default true. The operator's tick in the layer list wins over it |
+| `clicks` | boolean, optional | Send this plugin `globus.clicked` (below), default false |
+
+`globus.remove` (request): `layer`, and the layer goes from the globe and
+the list. A plugin that stops loses its layers; one that starts again
+draws them again.
+
+A place is `{"locator": "CN85pm"}` (2, 4 or 6 characters; the middle of
+the square) or `{"lat": 45.5, "lon": -122.6}` (degrees, north and east
+positive). Each mark is an object with a `kind`:
+
+| `kind` | Fields | What Ragtime draws |
+| --- | --- | --- |
+| `point` | `at` (a place), `label` (optional, at most 32 characters), `size` (optional, 3 to 12 pixels, default 5) | A dot, with its label beside it when there is room |
+| `path` | `from`, `to` (places) | The great circle between them, the short way round |
+| `line` | `points` (2 to 64 places) | Great circles from each to the next |
+| `area` | `points` (3 to 64 places) | The polygon they bound (the side of its edge round the middle of its points), its edges great circles |
+| `ring` | `at` (a place), `km` (1 to 20,000) | Every point that far from `at`: a circle on the earth. Wider than 10,000 km, half the world, it is drawn without its fill |
+| `square` | `locator` (2, 4 or 6 characters) | The grid square's outline, filled |
+
+Any mark may also have:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The plugin's name for it, at most 32 characters: a click on it comes back with it |
+| `colour` | `"#rrggbb"` or a theme colour (`"@highlight"`, Light and dark, above). Default `"@highlight"` |
+| `fill` | For `area`, `square` and `ring`: a fill colour, drawn a quarter opaque. Default none |
+| `width` | A line's width, 1 to 4 pixels, default 1.5 |
+| `dash` | `true` for a dashed line |
+| `tip` | Words shown over the pointer while it rests on the mark, at most 80 characters |
+
+At most 500 marks for all of a plugin's layers, and at most 2,000
+places in them. A mark with a place that isn't one, or with fields out
+of range, refuses the whole request (`-32602`, saying which), and the
+layer stays as it was.
+
+Ragtime draws the plugin layers over the land and the sunlight and
+under its own marks: the station dots, the picked path and the Recent
+work blink stay on top, so a plugin can't hide what Ragtime shows. What
+lies behind the globe is hidden, and a line or area that goes over the
+edge is cut there.
+
+Where marks overlap, the last drawn is on top: a later layer's over an
+earlier one's, a later mark's over an earlier one's in the same layer.
+A click or a hover names the plugin's topmost mark with an `id` under
+the pointer.
+
+**The layer list.** The globe's menu (below) has Layers, every plugin
+layer with its plugin's name and a tick, so the operator decides what
+shows. The operator's tick wins over the plugin's `visible`, and lasts
+across restarts.
+
+### Painted layers: `globus.paint`
+
+A painted layer holds no marks: the plugin paints it itself, frame by
+frame, with the drawing ops tabs use (Drawing, above), in the globe
+pane's pixels. It is for what moves on its own or must follow the globe
+as it turns: weather, aurora, lights, snow. Snow Globus
+(`plugins/python/snow_globus/`) is one.
+
+It is drawn with `globus.layer`, with `paint` in place of `marks`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `paint` | object | `fps`: frames a second, a whole number from 1 to 30, default 20. `above`: `true` to draw it over Ragtime's own marks (the station dots, the picked path, the Recent work blink), as a sky; else, the default, it goes where marks go, over the land and the sunlight and under them |
+
+`marks` is then left out, or empty. The rest (`layer`, `title`,
+`visible`, `clicks`) is as for marks, and a painted layer counts among
+the plugin's 4. It is in the layer list with the others, and while the
+operator has it unticked, or the Globus pane is hidden, or the window is
+down in the task bar, no frames are asked for.
+
+While it shows, Ragtime asks `globus.paint` (request) `fps` times a
+second, and again whenever the globe has moved since the last frame (a
+drag, a roll, a zoom or a resize, at up to 50 frames a second), so a
+frame always fits the globe it is drawn on. Only one frame of a layer is
+asked at a time: while one is out, the next waits, and one not answered
+in 5 s is asked again. When the globe has moved, Ragtime draws it once
+the frames asked for its new place are back. The params:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `layer` | string | Which layer |
+| `width`, `height` | number | The pane's size in pixels. The globe is centred in it |
+| `scale` | number | Screen pixels a pixel, more than 1 on a HiDPI screen |
+| `radius` | number | The globe's radius in pixels |
+| `right`, `up`, `out` | array | Each 3 numbers: the earth directions that point right, up and out of the screen. An earth direction is x towards 0 N 0 E, y towards 0 N 90 E, z towards the North Pole; a place at (x, y, z) is drawn at `width/2 + radius * (right . p)`, `height/2 - radius * (up . p)`, on the near side when `out . p` is positive |
+| `sun` | object | `lat`, `lon`: where the sun is overhead, as Ragtime lights the globe |
+| `pointer` | object, optional | `x`, `y`: the pointer, in pixels, while it is over the pane |
+| `held` | boolean | The globe is held by the mouse, being dragged round |
+| `ms` | number | When, in milliseconds by a clock that only goes forward: the time between two frames is the difference |
+| `theme` | object | As `tab.paint` has it |
+
+The plugin answers `{"ops": [...]}`, at most 20,000 ops. Ragtime keeps
+it and replays it whenever the globe is drawn, until the next. A plugin
+works out how the globe spins from one frame's `right`, `up` and `out`
+to the next, and how the pointer moves from its `pointer`. An error
+answer, or ops Ragtime won't take, leaves the layer empty for that frame
+and says why in Settings > Plugins.
+
+### Clicks: `globus.listen`, `globus.clicked`
+
+A left click anywhere on the globe goes to each plugin listening, on a
+mark or not. A plugin listens while it has a layer with `clicks: true`,
+or after `globus.listen` (request) with `on: true` (and stops with
+`on: false`). A plugin that only draws hears nothing.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `on` | boolean | Hear clicks (`globus.clicked`) |
+| `hover` | boolean, optional | Hear the pointer too (`globus.hover`, below), default false |
+
+`globus.clicked` (notification):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `lat`, `lon` | number | Where on the earth, in degrees, to 0.01 |
+| `locator` | string | The 6-character square there |
+| `shift`, `ctrl`, `alt` | boolean | The keys held |
+| `mark` | object, optional | `layer` and `id` of the plugin's own mark under the pointer (the topmost, when several), when it has an `id` |
+| `station` | string, optional | A station Ragtime shows there (its dot under the pointer) |
+
+Only a click counts: a press and release with the globe not turned
+between them. A drag turns the globe and sends nothing, a double-click
+zooms as before and sends nothing more, and a click off the disc, in
+space, sends nothing. Every plugin listening hears the same click. It
+counts as the operator using the plugin (Budget).
+
+### Hover: `globus.hover`
+
+A plugin that asked with `globus.listen`'s `hover: true` hears where the
+pointer rests on the globe, on a mark or not, while the Globus pane is
+shown. `globus.hover` (notification) has the fields `globus.clicked`
+has but the keys (`lat`, `lon`, `locator`, `mark`, `station`), or
+`off: true` and nothing else when the pointer leaves the disc or the
+pane.
+
+It comes when something under the pointer changes, not with every
+movement: the pointer into another 6-character square, or onto or off
+a mark or a station's dot. At most 10 a second; when they come faster
+the latest wins, so the place the pointer stopped at is always sent.
+While the globe is dragged round nothing is sent, and when the drag
+ends the place now under the pointer is. Hover doesn't count as the
+operator using the plugin (Budget): moving the mouse across the window
+isn't asking for anything.
+
+A plugin may answer a hover by drawing a layer again, to light up a
+region or show a path from here to there; Ragtime draws it as soon as
+it comes, so keep such a layer small. A mark's `tip` needs no hover:
+Ragtime shows it by itself over the pointer, with no round trip, as it
+shows the locator under the pointer in the globe's corner.
+
+### The globe's menu
+
+A right-click on the globe opens its menu, Ragtime's own, as the
+callsign menus are:
+
+- At the top, greyed, the square under the pointer and its distance
+  from this station: "CN85pm · 1,240 km".
+- Ragtime's items: Copy locator, Centre here, and Layers (the layer
+  list, above) while plugins have layers. With a station's dot under
+  the pointer, a submenu under its callsign holds that station's
+  callsign menu (Call, `@` message, its paths, its plugin submenus,
+  which send `from: "globus"`), as in the station list.
+- Then each plugin's submenu, under its name, for each plugin that gave
+  the globe items.
+
+A plugin gives the globe's menu its items with `menu.set_globus`
+(request): `items`, as `menu.set`'s (The callsign menu, above), with one
+more `needs` value, `"station"`, greyed unless a station's dot is under
+the pointer. An empty list removes the submenu. At most 12 items, and
+12 in each submenu.
+
+A pick sends `menu.invoked` with `from: "globus"`, the `item`, and the
+place: `lat`, `lon` and `locator` as `globus.clicked` gives them, `call`
+when a station is under the pointer (else empty), and `mark` when the
+right-click was on one of the plugin's own marks with an `id`. A
+right-click sends no `globus.clicked`.
+
+### In the Python package
+
+`globus_layer(layer, title, marks, visible=True, clicks=False)`,
+`globus_painted_layer(layer, title, fps=20, above=False, visible=True)`,
+`globus_remove(layer)`, `globus_listen(on=True, hover=False)` and
+`set_globus_menu(items)`; `on_globus_click(click)` gets a `GlobusClick`
+(`lat`, `lon`, `locator`, `shift`, `ctrl`, `alt`, `mark`, `station`),
+`on_globus_hover(hover)` a `GlobusHover` (the same but the keys, and
+`off`), `on_globus_paint(sky)` a painted layer's frame on a
+`globus.GlobusCanvas` (a `Canvas` with the frame's fields and `cx`,
+`cy`; `to_view(v)` and `to_earth(w)` between earth directions and the
+screen's axes, `project(v, alt)` an earth direction alt radii from the
+earth's middle in pixels, `on_screen(w)` a point in the screen's axes in
+pixels, and `shows(x, y, z)`: whether such a point is in sight, in front
+of the globe or out past its rim), and `on_globus_menu(item, click)` a pick on the globe's menu
+with where it was opened (with no such handler, `on_menu` hears it,
+its `source` `"globus"`). `ragtime_plugin.globus` makes the marks
+(`point(at, label)`, `path(a, b)`, `line(points)`, `area(points)`,
+`ring(at, km)`, `square(locator)`, each with `id`, `colour`, `fill`,
+`width`, `dash` and `tip`) and the places (`place("CN85pm")`,
+`place(45.5, -122.6)`, or a locator or a (lat, lon) pair wherever a
+place goes); `locator_of(lat, lon)` is Ragtime's square for a place,
+and `vector(lat, lon)` and `latlon(v)` go between a place and its
+earth direction. `FakeRagtime` keeps the layers as Ragtime would
+(`globus_layers`), checks them as Ragtime does, and plays the operator
+with `globus_click(lat, lon)`, `globus_hover(lat, lon)`,
+`globus_hover_off()` and `globus_menu(item, lat, lon)`, and asks for a
+painted layer's frame with `globus_paint(layer, width, height, radius,
+right, up, out, sun, pointer, held, ms)`, answering its ops checked.
+
 ## Keeping in touch and stopping
 
 - `ping` (request, either way, no params, answers `{}`). Ragtime pings
@@ -859,10 +1199,11 @@ each one in Settings > Plugins. A new one starts switched off.
 | `app` | Its app number (PROTOCOL.md, "App numbers") |
 | `run` | The program and its arguments. A relative path is the plugin's folder's. The program runs with the plugin's folder as its working directory |
 | `start` | `"with_ragtime"`, or `"when_needed"`: when its submenu is used, or a message for it asks for a start |
-| `uses` | What it does, shown in Settings: `broadcast`, `session`, `menu`, `tabs` |
+| `uses` | What it does, shown in Settings: `broadcast`, `session`, `menu`, `tabs`, `globus` |
 | `url` | Where people can get it, shown with notices on a Ragtime without it |
 | `seals` | `true` if it sends some messages sealed (Sealed sends). Optional, default `false`: a sealed send from a plugin without it is refused |
 | `hands` | `true` if it opens or answers Hand windows (Hands). Optional, default `false`: a window or a Hand from a plugin without it is refused |
+| `locator` | `true` if it sets the locator reports go with (Where reports come from). Optional, default `false`: a plugin without it is refused |
 
 Settings > Plugins' **Install plugin...** takes a plugin's `plugin.json`,
 or a zip holding the plugin (at its top, or in the one folder there),
@@ -963,14 +1304,14 @@ The handlers, each a decorator (several may share one event):
 | --- | --- | --- |
 | `on_ready` | | `hello` is answered: the plugin may send |
 | `on_message` | a `Message`: `path`, `sender`, `to`, `for_me`, `data` (bytes), `notice`, `start`, `sealed`, `repaired`, `time`, `heard`, `snr`, `locator`, and `hands`, a `HandsWindow` (`round`, `delay_s`, `channels`, `can_raise`, `raise_within_s`, `why`) or None | `message` |
-| `on_transport` | a `Transport`: `host_up`, `broadcast_ready`, `broadcast_held`, `mode`, `session_up`, `partner`, `session_ready`, `session_held`, `seconds_left`, `window_s`, `bytes_per_s`, and `ready(path)`, `held(path)` | `transport` |
+| `on_transport` | a `Transport`: `host_up`, `broadcast_ready`, `broadcast_held`, `mode`, `session_up`, `partner`, `session_ready`, `session_held`, `seconds_left`, `limit_s`, `used_s`, `window_s`, `bytes_per_s`, `unrestricted`, `next_refill_s`, `full_refill_s`, `override_remaining_s` (each None from a Ragtime without it), and `ready(path)`, `held(path)` | `transport` |
 | `on_session` | `state`, `partner`, the params | `session` |
 | `on_menu` | `item`, `call`, `source` | `menu.invoked` |
 | `on_window_raise` | | `window.raise`: show the plugin's tab, opening it if need be |
 | `on_notice_opened` | a `Message` as `on_message` gives, with `ours` | `notice.opened`: show what the notice is about |
 | `on_card_clicked` | `tab`, `id`, `button` (`""` for the picture) | `card.clicked` |
-| `on_station` | `call`, `locator` | `station` |
-| `on_limits` | the new `max_data` (and `seals` and `hands` have been set) | `limits` |
+| `on_station` | `call`, `locator` (and `report_locator` has been set) | `station` |
+| `on_limits` | the new `max_data` (and `seals`, `hands` and `locator_override` have been set) | `limits` |
 | `on_hand` | a `Hand`: `sender` (None when only `hash` came), `hash`, `value`, `snr`, `channel`, `late_ms`, `round`, and `outgoing`, the send whose window it was | `hands.heard` |
 | `on_hands_end` | the `Outgoing` whose window ended, with `hands_outcome`, `hands_heard` and `hands_short_ms` | `hands.end` |
 | `on_hand_raised` | a `RaisedHand` (below), once it is done | `hands.raised`, or a refusal |
@@ -1006,7 +1347,8 @@ background, buttons)` (`picture` a `Canvas` from `card_canvas(width,
 height)`, drawn on as `on_paint`'s is; `buttons` a list of `(id,
 label)`; `has_cards` says whether this Ragtime shows them),
 `request_call(call, why, on_result)`,
-`operator_active()`, `get_transport(on_result)`, and `request(method,
+`set_report_locator(locator, on_result)` (None for the operator's own;
+`on_result` gets `(set, reason)`), `operator_active()`, `get_transport(on_result)`, and `request(method,
 params, on_result, on_error)` and `notify(method, params)` for anything
 else.
 
@@ -1100,6 +1442,9 @@ with `invoke_menu`, `raise_window`, `click_card(id, button)` (`""`,
 the default, for the picture), `open_notice(data, sender, notice,
 to, path, time, ours)`, `hear`, `start_session`,
 `end_session`, `hold` and `release`, `set_host`, `reject_next`,
+`wait_next(why, after_s)` (the next send is told `queued` for `budget`
+or `throttle` first), `set_budget(**fields)` (`transport`'s budget
+fields, such as `used_s` or `next_refill_s`),
 `set_station`, `set_room`, `set_seals`, `set_gear(bytes_per_s)` (the
 gear changes: `budget.bytes_per_s`, 20 at first), `set_theme(dark,
 **colours)` (the operator switches light or dark; `paint` then asks in
@@ -1108,7 +1453,10 @@ what waits to ride along goes with it; a rider whose time is up goes
 alone), `lose_next` (the pair misses
 the next messages; a sealed one reaches it repaired at its seal), `ping`
 and `shutdown`. `FakeRagtime(seals=True)` lets the plugin seal.
-`FakeRagtime(hands=True)` lets it use Hands (`set_hands`; `hands_here=False`
+`FakeRagtime(locator_override=True)` lets it set the locator reports go
+with (`set_locator_override`; `report_locator` is what it set), and
+`FakeRagtime(unrestricted=True)` plays Unrestrict airtime ticked
+(`set_unrestricted`). `FakeRagtime(hands=True)` lets it use Hands (`set_hands`; `hands_here=False`
 plays a host without them): a window goes alone, one at a time, and
 ends `delay_s` + 11.76 s after its burst or at `end_window(outcome)`; a
 paired fake hears it, and a Hand its plugin raises goes `delay_s` after
@@ -1174,9 +1522,3 @@ would on the air, with `--loss PCT` to lose some. With
 `--app-bot tictactoe` the bench adds a bot station that plays
 tic-tac-toe (above) against anyone who invites it, and with
 `--app-bot telautograph` one that draws on Telautograph's boards.
-
-## Coming later
-
-These are planned as additions to version 1, so a plugin written now
-keeps working: layers on Globus, and the piece the whiteboard plugin
-still needs, a pick on the globe.

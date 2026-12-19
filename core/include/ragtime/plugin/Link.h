@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "ragtime/json/Json.h"
+#include "ragtime/plugin/Globus.h"
 #include "ragtime/plugin/Manifest.h"
 #include "ragtime/plugin/Menu.h"
 #include "ragtime/plugin/Outbox.h"
@@ -59,8 +60,17 @@ constexpr uint64_t PAINT_WAIT_MS = 5000;
 
 struct Station
 {
+    Station() = default;
+    Station(std::string call_, std::string locator_, std::string reportLocator_ = std::string())
+        : call(std::move(call_)), locator(std::move(locator_)), reportLocator(std::move(reportLocator_))
+    {
+    }
+
     std::string call;
     std::string locator;
+    // The locator reports go with for now, set by a plugin for this run
+    // (station.report_locator), or "" for the operator's own.
+    std::string reportLocator;
 };
 
 // The mouse on a tab's canvas, in its pixels from the top left.
@@ -156,6 +166,12 @@ public:
         std::function<void(const Card& card)> chatCard;
         // The plugin's menu changed.
         std::function<void()> menuChanged;
+        // Its layers on Globus, whether it listens there, or its items on
+        // the globe's menu changed (docs/PLUGINS.md, "Globus").
+        std::function<void()> globusChanged;
+        // A painted layer's frame answered (globus.paint): its drawing, in
+        // the window's pixels, to replay over the globe.
+        std::function<void(const std::string& layer, std::vector<PaintOp> ops)> globusPainted;
 
         // Tabs (docs/PLUGINS.md, "Tabs"). A tab opened, or what it holds
         // changed: `opened` the first time; `focus` when the plugin asks
@@ -179,6 +195,11 @@ public:
         // hands.raise: a Hand answering from's window round with value.
         // "" when it waits with the host (channel set), else why not.
         std::function<std::string(const std::string& from, uint16_t round, uint32_t value, int& channel)> raiseHand;
+        // station.report_locator (docs/PLUGINS.md, "Where reports come
+        // from"): the locator reports go with until Ragtime closes, tidied
+        // ("JO22ab"), or "" to go back to the operator's own. "" when done,
+        // else why not. Asked only of a plugin that may.
+        std::function<std::string(const std::string& locator)> reportLocator;
         // Each text's width and height in pixels in this font, as the
         // paint would draw it.
         std::function<std::vector<std::pair<double, double>>(const FontSpec& font, const std::vector<std::string>& texts)>
@@ -229,6 +250,14 @@ public:
     // operator lets it (Settings > Plugins). Told as seals is.
     void setHands(bool may);
     bool hands() const { return outbox_.hands(); }
+    // Whether it may set the locator reports go with: its manifest asks
+    // ("locator": true) and the operator lets it (Settings > Plugins).
+    // Told as seals is (locator_override).
+    void setLocatorOverride(bool may);
+    bool locatorOverride() const { return locatorOverride_; }
+    // Unrestricted airtime (Outbox::setUnrestricted), the operator's
+    // choice: the plugin hears it in transport's budget.
+    void setUnrestricted(bool unrestricted) { outbox_.setUnrestricted(unrestricted); }
 
     // A line from the plugin's stdout, without its newline.
     void onLine(const std::string& line, uint64_t nowMs);
@@ -254,6 +283,27 @@ public:
     // The operator clicked a card's picture (button "") or one of its
     // buttons (card.clicked).
     void cardClicked(const std::string& tab, const std::string& id, const std::string& button, uint64_t nowMs);
+
+    // Globus (docs/PLUGINS.md, "Globus"). Its layers; whether it hears
+    // clicks and hover there; its items on the globe's menu.
+    const GlobusLayers& globusLayers() const { return globus_; }
+    bool hearsGlobusClicks() const { return started_ && (globusClicks_ || globus_.wantsClicks()); }
+    bool hearsGlobusHover() const { return started_ && globusHover_; }
+    const std::vector<MenuItem>& globusMenu() const { return globusMenu_; }
+    // A click on the globe (globus.clicked), sent when it listens; it
+    // counts as the operator using the plugin.
+    void globusClicked(const GlobusSpot& spot, uint64_t nowMs);
+    // The pointer over the globe, or off it (globus.hover), sent when it
+    // listens and what is under the pointer changed, at most one in
+    // HOVER_GAP_MS (the latest goes at tick()).
+    void globusHovered(const GlobusSpot& spot, uint64_t nowMs);
+    // An item of its picked on the globe's menu: menu.invoked from
+    // "globus", with the place and the station there.
+    void globusMenuInvoked(const std::string& item, const GlobusSpot& spot, uint64_t nowMs);
+    // Asks the plugin to paint a frame of one of its painted layers
+    // (globus.paint). One frame of a layer is asked at a time: false, and
+    // nothing asked, while one is out, unless it has waited PAINT_WAIT_MS.
+    bool paintGlobus(const std::string& layer, const GlobusFrame& frame, uint64_t nowMs);
 
     // Tabs. What each open tab holds, as the plugin last said, with the
     // operator's choices since.
@@ -304,11 +354,15 @@ private:
     void hello(const Message& m);
     void send(const Message& m, uint64_t nowMs);
     void menuSet(const Message& m, bool forStation);
+    void globusMethod(const Message& m);
+    void sendHover(const GlobusSpot& spot);
     void chatNote(const Message& m, uint64_t nowMs);
     void chatCard(const Message& m, uint64_t nowMs);
     void showCard(Card card, uint64_t nowMs);
     void requestCall(const Message& m);
     void raiseHand(const Message& m, uint64_t nowMs);
+    void reportLocator(const Message& m);
+    void notifyLimits();
     // tab.*: answered when a request; a notification that can't be done
     // is noted as the problem.
     void tabMethod(const Message& m, uint64_t nowMs, bool isRequest);
@@ -316,6 +370,10 @@ private:
     std::string tabUpdate(const json::Value& p);
     void sendPaint(const std::string& tab, const std::string& layer, uint64_t nowMs);
     void painted(uint64_t id, const Message& m, uint64_t nowMs);
+    void globusPainted(uint64_t id, const Message& m);
+    // A painted layer's frames stop being asked for: it went, or holds
+    // marks now.
+    void forgetGlobusPaint(const std::string& layer);
     void touched(uint64_t nowMs);
 
     void write(const std::string& line);
@@ -325,13 +383,21 @@ private:
     uint64_t request(const std::string& method, const json::Value& params);
     void flushChanges();
     void updateRoom();
-    json::Value transportValue(uint64_t nowMs) const;
+    // forChange: the clocks left out, what ends them put in, to tell a
+    // change by.
+    json::Value transportValue(uint64_t nowMs, bool forChange = false) const;
     json::Value maxDataValue() const;
 
     Manifest manifest_;
     Callbacks callbacks_;
     Outbox outbox_;
     PluginMenu menu_;
+    GlobusLayers globus_;
+    bool globusClicks_ = false;     // globus.listen on
+    bool globusHover_ = false;      // globus.listen hover
+    bool locatorOverride_ = false;  // may set the locator reports go with
+    std::vector<MenuItem> globusMenu_;
+    HoverGate hoverGate_;
 
     std::string name_;
     std::string version_;
@@ -350,7 +416,7 @@ private:
     Theme theme_;
     Conditions conditions_;
     std::string mode_;
-    std::string lastTransport_;     // the last transport written, to send it only on a change
+    std::string lastTransport_;     // the last transport's change key, to send it only on a change
 
     uint64_t nextRequest_ = 1;
     std::map<uint64_t, std::string> pending_;   // our requests waiting: id, method
@@ -378,6 +444,10 @@ private:
     std::map<std::string, TabLayout> tabs_;
     std::map<std::pair<std::string, std::string>, LayerPaint> paints_;      // (tab, layer)
     std::map<uint64_t, std::pair<std::string, std::string>> paintAsked_;   // request id: (tab, layer)
+    // Globus's painted layers: the frame out for each (request id, when),
+    // and the layer each request is for.
+    std::map<std::string, std::pair<uint64_t, uint64_t>> globusPaints_;
+    std::map<uint64_t, std::string> globusPaintAsked_;
     std::map<std::string, size_t> images_;      // id: bytes
     uint64_t nextToken_ = 1;
     std::map<uint64_t, json::Value> asks_;      // token: the plugin's request id, for forms and popups

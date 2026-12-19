@@ -12,7 +12,7 @@ and on which band, each of your friends gets through, so it can tell you
 who is likely around now, and the best time of day to check in to the
 D2G net to find them.
 
-Status: 0.4.0-beta. Ragtime connects to data2g-host,
+Status: 0.6.0-beta. Ragtime connects to data2g-host,
 chats on the D2G broadcast group. On a KISS modem that isn't Data2G,
 such as Mercury, it chats, ragchews and sends files too: it broadcasts
 on the modem's port 0 with KISS alone, without Data2G's extensions
@@ -28,6 +28,11 @@ modem. Current features include:
   or with an older host from mode_thresholds.json (see below).
 - Peer-to-peer sessions, which feature automatic rate negotiation and
   file transfer.
+- Plain text with stations that aren't running Ragtime: a terminal or
+  another chat client on the far end of a session gets what you type
+  as plain lines, and its lines show in the Session tab, marked plain
+  text; a frame of text heard on the D2G group shows in the Broadcast
+  tab the same way (docs/PROTOCOL.md, "Plain text").
 - Group file transfer which includes repair rounds.
 - Progressive inline images using JPEG 2000, or the much more impressive
   [Cool-Chic](https://github.com/Orange-OpenSource/Cool-Chic) low complexity
@@ -58,6 +63,16 @@ modem. Current features include:
   Ubuntu, `hunspell-en-us`), the Windows spell checker, the Mac's own.
   Settings > Spelling turns it off, picks the language and edits your
   words. With no dictionary, nothing is underlined.
+- In English, French, German, Spanish or Russian: Ragtime follows the system's language, or the
+  one picked in Settings > Station > Language (from its next start).
+  What goes on the air never changes with it: Q-codes, roll calls and
+  the rest stay as every station expects them.
+- Spotting (Settings > Spotting, off until ticked): the Data2G stations
+  Ragtime hears are reported to [PSKReporter](https://pskreporter.info)
+  as mode DATA2G, at the rig's dial, as WSJT-X and fldigi report theirs.
+  "Show who hears me" reads PSKReporter's live feed for spots of your
+  callsign, so a station that hears you goes into Recent work even if it
+  never answers (docs/PSKREPORTER.md).
 - Voice messages, coded with [sotto](https://github.com/baitisj/sotto),
   Jeff's vocoder: 300 bytes for each second of speech at 2,400 bit/s,
   150 at 1,200, 75 at 600 or 50 at 400, every rate with sotto's
@@ -65,6 +80,13 @@ modem. Current features include:
   while it is still arriving. The deck's Rate picks. Voice over Data2G
   is data, so it goes wherever Data2G runs; at 2,400 it is a gear
   5-and-up feature, and the slower rates take it lower.
+- Phones at the shack: with "Let phones sit at this station" ticked in
+  Settings > Station, Raggety (Ragtime for Android) on a phone on the
+  same network becomes a second screen for this Ragtime, paired once
+  with a six-digit code from View > Phones... It chats, ragchews and
+  sends pictures, voice and files through this station's modem and
+  radio. Off by default, and not encrypted: for a network you trust
+  ([docs/ANDROID.md](docs/ANDROID.md), "The desktop seat").
 
 ## Screenshots
 
@@ -124,6 +146,14 @@ width Hamlib can change, grips on its sides pick the rig's widths.
 
 ![The Ear, three Data2G bursts on the waterfall](docs/images/readme/ear.png)
 
+**The tune button.** Between the dial and the ear, for a rig whose
+antenna tuner Hamlib can start (an IC-7300 or IC-7100, an FT-991, a
+TS-590 and many more): press it and the rig keys itself while its tuner
+matches the antenna, as its own TUNE button would (Hamlib's TUNE
+operation, `G TUNE` through rigctld). It is greyed while you transmit,
+and Ragtime's bursts wait 10 s while the tuner works. A rig without one
+shows no button.
+
 **Hot frequencies.** With the rig read through rigctld or Hamlib, the
 dial beside the ear is a dropdown: click it for your own short list of
 frequencies and the rig tunes to the one you pick. Right-click it for
@@ -131,10 +161,32 @@ Edit... (the list, opened in your `$EDITOR` in a terminal) or Custom...
 (type a frequency). Ctrl with the mouse wheel over it steps the rig
 1 kHz, Shift 10 kHz. The list is a plain text file, one frequency in MHz
 per line, `#` for comments (a comment after a frequency shows beside
-it), `frequencies.txt` beside Ragtime's other files
+it). A bandwidth may follow the frequency: `7.110 500` turns the 500 Hz
+switch on when you pick it, `7.110 wide` turns it off, and with neither
+the switch stays as it is. Ragtime's starting list has 500 Hz on 40,
+30 and 20 m, where the calling frequencies are busy and a narrow burst
+is the likelier to be copied, and wide on the other bands. The file is `frequencies.txt` beside
+Ragtime's other files
 (`~/.local/share/ragtime` on Linux, `%APPDATA%\Ragtime` on Windows,
 `~/Library/Application Support/Ragtime` on a Mac). Ragtime reads it
 again whenever it changes. A tune waits until a burst has gone.
+
+**QSY and QRT.** Picking a frequency from the list (or Custom...) asks
+whether to tell the net where you're going: Send QSY, then tune sends
+a QSY naming the new frequency on the one the net is on, and the rig
+tunes once it has gone. Station > Change frequency (QSY)... does the
+same from the menu. "Don't ask again" stops the question, and
+Settings > Station brings it back. Closing Ragtime asks whether to send a
+QRT first, so others see you've closed down. Yes, the default, sends
+it and closes once it has gone (close again to quit without waiting);
+No, exit immediately closes at once. Settings > Station turns the
+question off. Station > Close down (QRT) sends one without closing. Other stations show yours as "QSY 7.110" or
+"QRT" until they hear you again, with a line in the Broadcast tab. A
+QSY's line has a Follow link (Ben K1PDX's idea): with a rig Ragtime can
+tune, a click asks "Follow AG7EW to 7.105 MHz?" (Cancel is the default,
+so a stray click changes nothing) and tunes there, with the 500 Hz
+switch as the QSY had it, sending a QSY of your own first if you tick
+it.
 
 **The gearshift.** Data2G's modes as gears, plotted by speed and the
 S/N each needs. The black dashed line is the path: the weakest station
@@ -144,6 +196,8 @@ the band's noise from the rig's S-meter, with an axis on the right
 saying what each gear's station reads on your S-meter; the blue
 shading is "under the needle", stations you can copy but the S-meter
 can't show.
+A line heard shows on the right the gear it came in (from a
+data2g-host with Data2G PR #455); click it to send in that gear too.
 
 ![The gearshift](docs/images/readme/gearshift.png)
 
@@ -175,12 +229,71 @@ a port SmartSDR CAT opens (a virtual COM port, or its TCP port), never
 Hamlib 4.7.2, but a build against Ubuntu 24.04's Hamlib (4.5.5) has
 none.
 
+## Sharing the radio with Data2G
+
+A rig's CAT port is one conversation: only one program can hold it.
+If Data2G opens your radio itself, Ragtime can't, and Settings > Rig
+then can't read the dial. Ragtime needs the dial to know the band,
+and it only receives outside the US data segments. Pick one of these
+two setups, so that one program holds the port and the other asks it.
+
+**Ragtime holds the rig, and keys it for Data2G.** No rigctld needed.
+
+- In Ragtime, Settings > Rig: pick **Open the rig with Hamlib**, then
+  your radio, its port and its serial settings. Tick **Key the rig
+  when data2g-host keys**, and pick how: **CAT, data audio (rear
+  port)** for most radios with a USB sound card, or DTR or RTS for an
+  interface keyed by a serial line.
+- In Data2G, on the Rig tab, set **Rig** to **None (no CAT)** and
+  **Keyed by** to **None (VOX)**: with both None, Data2G leaves the
+  radio alone. For `data2g-host`, that is `--no-rig`. Raise its PTT
+  **On** delay to about 300 ms (`--ptt-on-delay-ms 300`), so the rig
+  is keyed before the audio starts.
+- data2g-host says `PTT ON` and `PTT OFF` to its clients whenever it
+  transmits, even when it keys nothing itself, and Ragtime keys and
+  unkeys the rig on those. It also unkeys if the link to data2g-host
+  drops, if the rig fails, when Ragtime closes, and after 180 s keyed
+  in any case.
+
+This gives Ragtime everything it does with a rig: the dial, tuning
+from the dial, the tune button, Auto ALC, the SWR trip, the QRN line
+and the Ear's filter. The catch: Data2G transmits only while Ragtime
+is running, so another program using Data2G (a mail client, say)
+can't key the radio with Ragtime closed. And beware: with your radio
+picked as Data2G's Rig, setting only its PTT to VOX is not enough.
+Data2G still opens the port; the Rig must be None too.
+
+**rigctld holds the rig, and both programs ask it.** Hamlib's
+`rigctld` runs on its own and lets several programs share one radio:
+
+    rigctld -m 3070 -r /dev/ttyUSB0 -s 19200
+
+with your radio's model number (`rigctl -l` lists them), port and
+speed. Start it before Data2G and Ragtime, and leave it running.
+
+- In Data2G, set **Rig** to **Hamlib NET rigctl** (model 2) with the
+  device empty, which means `localhost:4532`, and **Keyed by** to
+  **CAT**. This is Data2G's default rig on a fresh install.
+- In Ragtime, Settings > Rig: pick **Read the dial from rigctld,
+  already running**, at `localhost` port 4532.
+
+Data2G keys the radio, and Ragtime only reads from it (the dial, the
+meters while transmitting, the S-meter between bursts and the Ear's
+filter). It sets only what you ask for: a frequency you pick, the tune
+button, and the Ear's filter with its box ticked. It never keys
+through rigctld. This setup suits a station where other programs
+(a logger, fldigi) share the radio too, and Data2G keeps working
+with Ragtime closed. The cost is one more program to start first.
+
+Either way, give Ragtime's Hamlib or rigctld the same radio that
+Data2G's sound card belongs to.
+
 ## Building
 
 On Ubuntu 24.04:
 
     sudo apt-get install build-essential cmake pkg-config libwxgtk3.2-dev libgtk-3-dev libhamlib-dev libpipewire-0.3-dev \
-        libopenjp2-7-dev libwebp-dev libheif-dev libheif-plugin-libde265 git
+        libopenjp2-7-dev libwebp-dev libheif-dev libheif-plugin-libde265 gettext git
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build -j$(nproc)
     ctest --test-dir build --output-on-failure
@@ -188,13 +301,13 @@ On Ubuntu 24.04:
 
 On Fedora 44:
 
-    sudo dnf install wxGTK-devel libde265-devel libheif-devel openjpeg-devel libwebp-devel pipewire-devel hamlib-devel
+    sudo dnf install wxGTK-devel libde265-devel libheif-devel openjpeg-devel libwebp-devel pipewire-devel hamlib-devel gettext
 
 On macOS 14.2 or newer, with the Xcode command-line tools and Homebrew
 (wxWidgets, Hamlib and the picture libraries are built from source, so
 the first build takes a while):
 
-    brew install cmake autoconf automake libtool
+    brew install cmake autoconf automake libtool pkgconf gettext
     cmake -S . -B build-macos -DCMAKE_BUILD_TYPE=Release -DRAGTIME_BUILD_WX=ON \
         -DRAGTIME_BUILD_HAMLIB=ON -DRAGTIME_BUILD_IMAGE_LIBS=ON
     cmake --build build-macos --parallel
@@ -206,8 +319,9 @@ the voice codecs, and what is different on the Mac.
 
 For Android, [android/README.md](android/README.md) has the development
 APK, its setup and the fake-host tests. The phone app has a native UI of
-its own over the same C++ core: chat, files, pictures and the gearshift,
-with voice still to come.
+its own over the same C++ core: chat, files, pictures, voice, reading
+aloud and the gearshift, with its own Data2G modem or seated at a
+desktop Ragtime.
 
 ### Libraries
 
@@ -226,6 +340,8 @@ have them under their own names.
 | libheif, with its libde265 plugin | `libheif-dev libheif-plugin-libde265` | Pictures read from HEIF (phones' `.heic`) | `-DRAGTIME_HEIF=OFF` |
 | Enchant 2 or Hunspell, and a dictionary | `libenchant-2-2` or `libhunspell-1.7-0`, and `hunspell-en-us` | Spelling in the entry lines, loaded at run time: nothing is needed to build | Nothing is underlined |
 | git | `git` | Building libsotto for voice when configuring (below) | `-DRAGTIME_BUILD_SOTTO=OFF`, or a warning and no voice |
+| gettext | `gettext` | The translations (`po/`), compiled when building | A warning, and English only |
+| wxWidgets' own translations | `wx3.2-i18n` | wxWidgets' own words in those languages, at run time (GTK's buttons come with the desktop's language pack) | Those stay in English |
 
 Warnings are errors by default. If a compiler we haven't tried stops
 the build on a warning, `-DRAGTIME_WERROR=OFF` lets it finish, and we'd
@@ -343,6 +459,10 @@ with its own `--config` file and ports 8110 and 8310 talks to the first.
 `ragtime_fake_air --plain-kiss` plays modems that aren't Data2G, as
 Mercury is: Ragtime broadcasts KISS without extensions on them.
 
+`ragtime_fake_air --pskr 14739` plays PSKReporter, its reports and its
+live feed, on 127.0.0.1 (docs/PSKREPORTER.md, "On the bench"); Ragtime
+never reports to the real one from the bench.
+
 A tester's report (Help > Save a report) plays back the same way:
 `ragtime_fake_air --replay flight/` gives a Ragtime the host's side of
 the recording, at the spacing the tester saw (docs/FLIGHT_RECORDER.md).
@@ -372,6 +492,15 @@ for a Ragtime run with `--config FILE`). To try one without installing
 it, `ragtime --plugin plugins/python/telautograph` runs it for that run
 only. [docs/PLUGINS.md](docs/PLUGINS.md) is the
 plugin API, for writing one.
+
+For the season there is Snow Globus
+([plugins/python/snow_globus](plugins/python/snow_globus/README.md)): a
+random string of Christmas lights thrown over the globe, glowing
+brighter on the night side, and snow falling from high above it. Wave
+the pointer through the snow to stir it, and spin the globe to swirl
+it; the globe's right-click menu shakes it like a snow globe or throws
+a new string of lights. Nothing of it goes on the air. Install it as
+any plugin, or try it with `ragtime --plugin plugins/python/snow_globus`.
 
 ## Frequencies
 
@@ -453,8 +582,10 @@ Linux, WASAPI on Windows or Core Audio on macOS. Voice uses your own
 microphone and speaker, never the radio's card (Settings > Voice).
 It reads the radio's dial from rigctld, or opens the rig itself with
 Hamlib (Settings > Rig), and can key it when data2g-host does, for rigs
-whose drivers can't be opened twice (off by default). It tunes the rig
-only when you pick a frequency on the dial. Through Hamlib or
+whose drivers can't be opened twice (off by default; see "Sharing the
+radio with Data2G"). It tunes the rig
+only when you pick a frequency on the dial, and starts the rig's
+antenna tuner only when you press the tune button. Through Hamlib or
 rigctld, the Ear can also set the rig's receive filter: drag the edges
 on the waterfall, or the notch out of its bay, and the change goes back
 after 15 s unless you keep it (off by default).
@@ -471,6 +602,8 @@ Messages are signed, never encrypted, as Part 97 requires.
 | [docs/PLUGINS.md](docs/PLUGINS.md) | The plugin API: installing a plugin, the JSON-RPC wire, App records, and the Python package |
 | [docs/GEARBOX.md](docs/GEARBOX.md) | The gearshift: how a Data2G mode is picked from the Submode Map |
 | [docs/PICTURE_CODEC.md](docs/PICTURE_CODEC.md) | Cool-chic pictures: the bitstream and how it is decoded |
+| [docs/PSKREPORTER.md](docs/PSKREPORTER.md) | Spotting: what is reported to PSKReporter and by which rules, reading the live feed, and the bench's PSKReporter |
+| [docs/CONTROL_SOCKET.md](docs/CONTROL_SOCKET.md) | ragtimectl: driving a running Ragtime from the shell over a local Unix socket |
 | [docs/FLIGHT_RECORDER.md](docs/FLIGHT_RECORDER.md) | The flight recorder, Help > Save a report, and replaying a recording on the bench |
 | [CLAUDE.md](CLAUDE.md) | Working notes and ground rules for contributors |
 
@@ -492,6 +625,19 @@ MIT. See [LICENSE](LICENSE).
 - Eduardo (N4EAC, [@N4EAC](https://github.com/N4EAC)): the hot
   frequencies dropdown on the dial, and the Apple Clang fix for the
   picture preview.
+- Larry O'Cull ([@ldocull](https://github.com/ldocull)): dark mode on
+  Windows, with wxWidgets 3.3.4.
+- KJ4PRT ([@positivecontrols](https://github.com/positivecontrols)): the
+  control socket and `ragtimectl`
+  ([docs/CONTROL_SOCKET.md](docs/CONTROL_SOCKET.md)).
+- Jesse Forkum ([@jesseforkum](https://github.com/jesseforkum)): opening
+  the link with `IONHF ON`, for Ion HF.
+
+### Spotting
+
+Data from [PSK Reporter](https://pskreporter.info) by Philip Gladstone.
+Live spots from [mqtt.pskreporter.info](https://mqtt.pskreporter.info)
+by Tom Fanning M0LTE.
 
 ### Voice
 

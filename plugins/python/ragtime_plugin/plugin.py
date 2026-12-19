@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 
+from .globus import GlobusCanvas
 from .tabs import Canvas, Key, Pointer, Theme
 
 API_VERSION = 1
@@ -84,8 +85,9 @@ def b64decode(text):
 
 
 def menu_item(id, label, needs=None, check=None, items=None):
-    """One item for `set_menu` or `set_menu_for` (PLUGINS.md, "The
-    callsign menu"). `needs` is "any", "broadcast" or "session"; `check`
+    """One item for `set_menu`, `set_menu_for` or `set_globus_menu`
+    (PLUGINS.md, "The callsign menu"). `needs` is "any", "broadcast" or
+    "session", or on the globe's menu "station"; `check`
     makes it a tick box, ticked or not; `items` makes it a submenu."""
     item = {"id": id, "label": label}
     if needs is not None:
@@ -123,6 +125,41 @@ class Message:
 
     def __repr__(self):
         return "Message(%s from %s to %s, %d bytes)" % (self.path, self.sender, self.to, len(self.data))
+
+
+class GlobusClick:
+    """Where the operator clicked, pointed or right-clicked on Globus
+    (PLUGINS.md, "Globus"): `lat` and `lon` in degrees, to 0.01;
+    `locator`, the 6-character square there; `mark`, (layer, id) of this
+    plugin's own mark there, or None; `station`, the callsign of a
+    station's dot there, or None; `shift`, `ctrl`, `alt`, the keys held
+    (clicks only). A hover's `off` is True when the pointer left the
+    globe, with no place."""
+
+    def __init__(self, params):
+        self.raw = params
+        self.off = bool(params.get("off", False))
+        self.lat = params.get("lat")
+        self.lon = params.get("lon")
+        self.locator = params.get("locator")
+        m = params.get("mark")
+        self.mark = (m.get("layer", ""), m.get("id", "")) if isinstance(m, dict) else None
+        self.station = params.get("station") or params.get("call") or None
+        self.shift = bool(params.get("shift", False))
+        self.ctrl = bool(params.get("ctrl", False))
+        self.alt = bool(params.get("alt", False))
+
+    def __repr__(self):
+        if self.off:
+            return "GlobusClick(off)"
+        return "GlobusClick(%s %.2f %.2f%s%s)" % (
+            self.locator, self.lat or 0.0, self.lon or 0.0,
+            " mark %s/%s" % self.mark if self.mark else "",
+            " station %s" % self.station if self.station else "")
+
+
+# A hover is told as a click is, with `off` when the pointer left.
+GlobusHover = GlobusClick
 
 
 class HandsWindow:
@@ -206,8 +243,19 @@ class Transport:
         self.session_ready = bool(s.get("ready", False))
         self.session_held = s.get("held")
         self.seconds_left = budget.get("seconds_left")
+        self.limit_s = budget.get("limit_s")           # the whole budget, unrestricted or not
+        self.used_s = budget.get("used_s")             # spent in the window, unrestricted or not
         self.window_s = budget.get("window_s")
         self.bytes_per_s = budget.get("bytes_per_s")   # at the gear in use; None when unknown
+        # The operator ticked Unrestrict airtime: no budget holds it.
+        self.unrestricted = bool(budget.get("unrestricted", False))
+        # The clocks, as they stood when this came: transport comes again
+        # when what they count down to happens, not as they count.
+        self.next_refill_s = budget.get("next_refill_s")   # some airtime back
+        self.full_refill_s = budget.get("full_refill_s")   # the whole budget back
+        # Sends skip the gap between unasked bursts this much longer; None
+        # while unrestricted (no end), and from a Ragtime before 1.10.
+        self.override_remaining_s = budget.get("override_remaining_s")
 
     def ready(self, path):
         """Would a message on `path` ("broadcast" or "session") go now?"""
@@ -387,9 +435,10 @@ class Plugin:
     - `on_window_raise()`: the operator picked Show (the plugin's
       submenu): show the plugin's tab, opening it if it isn't open.
     - `on_station(call, locator)`: this station's callsign or locator
-      changed.
+      changed, or the locator reports go with (`report_locator`).
     - `on_limits(max_data)`: the most a message may hold changed, or
-      whether it may send sealed (`seals`) or use Hands (`hands`).
+      whether it may send sealed (`seals`), use Hands (`hands`) or set
+      the locator reports go with (`locator_override`).
     - `on_theme(theme)`: Ragtime went light or dark (`Theme`, also
       `plugin.theme`). Every layer painted is asked for again after it.
     - `on_shutdown()`: Ragtime is stopping the plugin, or went away.
@@ -447,6 +496,8 @@ class Plugin:
         self.max_data = {"broadcast": 0, "session": 0}
         self.seals = False          # it may send sealed: hello's answer and limits say
         self.hands = False          # it may use Hands: hello's answer and limits say
+        self.locator_override = False   # it may set the locator reports go with
+        self.report_locator = ""    # the locator reports go with for now, "" for the operator's own
         self._windows = {}          # Ragtime's message id -> Outgoing with a Hand window to come
         self._raised = {}           # (sender, round) -> RaisedHand not yet done
         self.transport = Transport()
@@ -454,6 +505,8 @@ class Plugin:
         self.partner_has_app = None
         self.has_tabs = False       # this Ragtime shows plugins' tabs: hello's answer says
         self.has_cards = False      # and cards in chat (chat.card)
+        self.has_globus = False     # and layers, clicks, hover and a menu on Globus
+        self.has_globus_paint = False   # and painted layers there
         self.theme = Theme()        # light or dark: hello's answer and theme.changed say
         self.open_tabs = set()      # tabs opened and not closed since
         self.plugin_dir = os.environ.get("RAGTIME_PLUGIN_DIR") or os.getcwd()
@@ -534,6 +587,29 @@ class Plugin:
         fn(tab, id, button), `button` "" for the picture, else the
         button's id."""
         return self._register("card_clicked", fn)
+
+    def on_globus_click(self, fn):
+        """fn(click): a click on Globus (a `GlobusClick`), while this
+        plugin listens (`globus_listen`, or a layer with clicks=True)."""
+        return self._register("globus_click", fn)
+
+    def on_globus_hover(self, fn):
+        """fn(hover): the pointer over Globus moved onto something new
+        (a `GlobusClick`, `off` when it left), after
+        `globus_listen(hover=True)`."""
+        return self._register("globus_hover", fn)
+
+    def on_globus_paint(self, fn):
+        """fn(canvas): paint a frame of a painted layer on Globus
+        (`globus_painted_layer`) on a `globus.GlobusCanvas`, whose `layer`
+        says which."""
+        return self._register("globus_paint", fn)
+
+    def on_globus_menu(self, fn):
+        """fn(item, click): an item of `set_globus_menu` picked on the
+        globe's menu, with where it was opened (a `GlobusClick`). With no
+        handler here, `on_menu`'s handlers hear it, from "globus"."""
+        return self._register("globus_menu", fn)
 
     def _fire(self, event, *args):
         for fn in list(self._handlers.get(event, ())):
@@ -748,6 +824,8 @@ class Plugin:
             self.stop()
         elif method == "tab.paint":
             self._paint(item)
+        elif method == "globus.paint":
+            self._globus_paint(item)
         else:
             self._reply(item["id"], error=(METHOD_NOT_FOUND, "no such method: %s" % method))
 
@@ -765,6 +843,19 @@ class Plugin:
                 return
         self._reply(item["id"], {"ops": canvas.ops})
 
+    def _globus_paint(self, item):
+        p = item.get("params") or {}
+        theme = Theme(p["theme"]) if isinstance(p.get("theme"), dict) else self.theme
+        canvas = GlobusCanvas(p, theme)
+        for fn in list(self._handlers.get("globus_paint", ())):
+            try:
+                fn(canvas)
+            except Exception as e:
+                self._report("globus paint", e)
+                self._reply(item["id"], error=(INTERNAL_ERROR, "paint failed: %r" % (e,)))
+                return
+        self._reply(item["id"], {"ops": canvas.ops})
+
     # --- hello ------------------------------------------------------------
 
     def _hello_answered(self, result):
@@ -776,8 +867,12 @@ class Plugin:
         self._set_max_data(result.get("max_data"))
         self.seals = bool(result.get("seals", False))
         self.hands = bool(result.get("hands", False))
+        self.locator_override = bool(result.get("locator_override", False))
+        self.report_locator = result.get("report_locator", "") or ""
         self.has_tabs = bool(result.get("tabs", False))
         self.has_cards = bool(result.get("cards", False))
+        self.has_globus = bool(result.get("globus", False))
+        self.has_globus_paint = bool(result.get("globus_paint", False))
         if isinstance(result.get("theme"), dict):
             self.theme = Theme(result["theme"])
         self.ready = True
@@ -804,10 +899,13 @@ class Plugin:
                 self.seals = bool(p.get("seals"))
             if "hands" in p:
                 self.hands = bool(p.get("hands"))
+            if "locator_override" in p:
+                self.locator_override = bool(p.get("locator_override"))
             self._fire("limits", self.max_data)
         elif method == "station":
             self.call = p.get("call", self.call)
             self.locator = p.get("locator", self.locator)
+            self.report_locator = p.get("report_locator", self.report_locator) or ""
             self._fire("station", self.call, self.locator)
         elif method == "theme.changed":
             self.theme = Theme(p.get("theme"))
@@ -839,7 +937,14 @@ class Plugin:
         elif method == "session":
             self._session(p)
         elif method == "menu.invoked":
-            self._fire("menu", p.get("item", ""), p.get("call", ""), p.get("from", "other"))
+            if p.get("from") == "globus" and "lat" in p and self._handlers.get("globus_menu"):
+                self._fire("globus_menu", p.get("item", ""), GlobusClick(p))
+            else:
+                self._fire("menu", p.get("item", ""), p.get("call", ""), p.get("from", "other"))
+        elif method == "globus.clicked":
+            self._fire("globus_click", GlobusClick(p))
+        elif method == "globus.hover":
+            self._fire("globus_hover", GlobusClick(p))
         elif method == "window.raise":
             self._fire("window_raise")
         elif method == "tab.pointer":
@@ -1069,6 +1174,41 @@ class Plugin:
         """Extra items for one station; an empty list removes them."""
         self.request("menu.set_for", {"call": call, "items": list(items)})
 
+    # --- Globus (PLUGINS.md, "Globus") -------------------------------------
+
+    def globus_layer(self, layer, title, marks, visible=True, clicks=False, on_result=None):
+        """Draw a layer of marks on Globus (`ragtime_plugin.globus` makes
+        them), or draw it again: what it held before is replaced. At most
+        4 layers, 500 marks and 2,000 places in all. `clicks` has this
+        plugin hear every click on the globe (`on_globus_click`)."""
+        params = {"layer": layer, "title": title, "marks": list(marks), "visible": bool(visible),
+                  "clicks": bool(clicks)}
+        self.request("globus.layer", params, on_result)
+
+    def globus_painted_layer(self, layer, title, fps=20, above=False, visible=True, on_result=None):
+        """A layer on Globus the plugin paints itself, frame by frame
+        (`on_globus_paint`): fps frames a second (1 to 30), and whenever
+        the globe moves. Above, it goes over Ragtime's own marks, as a sky;
+        else over the land and under them, as marks do."""
+        params = {"layer": layer, "title": title, "visible": bool(visible),
+                  "paint": {"fps": int(fps), "above": bool(above)}}
+        self.request("globus.layer", params, on_result)
+
+    def globus_remove(self, layer):
+        """Take a layer off the globe and out of the Layers list."""
+        self.request("globus.remove", {"layer": layer})
+
+    def globus_listen(self, on=True, hover=False):
+        """Hear clicks on Globus (`on_globus_click`) and, with hover, the
+        pointer over it (`on_globus_hover`)."""
+        self.request("globus.listen", {"on": bool(on), "hover": bool(hover)})
+
+    def set_globus_menu(self, items):
+        """This plugin's items on the globe's right-click menu (`menu_item`
+        makes them; `needs` may also be "station", for a station's dot
+        under the pointer). An empty list takes them off."""
+        self.request("menu.set_globus", {"items": list(items)})
+
     def note(self, text, tab="broadcast", call=None):
         """A line in the Broadcast or Session tab, on this station only."""
         params = {"tab": tab, "text": text}
@@ -1115,6 +1255,22 @@ class Plugin:
                 on_result(bool(result.get("asked")), result.get("reason"))
 
         self.request("session.request_call", {"call": call, "why": why}, answered)
+
+    def set_report_locator(self, locator, on_result=None):
+        """Have Ragtime's PSKReporter reports go from `locator` (4 or 6
+        characters) until this plugin stops or Ragtime closes, as a plugin
+        listening through a remote receiver needs; None goes back to the
+        operator's own. Never saved, and only with `locator_override`:
+        "locator": true in plugin.json and the operator's tick.
+        `on_result` gets `(set, reason)`; the station notification follows
+        with `report_locator`."""
+
+        def answered(result):
+            result = result or {}
+            if on_result is not None:
+                on_result(bool(result.get("set")), result.get("reason"))
+
+        self.request("station.report_locator", {"locator": locator}, answered)
 
     def operator_active(self):
         """The operator used the plugin's own window."""

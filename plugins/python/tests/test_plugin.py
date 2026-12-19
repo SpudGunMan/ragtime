@@ -17,6 +17,7 @@ from ragtime_plugin import (  # noqa: E402
     FakeRagtime,
     Plugin,
     advance,
+    globus,
     hand_channel,
     linear,
     menu_item,
@@ -322,6 +323,258 @@ class Menus(unittest.TestCase):
         fake.pump()
         self.assertEqual(plugin.call, "W1AW")
         self.assertEqual(seen, [("W1AW", "FN31"), {"broadcast": 225, "session": 4096}])
+
+
+class ReportLocator(unittest.TestCase):
+    """Where reports come from, and unrestricted airtime (docs/PLUGINS.md)."""
+
+    def test_a_locator_for_this_run(self):
+        fake, plugin = started()
+        self.assertFalse(plugin.locator_override)
+        self.assertEqual(plugin.report_locator, "")
+        results = []
+        plugin.set_report_locator("JO22ab", lambda ok, why: results.append((ok, why)))
+        fake.pump()
+        self.assertEqual(results, [(False, "not_allowed")])
+        self.assertEqual(fake.report_locator, "")
+
+        fake.set_locator_override(True)
+        fake.pump()
+        self.assertTrue(plugin.locator_override)
+        heard = []
+        plugin.on_station(lambda call, locator: heard.append((call, locator, plugin.report_locator)))
+        plugin.set_report_locator("jo22AB", lambda ok, why: results.append((ok, why)))
+        fake.pump()
+        self.assertEqual(results[-1], (True, None))
+        self.assertEqual(fake.report_locator, "JO22ab")
+        self.assertEqual(plugin.report_locator, "JO22ab")
+        self.assertEqual(plugin.locator, "CN85pm")      # the operator's own, as Settings has it
+        self.assertEqual(heard[-1], ("AG7EW", "CN85pm", "JO22ab"))
+
+        for bad in ("JO", "JO22a", "ZZ22ab", " JO22"):
+            plugin.set_report_locator(bad, lambda ok, why: results.append((ok, why)))
+            fake.pump()
+            self.assertEqual(results[-1], (False, "bad_locator"))
+        self.assertEqual(fake.report_locator, "JO22ab")
+
+        plugin.set_report_locator(None, lambda ok, why: results.append((ok, why)))
+        fake.pump()
+        self.assertEqual(results[-1], (True, None))
+        self.assertEqual(plugin.report_locator, "")
+
+        # Unticked, what it set goes.
+        plugin.set_report_locator("FN31", None)
+        fake.pump()
+        self.assertEqual(plugin.report_locator, "FN31")
+        fake.set_locator_override(False)
+        fake.pump()
+        self.assertFalse(plugin.locator_override)
+        self.assertEqual(plugin.report_locator, "")
+        self.assertEqual(fake.errors, [])
+
+    def test_unrestricted_airtime(self):
+        fake, plugin = started()
+        self.assertFalse(plugin.transport.unrestricted)
+        fake.set_unrestricted(True)
+        fake.pump()
+        self.assertTrue(plugin.transport.unrestricted)
+        self.assertIsNone(plugin.transport.override_remaining_s)   # no end
+
+    def test_budget_clocks_and_throttle(self):
+        fake, plugin = started(auto=False)
+        t = plugin.transport
+        self.assertEqual((t.limit_s, t.used_s, t.next_refill_s, t.full_refill_s, t.override_remaining_s),
+                         (60.0, 0.0, 0.0, 0.0, 0.0))
+        fake.set_budget(seconds_left=48.0, used_s=12.0, next_refill_s=530.5, full_refill_s=590.0,
+                        override_remaining_s=7.5)
+        fake.pump()
+        t = plugin.transport
+        self.assertEqual((t.seconds_left, t.used_s, t.next_refill_s, t.full_refill_s, t.override_remaining_s),
+                         (48.0, 12.0, 530.5, 590.0, 7.5))
+        with self.assertRaises(TypeError):
+            fake.set_budget(nonsense=1)
+        # The gap between unasked bursts, told apart from the budget.
+        fake.wait_next("throttle", 29.0)
+        out = plugin.send(b"\x01")
+        fake.pump()
+        self.assertEqual((out.state, out.why, out.after_s), ("queued", "throttle", 29.0))
+
+    def test_tidy_locator(self):
+        self.assertEqual(globus.tidy_locator("cn85PM"), "CN85pm")
+        self.assertEqual(globus.tidy_locator("CN85"), "CN85")
+        self.assertEqual(globus.tidy_locator("CN"), "")
+        self.assertEqual(globus.tidy_locator("CN85p"), "")
+
+
+class Globus(unittest.TestCase):
+    def test_painted_layers_and_their_frames(self):
+        fake, plugin = started()
+        self.assertTrue(plugin.has_globus_paint)
+        frames = []
+
+        @plugin.on_globus_paint
+        def paint(sky):
+            frames.append(sky)
+            # A dot over 45 N 122 W, 1.2 radii out, when it is in sight.
+            x, y, z = sky.project(sky.vector(45.0, -122.0), alt=1.2)
+            if sky.shows(x, y, z):
+                sky.brush("#ffffff")
+                sky.circle(x, y, 2)
+
+        plugin.globus_painted_layer("snow", "Snow", fps=25, above=True)
+        fake.pump()
+        self.assertEqual(fake.errors, [])
+        self.assertEqual(fake.globus_layers["snow"]["paint"], {"fps": 25, "above": True})
+        # Looking straight down on 45 N 122 W, north up: it is in the middle.
+        out = globus.vector(45.0, -122.0)
+        up = globus.vector(45.0 + 90.0, -122.0)
+        right = tuple(up[(i + 1) % 3] * out[(i + 2) % 3] - up[(i + 2) % 3] * out[(i + 1) % 3] for i in range(3))
+        ops = fake.globus_paint("snow", width=300, height=200, radius=100, right=right, up=up, out=out,
+                                pointer=(10, 20), sun=(-23.0, 5.0), ms=777)
+        self.assertEqual(ops[-1], ["ellipse", 148, 98, 4, 4])
+        sky = frames[-1]
+        self.assertEqual((sky.layer, sky.cx, sky.cy, sky.radius), ("snow", 150.0, 100.0, 100.0))
+        self.assertEqual((sky.pointer, sky.sun, sky.ms, sky.held), ((10.0, 20.0), (-23.0, 5.0), 777, False))
+        w = sky.to_view(globus.vector(45.0, -122.0))
+        self.assertAlmostEqual(w[2], 1.0)
+        back = sky.to_earth(w)
+        for a, b in zip(back, out):
+            self.assertAlmostEqual(a, b)
+        lat, lon = globus.latlon(out)
+        self.assertAlmostEqual(lat, 45.0)
+        self.assertAlmostEqual(lon, -122.0)
+        # Behind the globe it is hidden, unless it is out past the rim.
+        self.assertFalse(sky.shows(150, 100, -0.5))
+        self.assertTrue(sky.shows(150 + 110, 100, -0.5))
+
+        # A painted layer has no marks, and fps is 1 to 30.
+        errors = []
+        plugin.request("globus.layer", {"layer": "x", "title": "X", "paint": {"fps": 60}}, on_error=errors.append)
+        plugin.request("globus.layer", {"layer": "x", "title": "X", "paint": {},
+                                        "marks": [globus.point("FN31")]}, on_error=errors.append)
+        fake.pump()
+        self.assertEqual(len(errors), 2)
+        self.assertIn("fps", errors[0].message)
+        self.assertIn("no marks", errors[1].message)
+
+    def test_layers_drawn_checked_and_removed(self):
+        fake, plugin = started()
+        self.assertTrue(plugin.has_globus)
+        plugin.globus_layer("games", "Games", [
+            globus.point("FN31pr", label="W1AW", id="w1aw", tip="W1AW wants chess"),
+            globus.path("CN85pm", (51.5, -0.1), dash=True),
+            globus.ring(globus.place(45.5, -122.6), 1000, fill="@highlight"),
+            globus.square("CN85"),
+            globus.area(["CN85", "DN06", "CN95"], colour="#c8281e"),
+            globus.line([(0, 0), (0, 10)], width=3),
+        ])
+        fake.pump()
+        self.assertEqual(fake.errors, [])
+        marks = fake.globus_layers["games"]["marks"]
+        self.assertEqual(marks[0], {"kind": "point", "at": {"locator": "FN31pr"}, "label": "W1AW", "id": "w1aw",
+                                    "tip": "W1AW wants chess"})
+        self.assertEqual(marks[1]["to"], {"lat": 51.5, "lon": -0.1})
+        self.assertEqual(globus.places_in(marks), 1 + 2 + 1 + 1 + 3 + 2)
+
+        # Wrong marks are refused, saying which; the layer stays.
+        errors = []
+        plugin.request("globus.layer", {"layer": "games", "title": "Games",
+                                        "marks": [globus.point("FN31"), globus.ring("CN85", 0)]}, on_error=errors.append)
+        plugin.request("globus.layer", {"layer": "x y", "title": "X", "marks": []}, on_error=errors.append)
+        plugin.request("globus.layer", {"layer": "p", "title": "P", "marks": [globus.point("FN31", fill="#fff")]},
+                       on_error=errors.append)
+        fake.pump()
+        self.assertEqual(len(fake.globus_layers["games"]["marks"]), 6)
+        self.assertEqual([c for m, c in fake.errors], [-32602, -32602, -32602])
+        self.assertTrue(errors[0].message.startswith("mark 1: km"))
+        self.assertIn("layer must be", errors[1].message)
+        self.assertIn("only an area", errors[2].message)
+
+        # Four layers, 500 marks.
+        for name in ("b", "c", "d"):
+            plugin.globus_layer(name, name, [globus.point((i % 80, 0)) for i in range(100)])
+        plugin.globus_layer("e", "E", [])
+        fake.pump()
+        self.assertEqual(list(fake.globus_layers), ["games", "b", "c", "d"])
+        plugin.globus_layer("d", "D", [globus.point((0, 0))] * 300)
+        fake.pump()
+        self.assertEqual(len(fake.globus_layers["d"]["marks"]), 100)
+        plugin.globus_remove("d")
+        plugin.globus_layer("e", "E", [])
+        fake.pump()
+        self.assertEqual(list(fake.globus_layers), ["games", "b", "c", "e"])
+
+    def test_clicks_anywhere_and_on_marks(self):
+        fake, plugin = started()
+        clicks = []
+        plugin.on_globus_click(clicks.append)
+        plugin.globus_layer("games", "Games", [globus.point("FN31pr", id="w1aw")])
+        fake.pump()
+        # Not listening: nothing.
+        self.assertFalse(fake.globus_click(41.7, -72.7))
+        plugin.globus_listen()
+        fake.pump()
+        self.assertTrue(fake.globus_click(41.714, -72.727, mark=("games", "w1aw"), station="W1AW", shift=True))
+        self.assertTrue(fake.globus_click(-33.9, 151.2))
+        fake.pump()
+        self.assertEqual(len(clicks), 2)
+        c = clicks[0]
+        self.assertEqual((c.lat, c.lon, c.locator, c.mark, c.station, c.shift, c.ctrl), (41.71, -72.73, "FN31pr",
+                                                                                         ("games", "w1aw"), "W1AW",
+                                                                                         True, False))
+        self.assertEqual((clicks[1].locator, clicks[1].mark, clicks[1].station), ("QF56oc", None, None))
+        # A layer with clicks listens too.
+        plugin.globus_listen(False)
+        plugin.globus_layer("b", "B", [], clicks=True)
+        fake.pump()
+        self.assertTrue(fake.globus_click(0, 0))
+
+    def test_hover(self):
+        fake, plugin = started()
+        hovers = []
+        plugin.on_globus_hover(hovers.append)
+        plugin.globus_listen(on=False, hover=True)
+        fake.pump()
+        self.assertTrue(fake.globus_hover(45.51, -122.68))
+        self.assertFalse(fake.globus_hover(45.52, -122.67))     # the same square
+        self.assertTrue(fake.globus_hover(45.6, -122.68))
+        self.assertTrue(fake.globus_hover_off())
+        self.assertFalse(fake.globus_hover_off())
+        fake.pump()
+        self.assertEqual([h.locator for h in hovers[:2]], ["CN85pm", "CN85po"])
+        self.assertTrue(hovers[2].off and hovers[2].lat is None)
+        self.assertFalse(fake.globus_click(0, 0))
+
+    def test_the_globes_menu(self):
+        fake, plugin = started()
+        picks, plain = [], []
+        plugin.set_globus_menu([menu_item("here", "Game here"), menu_item("dm", "Challenge", needs="station")])
+        plugin.on_menu(lambda item, call, source: plain.append((item, call, source)))
+        fake.pump()
+        self.assertEqual(fake.globus_menu_items[1]["needs"], "station")
+        # Without on_globus_menu, on_menu hears it.
+        fake.globus_menu("here", 45.5, -122.6)
+        fake.pump()
+        self.assertEqual(plain, [("here", "", "globus")])
+        plugin.on_globus_menu(lambda item, where: picks.append((item, where)))
+        fake.globus_menu("dm", 41.7, -72.7, station="W1AW")
+        fake.pump()
+        self.assertEqual(picks[0][0], "dm")
+        self.assertEqual((picks[0][1].locator, picks[0][1].station), ("FN31pq", "W1AW"))
+        # "station" is the globe's alone.
+        errors = []
+        plugin.request("menu.set", {"items": [menu_item("x", "X", needs="station")]}, on_error=errors.append)
+        fake.pump()
+        self.assertEqual(errors[0].code, -32602)
+
+    def test_locators_match_ragtime(self):
+        # The same squares Ragtime's globus::locatorOf gives.
+        self.assertEqual(globus.locator_of(45.5123, -122.6789), "CN85pm")
+        self.assertEqual(globus.locator_of(41.7, -72.7), "FN31pq")
+        self.assertEqual(globus.locator_of(-33.9, 151.2), "QF56oc")
+        self.assertEqual(globus.locator_of(0.0, 0.0), "JJ00aa")
+        self.assertEqual(globus.locator_of(90.0, 180.0), "AR09ax")
+        self.assertEqual(globus.locator_of(-90.0, -180.0), "AA00aa")
 
 
 class Sessions(unittest.TestCase):

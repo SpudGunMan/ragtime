@@ -9,11 +9,11 @@
 #include <wx/panel.h>
 #include <wx/timer.h>
 
+#include "GlobusView.h"
 #include "ragtime/radio/PathLog.h"
 
 class GlobusToggle;
 class PathStripView;
-class GlobusView;
 class wxStaticText;
 
 // The Globus pane: a header with the Globus toggle and
@@ -40,8 +40,11 @@ public:
     // The picked station's strip from the path log; none hides it.
     void setPathStrip(const ragtime::radio::PathStrip* strip, uint64_t nowMs);
 
-    // The squares of the stations in the station list, as red dots.
-    void setStations(const std::vector<std::pair<std::string, bool>>& stations);
+    // The stations in the station list with their squares, as red dots.
+    void setStations(const std::vector<GlobusView::Dot>& stations);
+
+    // The globe itself, for the plugins' layers and the pointer on it.
+    GlobusView* view() const { return view_; }
 
     // Shows the globe and its captions, or only the header, and lights the
     // toggle to match.

@@ -22,7 +22,9 @@ class wxMouseEvent;
 // rig to the one picked; a right-click offers Edit... (the list's file, in
 // $EDITOR in a terminal) and Custom... (a frequency typed); Ctrl with the
 // mouse wheel steps the rig 1 kHz, Shift 10 kHz. Tuning needs the rig
-// through rigctld or Hamlib, which is when the dial shows at all.
+// through rigctld or Hamlib, which is when the dial shows at all. A hot
+// frequency with a bandwidth in the file (issue #252) sets the 500 Hz
+// switch when picked.
 //
 // The list is a text file (hotFrequenciesPath(), radio::parseHotFrequencies),
 // written with Jeff's seed list the first time it is edited and read again
@@ -34,9 +36,11 @@ public:
     {
         std::function<std::optional<uint64_t>()> dialHz;
         std::function<bool()> canTune;
-        // Tune to hz; how is for the flight recorder: "list", "custom",
-        // "wheel".
-        std::function<void(uint64_t hz, const std::string& how)> tune;
+        // Tune to hz, with the 500 Hz switch on or off when a hot
+        // frequency picked names a bandwidth; how is for the flight
+        // recorder: "list", "custom", "wheel". False when the operator
+        // called it off (asked whether to send a QSY first, and cancelled).
+        std::function<bool(uint64_t hz, std::optional<bool> narrow, const std::string& how)> tune;
     };
 
     DialMenu(wxButton* button, std::string path, Rig rig);
@@ -48,6 +52,11 @@ public:
     // While a tune hasn't been read back yet (a few seconds at most): the
     // frequency asked for, to show in place of the dial.
     std::optional<uint64_t> pending(std::optional<uint64_t> dial);
+    // The rig was just told to tune to hz: show it until the dial reads it
+    // back. Called where the tune really goes, not where it is picked, so
+    // a pick that waits (for a QSY to go first) never shows the new
+    // frequency early and then falls back to the old one.
+    void expect(uint64_t hz);
     // Lines for the dial's tooltip: how to use it, and lines of the file
     // skipped.
     std::string tip() const;
@@ -61,7 +70,8 @@ private:
     void onBarWheel(wxMouseEvent& event);
     // full: the list, then Edit... and Custom...; else only those two.
     void showMenu(bool full);
-    void tuneTo(uint64_t hz, const std::string& how);
+    // False when the rig can't be tuned now.
+    bool tuneTo(uint64_t hz, const std::string& how, std::optional<bool> narrow = std::nullopt);
     void custom();
     void edit();
     // The file, with the seed list in it if it wasn't there.

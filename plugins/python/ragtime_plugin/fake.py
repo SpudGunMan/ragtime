@@ -49,6 +49,7 @@ from .plugin import (
     b64encode,
 )
 from .tabs import Theme
+from . import globus
 
 _CALL = re.compile(r"^[A-Z0-9/-]{1,10}$")
 
@@ -146,7 +147,13 @@ class FakeRagtime:
     goes `delay_s` after the burst and is heard in our window, which ends
     `HAND_SECONDS` and the search after that (or at `end_window()`).
     `hand()` plays a third station's Hand in our window, and `hear(...,
-    hands=...)` a third station's window."""
+    hands=...)` a third station's window.
+
+    `locator_override=True` lets it set the locator reports go with, as a
+    manifest with "locator": true and the operator's May set the
+    reporting locator would; what it set is `report_locator` ("" for the
+    operator's own). `unrestricted=True` plays Unrestrict airtime ticked:
+    transport's budget says so."""
 
     SEAL_AFTER_S = 60
 
@@ -154,7 +161,7 @@ class FakeRagtime:
 
     def __init__(self, call="AG7EW", locator="CN85pm", app=None, clock=None, auto=True,
                  room_broadcast=229, room_session=4096, seals=False, hands=False, hands_here=True,
-                 hand_channels=40):
+                 hand_channels=40, locator_override=False, unrestricted=False):
         self.call = call
         self.locator = locator
         self.app = app
@@ -175,10 +182,18 @@ class FakeRagtime:
         self.partner = None
         self.partner_has_app = None
         self.seconds_left = 60.0
+        self.limit_s = 60.0
+        self.used_s = 0.0
         self.window_s = 600
+        self.next_refill_s = 0.0
+        self.full_refill_s = 0.0
+        self.override_remaining_s = 0.0
         self.bytes_per_s = 20.0     # a slow gear's
         self.seals = seals
         self.hands = hands
+        self.locator_override = locator_override
+        self.report_locator = ""
+        self.unrestricted = unrestricted
         self.hands_here = hands_here
         self.hand_channels = hand_channels
         self._lose = 0
@@ -194,6 +209,14 @@ class FakeRagtime:
         self.cards = []         # chat.card params as shown; one sent again under its id replaces it
         self.menu = []
         self.menu_for = {}
+        # Globus (PLUGINS.md, "Globus"): the plugin's layers, layer id ->
+        # globus.layer's params, in the order first drawn; whether it
+        # listens for clicks and hover; its items on the globe's menu.
+        self.globus_layers = {}
+        self.globus_clicks = False
+        self.globus_hover_on = False
+        self.globus_menu_items = []
+        self._hover_key = None
         self.call_requests = []  # (call, why)
         self.active = 0          # operator.active calls
         self.errors = []         # (method, code) of requests refused
@@ -212,6 +235,7 @@ class FakeRagtime:
         self._next_id = 1
         self._next_request = 1
         self._reject_next = None
+        self._wait_next = None
 
     # --- The wire, as the plugin sees it ----------------------------------
 
@@ -314,10 +338,15 @@ class FakeRagtime:
             "transport.get": lambda rid, p: self._answer(rid, self.transport()),
             "menu.set": self._menu_set,
             "menu.set_for": self._menu_set_for,
+            "menu.set_globus": self._menu_set_globus,
+            "globus.layer": self._globus_layer,
+            "globus.remove": self._globus_remove,
+            "globus.listen": self._globus_listen,
             "chat.note": self._note,
             "chat.card": self._card,
             "session.request_call": self._request_call,
             "hands.raise": self._raise_hand,
+            "station.report_locator": self._report_locator,
             "operator.active": self._operator_active,
         }.get(method)
         if handler is None and method.startswith("tab."):
@@ -346,8 +375,12 @@ class FakeRagtime:
             "max_data": self.limits(),
             "seals": bool(self.seals),
             "hands": bool(self.hands),
+            "locator_override": bool(self.locator_override),
+            "report_locator": self.report_locator,
             "tabs": True,
             "cards": True,
+            "globus": True,
+            "globus_paint": True,
             "theme": self._theme_value(),
         })
         self.notify("transport", self.transport())
@@ -440,6 +473,11 @@ class FakeRagtime:
         state = {"id": s.id, "state": "queued", "why": "held" if held else "channel"}
         if held:
             state["held"] = held
+        elif self._wait_next is not None:
+            state["why"], after_s = self._wait_next
+            self._wait_next = None
+            if after_s:
+                state["after_s"] = after_s
         s.state = "queued"
         self.notify("send.state", state)
 
@@ -469,6 +507,108 @@ class FakeRagtime:
         else:
             self.menu_for.pop(call, None)
         self._answer(rid, {})
+
+    # --- Globus -------------------------------------------------------------
+
+    def _menu_set_globus(self, rid, p):
+        items = p.get("items")
+        why = _check_items(items, top=True, globus=True)
+        if why:
+            return self._refuse(rid, "menu.set_globus", INVALID_PARAMS, why)
+        self.globus_menu_items = items
+        self._answer(rid, {})
+
+    def _globus_layer(self, rid, p):
+        why = globus.check_layer(p)
+        if not why and "paint" in p:
+            p = dict(p, marks=[])
+        if not why:
+            others = [l for k, l in self.globus_layers.items() if k != p["layer"]]
+            if p["layer"] not in self.globus_layers and len(self.globus_layers) >= globus.MAX_LAYERS:
+                why = "a plugin may have 4 layers"
+            elif len(p["marks"]) + sum(len(l["marks"]) for l in others) > globus.MAX_MARKS:
+                why = "more than 500 marks in the plugin's layers"
+            elif globus.places_in(p["marks"]) + sum(globus.places_in(l["marks"]) for l in others) > globus.MAX_PLACES:
+                why = "more than 2,000 places in the plugin's layers"
+        if why:
+            return self._refuse(rid, "globus.layer", INVALID_PARAMS, why)
+        self.globus_layers[p["layer"]] = dict(p)
+        self._answer(rid, {})
+
+    def _globus_remove(self, rid, p):
+        if not isinstance(p.get("layer"), str):
+            return self._refuse(rid, "globus.remove", INVALID_PARAMS, "layer missing")
+        self.globus_layers.pop(p["layer"], None)
+        self._answer(rid, {})
+
+    def _globus_listen(self, rid, p):
+        if not isinstance(p.get("on"), bool) or not isinstance(p.get("hover", False), bool):
+            return self._refuse(rid, "globus.listen", INVALID_PARAMS, "on must be true or false, and hover too")
+        self.globus_clicks = p["on"]
+        hover = p.get("hover", False)
+        if hover != self.globus_hover_on:
+            self._hover_key = None
+        self.globus_hover_on = hover
+        self._answer(rid, {})
+
+    def hears_globus_clicks(self):
+        return self.globus_clicks or any(l.get("clicks") for l in self.globus_layers.values())
+
+    def _spot(self, lat, lon, mark, station):
+        spot = {"lat": round(lat, 2), "lon": round(lon, 2), "locator": globus.locator_of(lat, lon)}
+        if mark is not None:
+            layer, id = mark
+            assert layer in self.globus_layers, "no layer %r" % layer
+            assert any(m.get("id") == id for m in self.globus_layers[layer]["marks"]), "no mark %r" % id
+            spot["mark"] = {"layer": layer, "id": id}
+        if station:
+            spot["station"] = station
+        return spot
+
+    def globus_click(self, lat, lon, mark=None, station=None, shift=False, ctrl=False, alt=False):
+        """The operator clicks the globe at lat, lon: on the plugin's own
+        mark (layer, id), on a station's dot, or neither. Heard only while
+        the plugin listens. True when it was sent."""
+        if not self.hears_globus_clicks():
+            return False
+        spot = self._spot(lat, lon, mark, station)
+        spot.update({"shift": shift, "ctrl": ctrl, "alt": alt})
+        self.active += 1
+        self.notify("globus.clicked", spot)
+        return True
+
+    def globus_hover(self, lat, lon, mark=None, station=None):
+        """The pointer rests at lat, lon. Sent while the plugin listens
+        with hover, when the square, mark or station there is new. True
+        when it was sent."""
+        if not self.globus_hover_on:
+            return False
+        spot = self._spot(lat, lon, mark, station)
+        key = (spot["locator"], json.dumps(spot.get("mark")), station)
+        if key == self._hover_key:
+            return False
+        self._hover_key = key
+        self.notify("globus.hover", spot)
+        return True
+
+    def globus_hover_off(self):
+        """The pointer leaves the globe."""
+        if not self.globus_hover_on or self._hover_key in (None, "off"):
+            return False
+        self._hover_key = "off"
+        self.notify("globus.hover", {"off": True})
+        return True
+
+    def globus_menu(self, item, lat, lon, station=None, mark=None):
+        """The operator picks one of the plugin's items on the globe's
+        menu, opened at lat, lon."""
+        ids = [i.get("id") for i in self.globus_menu_items]
+        ids += [j.get("id") for i in self.globus_menu_items for j in i.get("items", [])]
+        assert item in ids, "no item %r on the globe's menu" % item
+        spot = self._spot(lat, lon, mark, None)
+        spot.update({"item": item, "call": station or "", "from": "globus"})
+        self.active += 1
+        self.notify("menu.invoked", spot)
 
     def _note(self, rid, p):
         tab, text = p.get("tab"), p.get("text")
@@ -515,6 +655,22 @@ class FakeRagtime:
             return self._answer(rid, {"asked": False, "reason": "host_down"})
         self.call_requests.append((call, p.get("why", "")))
         self._answer(rid, {"asked": True})
+
+    def _report_locator(self, rid, p):
+        given = p.get("locator")
+        if given is not None and not isinstance(given, str):
+            return self._refuse(rid, "station.report_locator", INVALID_PARAMS, "locator must be a string or null")
+        tidy = ""
+        if given:
+            tidy = globus.tidy_locator(given)
+            if len(tidy) != len(given) or len(tidy) not in (4, 6):
+                return self._answer(rid, {"set": False, "reason": "bad_locator"})
+        if not self.locator_override:
+            return self._answer(rid, {"set": False, "reason": "not_allowed"})
+        self._answer(rid, {"set": True})
+        if tidy != self.report_locator:
+            self.report_locator = tidy
+            self._station_changed()
 
     def _operator_active(self, rid, p):
         self.active += 1
@@ -615,6 +771,31 @@ class FakeRagtime:
         answer = self.answers.pop(rid, None)
         assert answer is not None, "the plugin didn't answer the paint"
         assert "ops" in answer, "the paint failed: %r" % (answer,)
+        why = check_ops(answer["ops"])
+        assert why is None, why
+        return answer["ops"]
+
+    def globus_paint(self, layer, width=320, height=320, radius=140.0, right=(0.0, 1.0, 0.0), up=(0.0, 0.0, 1.0),
+                     out=(1.0, 0.0, 0.0), sun=(0.0, 0.0), pointer=None, held=False, ms=None, scale=1.0):
+        """Ask the plugin for a frame of its painted layer on Globus, as
+        Ragtime does as the globe turns: the globe radius pixels across,
+        turned so that `right`, `up` and `out` are the earth directions
+        pointing right, up and out of the screen; `pointer` (x, y) or None.
+        Returns the ops, checked as Ragtime checks them."""
+        assert layer in self.globus_layers, "no layer %r" % layer
+        assert "paint" in self.globus_layers[layer], "layer %r isn't painted" % layer
+        p = {"layer": layer, "width": width, "height": height, "scale": scale, "radius": radius,
+             "right": list(right), "up": list(up), "out": list(out),
+             "sun": {"lat": sun[0], "lon": sun[1]}, "held": bool(held),
+             "ms": int(self.clock.now * 1000) if ms is None else int(ms), "theme": self._theme_value()}
+        if pointer is not None:
+            p["pointer"] = {"x": pointer[0], "y": pointer[1]}
+        rid = self.request("globus.paint", p)
+        self.pump()
+        answer = self.answers.pop(rid, None)
+        assert answer is not None, "the plugin didn't answer the paint"
+        assert "ops" in answer, "the paint failed: %r" % (answer,)
+        assert len(answer["ops"]) <= globus.MAX_PAINT_OPS, "more than %d ops" % globus.MAX_PAINT_OPS
         why = check_ops(answer["ops"])
         assert why is None, why
         return answer["ops"]
@@ -967,12 +1148,17 @@ class FakeRagtime:
                 s["held"] = self.held["session"]
         else:
             s["ready"] = False
+        budget = {"seconds_left": self.seconds_left, "limit_s": self.limit_s, "used_s": self.used_s,
+                  "window_s": self.window_s, "bytes_per_s": self.bytes_per_s,
+                  "next_refill_s": self.next_refill_s, "full_refill_s": self.full_refill_s,
+                  "override_remaining_s": None if self.unrestricted else self.override_remaining_s}
+        if self.unrestricted:
+            budget["unrestricted"] = True
         return {
             "host": "up" if self.host_up else "down",
             "broadcast": b,
             "session": s,
-            "budget": {"seconds_left": self.seconds_left, "window_s": self.window_s,
-                       "bytes_per_s": self.bytes_per_s},
+            "budget": budget,
         }
 
     def _transport_changed(self):
@@ -1022,12 +1208,32 @@ class FakeRagtime:
         """The next send is rejected, whatever it is."""
         self._reject_next = (reason, retry, after_s if retry == "after" else None)
 
+    def wait_next(self, why="throttle", after_s=29.0):
+        """The next send is told queued for `why` ("budget" or "throttle"),
+        with `after_s`, before it goes as any other."""
+        self._wait_next = (why, after_s)
+
+    def set_budget(self, **fields):
+        """Sets transport's budget fields (seconds_left, limit_s, used_s,
+        next_refill_s, full_refill_s, override_remaining_s), and the plugin
+        hears transport."""
+        for k, v in fields.items():
+            if k not in ("seconds_left", "limit_s", "used_s", "window_s", "next_refill_s",
+                         "full_refill_s", "override_remaining_s"):
+                raise TypeError("no budget field %s" % k)
+            setattr(self, k, v)
+        self._transport_changed()
+
     def set_station(self, call=None, locator=None):
         if call is not None:
             self.call = call
         if locator is not None:
             self.locator = locator
-        self.notify("station", {"call": self.call, "locator": self.locator})
+        self._station_changed()
+
+    def _station_changed(self):
+        self.notify("station", {"call": self.call, "locator": self.locator,
+                                "report_locator": self.report_locator})
 
     def set_room(self, broadcast=None, session=None):
         if broadcast is not None:
@@ -1066,8 +1272,23 @@ class FakeRagtime:
         self.hands = bool(may)
         self.notify("limits", self._limits_value())
 
+    def set_locator_override(self, may):
+        """The operator ticks or unticks May set the reporting locator.
+        Unticked, a locator the plugin set goes."""
+        self.locator_override = bool(may)
+        self.notify("limits", self._limits_value())
+        if not may and self.report_locator:
+            self.report_locator = ""
+            self._station_changed()
+
+    def set_unrestricted(self, unrestricted):
+        """The operator ticks or unticks Unrestrict airtime."""
+        self.unrestricted = bool(unrestricted)
+        self._transport_changed()
+
     def _limits_value(self):
-        return {"max_data": self.limits(), "seals": bool(self.seals), "hands": bool(self.hands)}
+        return {"max_data": self.limits(), "seals": bool(self.seals), "hands": bool(self.hands),
+                "locator_override": bool(self.locator_override)}
 
     def start_session(self, partner, has_app=None):
         """A ragchew with `partner` starts. With `has_app` given, the
@@ -1407,7 +1628,7 @@ def check_card(p):
     return None
 
 
-def _check_items(items, top):
+def _check_items(items, top, globus=False):
     if not isinstance(items, list):
         return "items must be a list"
     if len(items) > 12:
@@ -1419,14 +1640,15 @@ def _check_items(items, top):
             return "an item's id: a string of at most 32 characters"
         if not isinstance(item.get("label"), str) or not item["label"] or len(item["label"]) > 48:
             return "an item's label: a string of at most 48 characters"
-        if item.get("needs", "any") not in ("any", "broadcast", "session"):
-            return "needs: any, broadcast or session"
+        needs = ("any", "broadcast", "session", "station") if globus else ("any", "broadcast", "session")
+        if item.get("needs", "any") not in needs:
+            return "needs: " + ", ".join(needs)
         if "check" in item and not isinstance(item["check"], bool):
             return "check must be true or false"
         if "items" in item:
             if not top:
                 return "submenus are one level deep"
-            why = _check_items(item["items"], top=False)
+            why = _check_items(item["items"], top=False, globus=globus)
             if why:
                 return why
     return None

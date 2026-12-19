@@ -1,3 +1,4 @@
+#include "Language.h"
 #include "PluginHost.h"
 
 #include <algorithm>
@@ -64,20 +65,30 @@ void drain(wxInputStream* in, bool (wxProcess::*available)() const, wxProcess* p
            Fn line)
 {
     if (in == nullptr) return;
-    // A plugin that writes without end doesn't keep the window.
-    for (size_t n = 0; n < 4 * 1024 * 1024 && (process->*available)(); n++)
+    // A read takes what the pipe holds, up to the buffer, and never waits
+    // once something is there: a byte at a time, a painted layer's frames
+    // cost a system call or two a byte. A plugin that writes without end
+    // doesn't keep the window.
+    char buffer[16384];
+    for (size_t n = 0; n < 4 * 1024 * 1024 && (process->*available)();)
     {
-        int c = in->GetC();
-        if (in->LastRead() == 0) break;
-        if (c == '\n')
+        in->Read(buffer, sizeof buffer);
+        size_t got = in->LastRead();
+        if (got == 0) break;
+        n += got;
+        for (size_t i = 0; i < got; i++)
         {
-            if (!partial.empty() && partial.back() == '\r') partial.pop_back();
-            line(partial);
-            partial.clear();
-        }
-        else if (partial.size() < 8 * 1024 * 1024)
-        {
-            partial.push_back((char)c);
+            char c = buffer[i];
+            if (c == '\n')
+            {
+                if (!partial.empty() && partial.back() == '\r') partial.pop_back();
+                line(partial);
+                partial.clear();
+            }
+            else if (partial.size() < 8 * 1024 * 1024)
+            {
+                partial.push_back(c);
+            }
         }
     }
 }
@@ -99,7 +110,7 @@ PluginHost::PluginHost(Hooks hooks)
             tick();
             return;
         }
-        if (tabs_ == nullptr || !tabs_->any())
+        if ((tabs_ == nullptr || !tabs_->any()) && !paintsGlobus())
         {
             pump_.Stop();
             return;
@@ -121,21 +132,21 @@ const char* PluginHost::stateName(State state)
     switch (state)
     {
         case State::Off:
-            return "Off";
+            return RT_N_("Off");
         case State::Waiting:
-            return "Starts when needed";
+            return RT_N_("Starts when needed");
         case State::Starting:
-            return "Starting";
+            return RT_N_("Starting");
         case State::Running:
-            return "Running";
+            return RT_N_("Running");
         case State::NotAnswering:
-            return "Not answering";
+            return RT_N_("Not answering");
         case State::Stopping:
-            return "Stopping";
+            return RT_N_("Stopping");
         case State::Stopped:
-            return "Stopped";
+            return RT_N_("Stopped");
         case State::Broken:
-            return "Can't start";
+            return RT_N_("Can't start");
     }
     return "";
 }
@@ -179,7 +190,7 @@ void PluginHost::scan()
         wxFileName json(wxString::FromUTF8(folder), "plugin.json");
         if (!readFile(json.GetFullPath(), text))
         {
-            p->manifestError = "no plugin.json there";
+            p->manifestError = tr("no plugin.json there");
         }
         else if (!plugin::parseManifest(text, p->manifest, p->manifestError))
         {
@@ -187,7 +198,7 @@ void PluginHost::scan()
         }
         else if (!dev && p->manifest.id != utf8(wxFileName::DirName(wxString::FromUTF8(folder)).GetDirs().Last()))
         {
-            p->manifestError = "its id, " + p->manifest.id + ", isn't its folder's name";
+            p->manifestError = subst(tr("its id, {0}, isn't its folder's name"), {p->manifest.id});
         }
         else if (find(p->manifest.id) != nullptr)
         {
@@ -214,6 +225,10 @@ void PluginHost::scan()
             p->sends = dev || pluginSends(p->manifest.id);
             p->seals = dev || pluginSeals(p->manifest.id);
             p->hands = dev || pluginHands(p->manifest.id);
+            // Unrestricted only when the operator ticks it, for --plugin too
+            // (for that run).
+            p->unrestricted = !dev && pluginUnrestricted(p->manifest.id);
+            p->locator = dev || pluginLocator(p->manifest.id);
             p->state = p->on ? State::Waiting : State::Off;
         }
         plugins_.push_back(std::move(p));
@@ -243,6 +258,8 @@ void PluginHost::setState(Plugin& p, State state)
     if (p.state == state) return;
     p.state = state;
     if (hooks_.changed) hooks_.changed();
+    // Started, its layers may show; stopped, they go.
+    if (hooks_.globusChanged) hooks_.globusChanged();
 }
 
 void PluginHost::setOn(const std::string& id, bool on)
@@ -297,6 +314,39 @@ void PluginHost::setHands(const std::string& id, bool hands)
     if (hooks_.changed) hooks_.changed();
 }
 
+void PluginHost::setUnrestricted(const std::string& id, bool unrestricted)
+{
+    Plugin* p = find(id);
+    if (p == nullptr) return;
+    p->unrestricted = unrestricted;
+    if (!p->dev) setPluginUnrestricted(id, unrestricted);
+    if (p->link) p->link->setUnrestricted(unrestricted);
+    if (hooks_.changed) hooks_.changed();
+}
+
+void PluginHost::setLocator(const std::string& id, bool locator)
+{
+    Plugin* p = find(id);
+    if (p == nullptr) return;
+    p->locator = locator;
+    if (!p->dev) setPluginLocator(id, locator);
+    if (p->link) p->link->setLocatorOverride(locator);
+    if (!locator) setReportLocator(*p, std::string());
+    if (hooks_.changed) hooks_.changed();
+}
+
+void PluginHost::setReportLocator(const Plugin& p, const std::string& locator)
+{
+    if (locator.empty() && reportBy_ != p.manifest.id) return;
+    std::string by = locator.empty() ? std::string() : p.manifest.id;
+    if (locator == reportLocator_ && by == reportBy_) return;
+    reportLocator_ = locator;
+    reportBy_ = by;
+    if (hooks_.reportLocatorChanged)
+        hooks_.reportLocatorChanged(reportLocator_, p.manifest.name.empty() ? p.manifest.id : p.manifest.name);
+    if (hooks_.changed) hooks_.changed();
+}
+
 void PluginHost::restart(const std::string& id)
 {
     Plugin* p = find(id);
@@ -329,6 +379,11 @@ plugin::Link::Callbacks PluginHost::callbacksFor(Plugin& p)
         if (!pp->sends) return std::string("held");
         return board_.raise(pp->link.get(), from, round, value, HostConnection::nowMs(), channel);
     };
+    cb.reportLocator = [this, pp](const std::string& locator) {
+        if (!pp->locator) return std::string("not_allowed");
+        setReportLocator(*pp, locator);
+        return std::string();
+    };
     cb.chatNote = [this, pp](const std::string& tab, const std::string& text, const std::string& call) {
         if (hooks_.chatNote) hooks_.chatNote(tab, text, call, pp->manifest.name);
     };
@@ -338,8 +393,16 @@ plugin::Link::Callbacks PluginHost::callbacksFor(Plugin& p)
     cb.menuChanged = [this]() {
         if (hooks_.changed) hooks_.changed();
     };
+    cb.globusChanged = [this]() {
+        if (hooks_.globusChanged) hooks_.globusChanged();
+        // A painted layer's frames come back quickly, as a tab's paints do.
+        if (paintsGlobus() && !pump_.IsRunning()) pump_.Start(PUMP_MS);
+    };
     // Tabs: to the notebook, with the plugin's id.
     std::string id = p.manifest.id;
+    cb.globusPainted = [this, id](const std::string& layer, std::vector<plugin::PaintOp> ops) {
+        if (hooks_.globusPainted) hooks_.globusPainted(id, layer, std::move(ops));
+    };
     cb.tabChanged = [this, id](const std::string& tab, const plugin::TabLayout& layout, bool opened, bool focus) {
         if (tabs_ != nullptr) tabs_->changed(id, tab, layout, opened, focus);
         if (tabs_ != nullptr && !pump_.IsRunning()) pump_.Start(PUMP_MS);
@@ -398,10 +461,13 @@ void PluginHost::start(Plugin& p, const std::string& why)
     if (hooks_.airtime) p.link->outbox().setAirtime(hooks_.airtime);
     // Its hello is answered with the station as it is now.
     if (hooks_.station) station_ = hooks_.station();
+    station_.reportLocator = reportLocator_;
     p.link->setStation(station_);
     p.link->setTheme(PluginTabs::theme(), 0);
     p.link->setSeals(p.seals);
     p.link->setHands(p.hands);
+    p.link->setUnrestricted(p.unrestricted);
+    p.link->setLocatorOverride(p.locator);
     p.process = new PluginProcess(this);
     p.pid = wxExecute(argv.data(), wxEXEC_ASYNC | wxEXEC_HIDE_CONSOLE, p.process, &env);
     if (p.pid <= 0)
@@ -409,7 +475,7 @@ void PluginHost::start(Plugin& p, const std::string& why)
         delete p.process;
         p.process = nullptr;
         p.link.reset();
-        p.problem = "couldn't start " + p.manifest.run[0];
+        p.problem = subst(tr("couldn't start {0}"), {p.manifest.run[0]});
         setState(p, State::Broken);
         return;
     }
@@ -436,6 +502,7 @@ void PluginHost::forget(const std::string& id)
         if (p.link) board_.remove(p.link.get());
         p.link.reset();
         if (tabs_ != nullptr) tabs_->pluginGone(id);
+        setReportLocator(p, std::string());
         plugins_.erase(it);
         appsMayHaveChanged();
         if (hooks_.changed) hooks_.changed();
@@ -453,16 +520,16 @@ std::string PluginHost::install(const std::string& source, std::string& installe
 {
     installed.clear();
     std::string folder = plugin::findPluginFolder(source);
-    if (folder.empty()) return "there is no plugin.json there, or more than one";
+    if (folder.empty()) return tr("there is no plugin.json there, or more than one");
     // Which plugin it is, so the one running is stopped before its files go.
     std::string text;
     plugin::Manifest m;
     std::string why;
     wxFileName json(wxString::FromUTF8(folder), "plugin.json");
     if (!readFile(json.GetFullPath(), text) || !plugin::parseManifest(text, m, why))
-        return why.empty() ? "its plugin.json can't be read" : why;
+        return why.empty() ? tr("its plugin.json can't be read") : why;
     Plugin* there = find(m.id);
-    if (there != nullptr && there->dev) return "it is running from its own folder with --plugin";
+    if (there != nullptr && there->dev) return tr("it is running from its own folder with --plugin");
     wxFileName::Mkdir(wxString::FromUTF8(pluginsDir()), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
     if (there != nullptr) forget(m.id);
     plugin::Installed done;
@@ -477,8 +544,8 @@ std::string PluginHost::install(const std::string& source, std::string& installe
 std::string PluginHost::uninstall(const std::string& id, bool alsoData)
 {
     Plugin* p = find(id);
-    if (p == nullptr) return "no such plugin";
-    if (p->dev) return "it is running from its own folder with --plugin";
+    if (p == nullptr) return tr("no such plugin");
+    if (p->dev) return tr("it is running from its own folder with --plugin");
     forget(id);
     std::string error;
     bool ok = plugin::uninstallFolder(pluginsDir(), id, error);
@@ -548,6 +615,8 @@ void PluginHost::ended(Plugin& p, int status)
     }
     p.pid = 0;
     if (tabs_ != nullptr) tabs_->pluginGone(p.manifest.id);
+    // What it set lasts only while it runs.
+    if (!closing_) setReportLocator(p, std::string());
     logLine(p, "-- ended, status " + std::to_string(status));
     appsMayHaveChanged();
     if (closing_) return;
@@ -572,14 +641,14 @@ void PluginHost::ended(Plugin& p, int status)
     // It ended on its own: once is a crash to start again from.
     p.crashes++;
     if (p.problem.empty() || !wasStarted)
-        p.problem = "it ended by itself (status " + std::to_string(status) + ")";
+        p.problem = subst(tr("it ended by itself (status {0})"), {std::to_string(status)});
     if (p.crashes == 1 && p.on)
     {
         setState(p, State::Waiting);
         start(p, "after it ended by itself");
         return;
     }
-    p.problem += "; Restart starts it again";
+    p.problem += tr("; Restart starts it again");
     setState(p, State::Stopped);
 }
 
@@ -655,7 +724,9 @@ void PluginHost::tick()
     plugin::Conditions base = hooks_.conditions ? hooks_.conditions() : plugin::Conditions();
     std::string mode = hooks_.mode ? hooks_.mode() : std::string();
     plugin::Station station = hooks_.station ? hooks_.station() : plugin::Station();
-    bool newStation = station.call != station_.call || station.locator != station_.locator;
+    station.reportLocator = reportLocator_;
+    bool newStation = station.call != station_.call || station.locator != station_.locator
+                      || station.reportLocator != station_.reportLocator;
     station_ = station;
     board_.setCallsign(station.call);
     // Light or dark as it is now: a link tells its plugin only of a change.
@@ -683,7 +754,7 @@ void PluginHost::tick()
         }
         if (link.misbehaving())
         {
-            p.problem = link.problem().empty() ? "it wrote too many lines that weren't JSON-RPC" : link.problem();
+            p.problem = link.problem().empty() ? tr("it wrote too many lines that weren't JSON-RPC") : link.problem();
             logLine(p, "-- stopped: " + p.problem);
             stop(p, false);
             continue;
@@ -795,6 +866,97 @@ void PluginHost::invoke(const std::string& id, const std::string& item, const st
         return;
     }
     p->link->menuInvoked(item, call, from, HostConnection::nowMs());
+}
+
+std::vector<PluginHost::GlobusLayerOf> PluginHost::globusLayers() const
+{
+    std::vector<GlobusLayerOf> out;
+    for (const auto& p : plugins_)
+    {
+        if (p->process == nullptr || !p->link || !p->link->started() || p->state == State::Stopping) continue;
+        std::string name = p->manifest.name.empty() ? p->manifest.id : p->manifest.name;
+        for (const plugin::GlobusLayer& layer : p->link->globusLayers().all())
+            out.push_back({p->manifest.id, name, &layer});
+    }
+    return out;
+}
+
+namespace
+{
+
+plugin::GlobusSpot withMark(plugin::GlobusSpot spot, const std::string& id, const PluginHost::GlobusMarks& marks)
+{
+    auto it = marks.find(id);
+    if (it != marks.end())
+    {
+        spot.markLayer = it->second.first;
+        spot.markId = it->second.second;
+    }
+    return spot;
+}
+
+} // namespace
+
+bool PluginHost::paintsGlobus() const
+{
+    for (const auto& p : plugins_)
+    {
+        if (p->process == nullptr || !p->link || !p->link->started()) continue;
+        for (const plugin::GlobusLayer& layer : p->link->globusLayers().all())
+            if (layer.painted) return true;
+    }
+    return false;
+}
+
+bool PluginHost::paintGlobus(const std::string& id, const std::string& layer, const plugin::GlobusFrame& frame)
+{
+    Plugin* p = find(id);
+    if (p == nullptr || p->process == nullptr || !p->link || p->state == State::Stopping) return false;
+    return p->link->paintGlobus(layer, frame, HostConnection::nowMs());
+}
+
+void PluginHost::globusClicked(const plugin::GlobusSpot& spot, const GlobusMarks& marks)
+{
+    uint64_t now = HostConnection::nowMs();
+    for (auto& p : plugins_)
+    {
+        if (p->process == nullptr || !p->link || !p->link->hearsGlobusClicks()) continue;
+        p->link->globusClicked(withMark(spot, p->manifest.id, marks), now);
+    }
+}
+
+void PluginHost::globusHovered(const plugin::GlobusSpot& spot, const GlobusMarks& marks)
+{
+    uint64_t now = HostConnection::nowMs();
+    for (auto& p : plugins_)
+    {
+        if (p->process == nullptr || !p->link || !p->link->hearsGlobusHover()) continue;
+        p->link->globusHovered(withMark(spot, p->manifest.id, marks), now);
+    }
+}
+
+std::vector<PluginHost::GlobusSubmenu> PluginHost::globusSubmenus() const
+{
+    std::vector<GlobusSubmenu> out;
+    for (const auto& p : plugins_)
+    {
+        if (p->process == nullptr || !p->link || !p->link->started() || p->link->globusMenu().empty()) continue;
+        GlobusSubmenu sub;
+        sub.plugin = p->manifest.id;
+        sub.name = p->manifest.name.empty() ? p->manifest.id : p->manifest.name;
+        sub.greyed = p->state == State::NotAnswering;
+        sub.items = p->link->globusMenu();
+        out.push_back(std::move(sub));
+    }
+    return out;
+}
+
+void PluginHost::globusInvoke(const std::string& id, const std::string& item, const plugin::GlobusSpot& spot,
+                              const GlobusMarks& marks)
+{
+    Plugin* p = find(id);
+    if (p == nullptr || !p->link || !p->link->started()) return;
+    p->link->globusMenuInvoked(item, withMark(spot, id, marks), HostConnection::nowMs());
 }
 
 void PluginHost::showWindow(const std::string& id)

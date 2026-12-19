@@ -139,7 +139,7 @@ void testAppsOnTheGroup()
     uint64_t now = T0;
     HostLink host({"AG7EW", true, false});
     host.commandUp(now);
-    std::string open = "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
+    std::string open = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
     host.commandBytes(open.data(), open.size(), now);
     host.takeKissOutput();
     broadcast::BroadcastChat chat(host);
@@ -351,7 +351,7 @@ void testAppsInARagchew()
     uint64_t now = T0;
     HostLink host({"AG7EW", true, false});
     host.commandUp(now);
-    std::string open = "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
+    std::string open = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
     host.commandBytes(open.data(), open.size(), now);
     host.takeCommandOutput();
     SessionChat chat(host);
@@ -511,7 +511,7 @@ void testSealedSends()
     uint64_t now = T0;
     HostLink host({"AG7EW", true, false});
     host.commandUp(now);
-    std::string open = "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
+    std::string open = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
     host.commandBytes(open.data(), open.size(), now);
     host.takeKissOutput();
     broadcast::BroadcastChat chat(host);
@@ -672,7 +672,7 @@ void testRidingAlong()
     uint64_t now = T0;
     HostLink host({"AG7EW", true, false});
     host.commandUp(now);
-    std::string open = "OK\rOK\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
+    std::string open = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
     host.commandBytes(open.data(), open.size(), now);
     host.takeKissOutput();
     broadcast::BroadcastChat chat(host);
@@ -776,6 +776,132 @@ void testRidingAlong()
 
 } // namespace
 
+// An App record's burst yields as a file's does: right behind a burst of
+// ours it waits HostLink::YIELD_GAP_MS from that burst's Sent, so the
+// station it went to can answer first, and a chat line typed meanwhile
+// goes ahead of it. (Two stations playing a game used to key together:
+// each had its next message ready as its last went.)
+void testAppsYield()
+{
+    const uint64_t gap = HostLink::YIELD_GAP_MS;
+    uint64_t now = T0;
+    HostLink host({"AG7EW", true, false});
+    host.commandUp(now);
+    std::string open = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
+    host.commandBytes(open.data(), open.size(), now);
+    host.takeKissOutput();
+    host.setYieldSlots(1);  // the gap alone, counted exactly
+    broadcast::BroadcastChat chat(host);
+    broadcast::BroadcastChat::Settings s;
+    s.callsign = "AG7EW";
+    s.apps = {4};
+    chat.setSettings(s, 0);
+    auto sent = [&](const Kiss& k, uint64_t at) {
+        for (uint16_t tag : k.tags)
+        {
+            std::vector<uint8_t> ack = link::kissEncodeAckMode(2, tag, {});
+            host.kissBytes(ack.data(), ack.size(), at);
+        }
+        for (const HostLink::Event& e : host.takeEvents()) chat.onEvent(e, at);
+    };
+
+    protocol::App app;
+    app.app = 4;
+    app.to = "K7ABC";
+    app.data = {1};
+    // Nothing of ours went lately: the first goes at once.
+    uint64_t first = chat.sendApps({app}, "", now, "Tic-tac-toe");
+    CHECK(first != 0);
+    Kiss k = kissOut(host);
+    CHECK_EQ(k.frames.size(), (size_t)1);
+    sent(k, now + 2000);
+    CHECK(host.burstState(first) == HostLink::BurstState::Sent);
+
+    // The next, ready as the first went, waits the gap.
+    app.data = {2};
+    uint64_t second = chat.sendApps({app}, "", now + 2100, "Tic-tac-toe");
+    CHECK(second != 0);
+    CHECK(kissOut(host).frames.empty());
+    CHECK(host.burstState(second) == HostLink::BurstState::Queued);
+    host.tick(now + 2000 + gap - 1);
+    CHECK(kissOut(host).frames.empty());
+
+    // A line the operator types meanwhile doesn't wait, and goes first.
+    CHECK(!chat.send("good game", "", now + 3000).empty());
+    k = kissOut(host);
+    CHECK_EQ(k.frames.size(), (size_t)1);
+    CHECK(host.burstState(second) == HostLink::BurstState::Queued);
+    sent(k, now + 4000);
+
+    // Then the App record, the gap after the line's Sent.
+    host.tick(now + 4000 + gap - 1);
+    CHECK(kissOut(host).frames.empty());
+    host.tick(now + 4000 + gap);
+    k = kissOut(host);
+    CHECK_EQ(k.frames.size(), (size_t)1);
+    const protocol::App* got = !k.frames.empty() && !k.frames[0].empty() ? k.frames[0].back().as<protocol::App>()
+                                                                           : nullptr;
+    CHECK(got != nullptr && got->data == std::vector<uint8_t>({2}));
+    CHECK(host.burstState(second) == HostLink::BurstState::Sending);
+}
+
+// A plugin's burst with a Hand window yields too, its window asked for
+// only when it may go, and no Hello goes ahead of it: the window is armed
+// on the burst's first frame.
+void testHandsBurstYields()
+{
+    const uint64_t gap = HostLink::YIELD_GAP_MS;
+    uint64_t now = T0;
+    HostLink host({"AG7EW", true, false});
+    host.setYieldSlots(1);
+    host.commandUp(now);
+    std::string open = "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rOK\r";
+    host.commandBytes(open.data(), open.size(), now);
+    host.takeKissOutput();
+    host.takeCommandOutput();
+    broadcast::BroadcastChat chat(host);
+    broadcast::BroadcastChat::Settings s;
+    s.callsign = "AG7EW";
+    s.apps = {4};
+    chat.setSettings(s, 0);
+
+    // Something of ours just went.
+    host.broadcast({{0xA0, 1}}, "", now, "hi");
+    Kiss k = kissOut(host);
+    for (uint16_t tag : k.tags)
+    {
+        std::vector<uint8_t> ack = link::kissEncodeAckMode(2, tag, {});
+        host.kissBytes(ack.data(), ack.size(), now + 1000);
+    }
+    host.takeEvents();
+
+    protocol::App app;
+    app.app = 4;
+    app.data = {9};
+    link::HostLink::HandWindow window;
+    window.delayS = 5.0;
+    window.tag = 7;
+    window.channels = {0, 1, 2, 3, 4, 5, 6, 7};
+    uint64_t burst = chat.sendApps({app}, "", now + 1100, "Tic-tac-toe", nullptr, &window);
+    CHECK(burst != 0);
+    CHECK(host.takeCommandOutput().find("HAND LISTEN") == std::string::npos);
+    host.tick(now + 1000 + gap - 1);
+    CHECK(host.takeCommandOutput().find("HAND LISTEN") == std::string::npos);
+    CHECK(kissOut(host).frames.empty());
+    host.tick(now + 1000 + gap);
+    CHECK(host.takeCommandOutput().find("HAND LISTEN") != std::string::npos);
+    std::string ok = "OK\r";
+    host.commandBytes(ok.data(), ok.size(), now + 1000 + gap);
+    k = kissOut(host);
+    CHECK_EQ(k.frames.size(), (size_t)1);
+    if (!k.frames.empty())
+    {
+        // The App record alone, though a Hello was due.
+        CHECK_EQ(k.frames[0].size(), (size_t)1);
+        CHECK(!k.frames[0].empty() && k.frames[0][0].as<protocol::App>() != nullptr);
+    }
+}
+
 int main()
 {
     testAppsOnTheGroup();
@@ -784,5 +910,7 @@ int main()
     testNotesOnTheGroup();
     testSealedSends();
     testRidingAlong();
+    testAppsYield();
+    testHandsBurstYields();
     return ragtime_test::finish();
 }

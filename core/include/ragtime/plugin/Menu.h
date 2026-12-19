@@ -27,6 +27,7 @@ struct MenuItem
         Any,
         Broadcast,
         Session,    // only with the ragchew's partner, whose Hello lists the app
+        Station,    // the globe's menu: only with a station's dot under the pointer
     };
     std::string id;
     std::string label;
@@ -36,8 +37,9 @@ struct MenuItem
 };
 
 // Reads an items array. False, with why, on anything out of shape or
-// over the limits.
-bool parseMenuItems(const json::Value& items, std::vector<MenuItem>& out, std::string& why);
+// over the limits. Only the globe's menu (menu.set_globus) has needs
+// "station".
+bool parseMenuItems(const json::Value& items, std::vector<MenuItem>& out, std::string& why, bool globus = false);
 
 class PluginMenu
 {

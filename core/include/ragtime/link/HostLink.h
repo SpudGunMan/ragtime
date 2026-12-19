@@ -5,9 +5,12 @@
 // protocol::StreamReader.
 //
 // What it does:
-// - Opening: MYCALL, CHAT ON, DATA2G ON, LISTEN, BW500 or BW2300, BCAST
-//   OPEN D2G FROM <call>, then MODES; KISS P and REFS ON on the KISS
-//   port once BCAST PORT comes. DATA2G ON (Data2G PR #118) asks for
+// - Opening: MYCALL, CHAT ON, IONHF ON, then (once IONHF ON is answered)
+//   LISTEN, BW500 or BW2300, BCAST OPEN D2G FROM <call> and MODES; KISS
+//   P, REFS ON and RXMODE ON on the KISS port once BCAST PORT comes.
+//   IONHF ON is DATA2G ON for Ion HF, which takes both; any other host
+//   answers it WRONG and is sent DATA2G ON ahead of LISTEN, so the
+//   opening goes on as it did before. DATA2G ON (Data2G PR #118) asks for
 //   host byte offsets in CLEANTXBUFFER's answers; a host from before it
 //   answers WRONG, which is not refused, and sessions there go without
 //   cuts. Once the host takes it, TIMEOUT and TXPOWER (Data2G PR #122)
@@ -45,6 +48,7 @@
 #ifndef RAGTIME_LINK_HOST_LINK_H
 #define RAGTIME_LINK_HOST_LINK_H
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -132,6 +136,9 @@ public:
             ModeUsed,           // text: the mode a burst went out in
             Heard,              // frame: a frame heard on the group
             HeardFrom,          // text: the call a host heard a group burst from, snr
+            Newer,              // text: the call (maybe empty), snr, count: the format's version
+                                // (0 when not newer: a part it doesn't know): a group
+                                // burst in a format this host can't read (Data2G #468)
             GroupLost,          // count: bursts the host heard but couldn't decode
             Missed,             // text: submode, count: codewords, snr: a burst no port could claim
             Burst,              // id, burstState
@@ -174,6 +181,10 @@ public:
         // a host since Data2G PR #146 (the KISS port's REF frame before it).
         std::optional<HandRef> handRef;
         uint64_t handPayload = 0;   // HandHeard: its 63 bits
+        // Heard: the mode the frame's burst came in, from a host since
+        // Data2G PR #455 (the KISS port's RXMODE frame before it); empty
+        // from an older host.
+        std::string rxMode;
     };
 
     // A broadcast written to the host but not sent is given up after this
@@ -189,12 +200,27 @@ public:
     static constexpr uint64_t ABORT_WAIT_MS = 15 * 1000;
     // SN is asked at most this often.
     static constexpr uint64_t SN_GAP_MS = 5 * 1000;
-    // A burst that yields (a file's pieces, a repair round) waits this long
+    // A burst that yields (a file's pieces, a repair round, plugins' App
+    // records) waits this long
     // after our last burst went, of any kind, so another station can answer
     // it. Counted from the host's Sent, about half a second before PTT OFF;
     // the far end's reply is seen here only once its header decodes, about
     // a second after it keys.
     static constexpr uint64_t YIELD_GAP_MS = 4000;
+    // ... counted from PTT OFF too, when the host reports it, whichever is
+    // later, and never while our PTT is on. Then each yielding burst waits
+    // a further 0 to YIELD_SLOTS - 1 slots of YIELD_SLOT_MS, drawn when it
+    // is queued: two stations whose bursts collided end them together, and
+    // with the same wait they handed the host their next on the same clear
+    // channel, which sends at once, and collided again (Spud's reports,
+    // 2026-12-03: pairs of collisions 4 to 5 s apart). A slot is longer
+    // than the second or so a host takes to hear another station key.
+    static constexpr uint64_t YIELD_SLOT_MS = 1500;
+    static constexpr int YIELD_SLOTS = 3;
+    // A window of ours open this long with no HAND END from the host (the
+    // longest window, its decoding, and room) is taken as over.
+    static constexpr uint64_t WINDOW_STALE_MS =
+        (uint64_t)((HAND_DELAY_MAX_S + HAND_SECONDS + HAND_SEARCH_S + HAND_DECODE_MAX_S + 10.0) * 1000.0);
     // KISS P, sent as the ports connect: a burst of ours that waited on
     // BUSY (a reply typed while another station's burst was on air) takes
     // each 1 s slot after it with probability (P + 1) / 256. data2g-host's
@@ -259,7 +285,8 @@ public:
     // group's mode as it stands). Returns its id; 0 for no frames. The
     // label says what it is, for the status bar: "seal", "QRV", or the
     // start of a message (snippet()). A burst that yields waits YIELD_GAP_MS
-    // after our last burst was sent, and while a yield hold runs; bursts
+    // after our last burst was sent (or PTT OFF), plus its spread (below
+    // YIELD_SLOTS), and while a yield hold runs; bursts
     // that don't yield go ahead of it, and those that do keep their order.
     // It is Queued while it waits.
     uint64_t broadcast(const std::vector<std::vector<uint8_t>>& frames, const std::string& mode, uint64_t nowMs,
@@ -275,9 +302,10 @@ public:
     };
     // The same, with a window armed before the burst can go (handListen).
     // 0, with nothing queued, if the window can't be had: no host, bad
-    // numbers, or another window pending.
+    // numbers, or another window pending. One that yields waits as above
+    // before its window is asked for.
     uint64_t broadcast(const std::vector<std::vector<uint8_t>>& frames, const std::string& mode, uint64_t nowMs,
-                       const std::string& label, const HandWindow& window);
+                       const std::string& label, const HandWindow& window, bool yields = false);
     // Drops a burst still queued; false once the host has it.
     bool cancel(uint64_t id);
     BurstState burstState(uint64_t id) const;
@@ -301,6 +329,21 @@ public:
     uint64_t yieldHold() const { return yieldHoldMs_; }
     // When our last burst was sent (0: none yet).
     uint64_t lastSentMs() const { return lastSentMs_; }
+    // How many slots a yielding burst's extra wait is drawn from
+    // (YIELD_SLOTS; 1: none), for tests that count the gap exactly.
+    void setYieldSlots(int slots) { yieldSlots_ = std::max(1, slots); }
+    // Another station's Hand window, heard (a roll call, a seal round, a
+    // plugin's): none of our bursts starts before untilMs, chat included,
+    // so ours doesn't run over the Hands answering it. Keeps the later of
+    // this and the hold before it.
+    void holdForHands(uint64_t untilMs) { handsHoldMs_ = std::max(handsHoldMs_, untilMs); }
+    uint64_t handsHold() const { return handsHoldMs_; }
+    // The rig's antenna tuner was started (the tune button): none of our
+    // bursts starts before untilMs, so data2g-host doesn't key over the
+    // carrier the tuner matches on. Keeps the later of this and the hold
+    // before it.
+    void holdForTuner(uint64_t untilMs) { tunerHoldMs_ = std::max(tunerHoldMs_, untilMs); }
+    uint64_t tunerHold() const { return tunerHoldMs_; }
 
     // Pause sending: queued bursts stay queued. One the host has goes on.
     void setPaused(bool paused, uint64_t nowMs);
@@ -314,9 +357,13 @@ public:
     // the narrow setting, else BW2300), so 8 or 40. The host's --kiss-bw
     // doesn't narrow them.
     int handChannels() const;
-    // The host has shown it does Hands: a Hand reference has come (a REF
-    // line or frame, for any burst it decoded) since the link came up.
+    // The host has shown it does Hands since the link came up: it answered
+    // HAND CANCEL (asked once DATA2G ON is taken) with OK, or a Hand
+    // reference has come (a REF line or frame, for any burst it decoded).
     bool handsSeen() const { return handsSeen_; }
+    // The host answered HAND CANCEL, asked as the link came up, with WRONG:
+    // it is older than Data2G PR #146 and does no Hands.
+    bool handsMissing() const { return handsMissing_; }
     // HAND SEND: answer heard burst ref (a HandRef's or a Heard frame's
     // id) with a Hand in channel, delayS after the burst's end (Data2G's
     // advice: about 3 s), shifted by its offset; tag (0-255) and the
@@ -331,13 +378,17 @@ public:
     // HandArmed on OK, else Refused and the burst goes without a window.
     // The decoded Hands come as HandHeard, then HandEnd. False if the
     // burst isn't queued, another window is pending, or the numbers are
-    // bad. While a window is open the host sends no broadcasts.
+    // bad. While a window is open the host sends no broadcasts. The host
+    // takes one window at a time, so a burst with one waits for the HAND
+    // END of our window before it (which the host would refuse it for).
     bool handListen(uint64_t burstId, double delayS, int tag, const std::vector<int>& channels, uint64_t nowMs);
     // Whether a window over these numbers could be armed now.
     bool canListen(double delayS, int tag, const std::vector<int>& channels) const;
     // A window of ours is asked for, armed or open (canListen() turns true
     // again once its burst has gone, while the window is still open).
     bool windowBusy() const;
+    // A window of ours waits to be armed: asked for, or on a queued burst.
+    bool windowQueued() const;
     // HAND CANCEL: stops our waiting Hand and any window (a burst waiting
     // on its window's OK goes without one). Always OK at the host.
     bool handCancel(uint64_t nowMs);
@@ -370,6 +421,11 @@ public:
     // The host took DATA2G ON, so CLEANTXBUFFER answers in host byte
     // offsets and a session's bytes can be cut.
     bool data2g() const { return data2g_; }
+    // The modem is Ion HF (it took IONHF ON); data2g() is true with it.
+    bool ionhf() const { return ionhf_; }
+    // The host is the bench's fake one (it said BENCH), not data2g-host:
+    // nothing it gives is from the air, so nothing is spotted.
+    bool bench() const { return bench_; }
     bool canCut() const { return data2g_ && commandUp_ && session_ == SessionState::Connected; }
     // CLEANTXBUFFER upto: the host drops what it holds of our session
     // bytes before host offset upto that it hasn't sent. The answer comes
@@ -414,6 +470,7 @@ private:
         std::vector<uint16_t> tags;     // written, not yet acknowledged
         uint64_t unsentMs = 0;          // time with the host, no session up
         bool yields = false;
+        uint64_t spreadMs = 0;          // a yielding burst's extra wait (YIELD_SLOT_MS)
         // A Hand window after it (handListen): asked before it is written.
         struct Listen
         {
@@ -433,6 +490,7 @@ private:
     void answered(bool ok, uint64_t nowMs);
     void pump(uint64_t nowMs);
     bool mayGo(const Burst& burst, uint64_t nowMs) const;
+    uint64_t drawSpread(uint64_t nowMs);
     void writeBurst(Burst& burst);
     void assignTags(Burst& burst);
     void listenAnswered(bool ok);
@@ -442,6 +500,8 @@ private:
     void heldChanged();
     void groupOpened(int port);
     void becomePlain(uint64_t nowMs);
+    void openTheRest(uint64_t nowMs);
+    void extensionsTaken(uint64_t nowMs);
     void plainPtt(bool on, uint64_t nowMs);
     void plainSent(uint64_t nowMs);
     void plainHeard(const KissFrame& frame, uint64_t nowMs);
@@ -468,9 +528,11 @@ private:
     };
     std::deque<Awaiting> awaiting_;
     uint64_t awaitingSinceMs_ = 0;
+    bool openingHeld_ = false;          // the opening waits for IONHF ON's answer
     bool modeAsked_ = false;            // BCAST MODE sent for the current burst, not yet answered
     bool listenAsked_ = false;          // HAND LISTEN sent for the current burst, not yet answered
     std::optional<HandRef> kissRef_;    // the burst the KISS port's next frames came in
+    std::string kissMode_;              // the mode the KISS port's next frames came in (RXMODE)
     // The window the host took HAND LISTEN for. The host gives an armed
     // listen up after HAND_ARM_EXPIRE_S if its burst hasn't gone by then
     // (it was busy, or held by a ragchew), with a HAND END that is not a
@@ -491,7 +553,8 @@ private:
     std::optional<Window> window_;
     void handEnded(uint64_t nowMs, bool expired);
     void handLost(uint64_t burst);
-    bool handsSeen_ = false;            // a REF since the command port came up
+    bool handsSeen_ = false;            // HAND CANCEL's OK, or a REF, since the command port came up
+    bool handsMissing_ = false;         // HAND CANCEL's WRONG, and no REF
     std::vector<ModeInfo> modesComing_;
     std::vector<std::string> channelsComing_;  // the MODES answer's CHANNELS
 
@@ -505,6 +568,8 @@ private:
     bool ptt_ = false;
     bool busy_ = false;
     bool data2g_ = false;
+    bool ionhf_ = false;
+    bool bench_ = false;
     std::string lastMode_;
     std::string lastDataMode_;
     std::optional<double> txPower_;
@@ -518,7 +583,12 @@ private:
     bool paused_ = false;
     uint64_t lastMs_ = 0;
     uint64_t lastSentMs_ = 0;           // our last burst Sent
+    uint64_t lastPttOffMs_ = 0;         // the host's last PTT OFF
+    int yieldSlots_ = YIELD_SLOTS;
+    uint32_t spreadSeed_ = 0;           // for spreadMs; 0: not seeded yet
     uint64_t yieldHoldMs_ = 0;          // yielding bursts wait until then
+    uint64_t handsHoldMs_ = 0;          // every burst waits until then: a Hand window heard
+    uint64_t tunerHoldMs_ = 0;          // every burst waits until then: the rig's tuner started
 
     SessionState session_ = SessionState::None;
     std::string peer_;

@@ -1,4 +1,5 @@
 #include "ragtime/link/HostLink.h"
+#include "ragtime/Translate.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,11 +22,13 @@ const char* const BCAST_PORT = "BCAST PORT";
 const char* const MODES = "MODES";
 const char* const SN = "SN";
 const char* const DATA2G = "DATA2G";
+const char* const IONHF = "IONHF";
 const char* const CLEAN = "CLEANTXBUFFER";
 const char* const TXPOWER = "TXPOWER";
 const char* const TIMEOUT = "TIMEOUT";
 const char* const HAND_LISTEN = "HAND LISTEN";
 const char* const HAND_REARM = "HAND REARM";    // HAND LISTEN again, for a window that gave up
+const char* const HAND_PROBE = "HAND PROBE";    // HAND CANCEL as the link comes up: does this host do Hands?
 
 // A number with one decimal, the way the host writes them, whatever the
 // locale.
@@ -63,7 +66,18 @@ void HostLink::commandUp(uint64_t nowMs)
     std::string call = commandCallsign(settings_.callsign);
     sendLine("MYCALL " + call, OK, nowMs);
     sendLine("CHAT ON", OK, nowMs);
-    sendLine("DATA2G ON", DATA2G, nowMs);
+    // Ion HF's DATA2G ON. The rest of the opening waits for its answer, so
+    // that a host that answers WRONG is sent DATA2G ON where it always
+    // was, and has answered it before the group opens.
+    sendLine("IONHF ON", IONHF, nowMs);
+    openingHeld_ = true;
+}
+
+void HostLink::openTheRest(uint64_t nowMs)
+{
+    if (!openingHeld_ || !commandUp_) return;
+    openingHeld_ = false;
+    std::string call = commandCallsign(settings_.callsign);
     sendLine(settings_.acceptSessions ? "LISTEN ON" : "LISTEN OFF", OK, nowMs);
     sendLine(settings_.narrow ? "BW500" : "BW2300", OK, nowMs);
     sendLine(std::string("BCAST OPEN ") + GROUP + " FROM " + call, BCAST_PORT, nowMs);
@@ -86,6 +100,10 @@ void HostLink::groupOpened(int port)
         // #146); a host from before it reads no command it knows.
         std::vector<uint8_t> refs = kissEncodeRefs(true);
         kissOut_.insert(kissOut_.end(), refs.begin(), refs.end());
+        // ... and the mode it came in (Data2G PR #455); a host from
+        // before it logs the command and sends no RXMODE frames.
+        std::vector<uint8_t> rxmode = kissEncodeRxMode(true);
+        kissOut_.insert(kissOut_.end(), rxmode.begin(), rxmode.end());
     }
     groupPort_ = port;
     Event e;
@@ -179,11 +197,14 @@ void HostLink::commandDown(uint64_t nowMs)
     kissOut_.clear();
     lines_.reset();
     awaiting_.clear();
+    openingHeld_ = false;
     modeAsked_ = false;
     listenAsked_ = false;
     window_.reset();
     kissRef_.reset();
+    kissMode_.clear();
     handsSeen_ = false;
+    handsMissing_ = false;
     modesComing_.clear();
     channelsComing_.clear();
     if (groupPort_ >= 0)
@@ -209,6 +230,8 @@ void HostLink::commandDown(uint64_t nowMs)
     }
     busy_ = false;
     data2g_ = false;
+    ionhf_ = false;
+    bench_ = false;
     lastMode_.clear();
     lastDataMode_.clear();
     txPower_.reset();
@@ -278,10 +301,23 @@ void HostLink::kissBytes(const uint8_t* bytes, size_t length, uint64_t nowMs)
         else if (frame.command == KISS_SETHARDWARE)
         {
             // A REF frame: the frames after it, up to the next, are its burst's.
+            // Its RXMODE frame, from a host since Data2G PR #455, comes
+            // after it, so a REF clears the mode: a burst with nothing for
+            // us (ARQ, CQ) has a REF and no RXMODE.
             if (!frame.payload.empty() && frame.payload[0] == KISS_REF)
             {
+                kissMode_.clear();
                 kissRef_ = parseHandRef(std::string(frame.payload.begin() + 1, frame.payload.end()));
-                if (kissRef_) handsSeen_ = true;
+                if (kissRef_)
+                {
+                    handsSeen_ = true;
+                    handsMissing_ = false;
+                }
+            }
+            // An RXMODE frame: the frames after it, up to the next, came in this mode.
+            else if (!frame.payload.empty() && frame.payload[0] == KISS_RXMODE)
+            {
+                kissMode_ = parseRxMode(std::string(frame.payload.begin() + 1, frame.payload.end()));
             }
         }
         else if (frame.port == groupPort_ && !frame.payload.empty())
@@ -290,6 +326,7 @@ void HostLink::kissBytes(const uint8_t* bytes, size_t length, uint64_t nowMs)
             e.type = Event::Type::Heard;
             e.frame = std::move(frame.payload);
             e.handRef = kissRef_;
+            e.rxMode = kissMode_;
             emit(std::move(e));
         }
     }
@@ -332,6 +369,8 @@ void HostLink::tick(uint64_t nowMs)
         awaiting_.clear();
         if (modeAsked_) answered(true, nowMs);
         if (listenAsked_) listenAnswered(false);
+        // The opening goes on without IONHF ON's answer.
+        openTheRest(nowMs);
     }
 
     // Leave now always leaves, whatever the host makes of the ABORT.
@@ -355,6 +394,9 @@ void HostLink::tick(uint64_t nowMs)
         setBurst(*burst, BurstState::NotSent);
         bursts_.pop_front();
     }
+    // A window whose HAND END never came (the host restarted under us)
+    // doesn't keep the next one waiting for ever.
+    if (window_ && window_->open && nowMs >= window_->openMs + WINDOW_STALE_MS) window_.reset();
     pump(nowMs);
 }
 
@@ -383,6 +425,20 @@ void HostLink::answered(bool ok, uint64_t nowMs)
     }
 }
 
+void HostLink::extensionsTaken(uint64_t nowMs)
+{
+    data2g_ = true;
+    // Its own idle timeout first, then ours, if any.
+    sendLine(TIMEOUT, TIMEOUT, nowMs);
+    sendIdleTimeout(nowMs);
+    sendLine(TXPOWER, TXPOWER, nowMs);
+    // Does it do Hands (Data2G PR #146)? HAND CANCEL is always OK at a
+    // host that does, and a host from before answers WRONG, so a roll call
+    // needn't wait for a burst heard (issue #263). We have no Hand or
+    // window yet.
+    sendLine("HAND CANCEL", HAND_PROBE, nowMs);
+}
+
 void HostLink::onLine(const std::string& line, uint64_t nowMs)
 {
     CommandEvent c = parseCommandLine(line);
@@ -406,17 +462,27 @@ void HostLink::onLine(const std::string& line, uint64_t nowMs)
             Awaiting a = popAwaiting();
             // No SNR yet, or a host from before Data2G PR #98: nothing refused.
             if (a.answer == SN) break;
+            if (a.answer == IONHF)
+            {
+                ionhf_ = ok;
+                if (!ok) sendLine("DATA2G ON", DATA2G, nowMs);
+                openTheRest(nowMs);
+                // TIMEOUT, TXPOWER and HAND CANCEL after MODES, as after
+                // DATA2G ON.
+                if (ok) extensionsTaken(nowMs);
+                break;
+            }
             // A host from before Data2G PR #118: no cuts, nothing refused.
             if (a.answer == DATA2G)
             {
                 data2g_ = ok;
-                if (ok)
-                {
-                    // Its own idle timeout first, then ours, if any.
-                    sendLine(TIMEOUT, TIMEOUT, nowMs);
-                    sendIdleTimeout(nowMs);
-                    sendLine(TXPOWER, TXPOWER, nowMs);
-                }
+                if (ok) extensionsTaken(nowMs);
+                break;
+            }
+            if (a.answer == HAND_PROBE)
+            {
+                if (ok) handsSeen_ = true;
+                else handsMissing_ = !handsSeen_;
                 break;
             }
             // A host from before Data2G PR #122: no reading, nothing refused.
@@ -522,6 +588,7 @@ void HostLink::onLine(const std::string& line, uint64_t nowMs)
             }
             if (flag == c.on) break;
             flag = c.on;
+            if (c.type == Type::Ptt && !c.on) lastPttOffMs_ = std::max<uint64_t>(nowMs, 1);
             Event e;
             e.type = c.type == Type::Ptt ? Event::Type::Ptt : Event::Type::Busy;
             e.on = c.on;
@@ -545,6 +612,17 @@ void HostLink::onLine(const std::string& line, uint64_t nowMs)
             e.type = Event::Type::HeardFrom;
             e.text = c.text;
             e.snr = c.snr;
+            emit(e);
+            break;
+        }
+        case Type::BcastNewer:
+        {
+            if (c.number != groupPort_) break;
+            Event e;
+            e.type = Event::Type::Newer;
+            e.text = c.text;
+            e.snr = c.snr;
+            e.count = c.count;
             emit(e);
             break;
         }
@@ -659,6 +737,7 @@ void HostLink::onLine(const std::string& line, uint64_t nowMs)
         case Type::Ref:
         {
             handsSeen_ = true;
+            handsMissing_ = false;
             Event e;
             e.type = Event::Type::HandRef;
             e.handRef = c.handRef;
@@ -689,6 +768,9 @@ void HostLink::onLine(const std::string& line, uint64_t nowMs)
             emit(e);
             break;
         }
+        case Type::Bench:
+            bench_ = true;
+            break;
         case Type::Cqframe:
         case Type::Other:
             break;
@@ -774,6 +856,7 @@ uint64_t HostLink::broadcast(const std::vector<std::vector<uint8_t>>& frames, co
     burst.mode = mode;
     burst.label = label;
     burst.yields = yields;
+    if (yields) burst.spreadMs = drawSpread(nowMs);
     Event e;
     e.type = Event::Type::Burst;
     e.id = burst.id;
@@ -785,7 +868,7 @@ uint64_t HostLink::broadcast(const std::vector<std::vector<uint8_t>>& frames, co
 }
 
 uint64_t HostLink::broadcast(const std::vector<std::vector<uint8_t>>& frames, const std::string& mode,
-                             uint64_t nowMs, const std::string& label, const HandWindow& window)
+                             uint64_t nowMs, const std::string& label, const HandWindow& window, bool yields)
 {
     if (frames.empty() || !canListen(window.delayS, window.tag, window.channels)) return 0;
     advance(nowMs);
@@ -795,6 +878,8 @@ uint64_t HostLink::broadcast(const std::vector<std::vector<uint8_t>>& frames, co
     burst.mode = mode;
     burst.label = label;
     burst.listen = Burst::Listen{window.delayS, window.tag, window.channels};
+    burst.yields = yields;
+    if (yields) burst.spreadMs = drawSpread(nowMs);
     Event e;
     e.type = Event::Type::Burst;
     e.id = burst.id;
@@ -970,8 +1055,28 @@ void HostLink::listenAnswered(bool ok)
 bool HostLink::mayGo(const Burst& burst, uint64_t nowMs) const
 {
     if (!burst.yields) return true;
-    if (lastSentMs_ != 0 && nowMs < lastSentMs_ + YIELD_GAP_MS) return false;
+    if (ptt_) return false;
+    uint64_t last = std::max(lastSentMs_, lastPttOffMs_);
+    if (last != 0 && nowMs < last + YIELD_GAP_MS + burst.spreadMs) return false;
     return nowMs >= yieldHoldMs_;
+}
+
+uint64_t HostLink::drawSpread(uint64_t nowMs)
+{
+    if (yieldSlots_ <= 1) return 0;
+    // Stations must draw differently: seeded from the callsign and the
+    // clock, then a xorshift.
+    if (spreadSeed_ == 0)
+    {
+        uint32_t h = 2166136261u;
+        for (char c : settings_.callsign) h = (h ^ (uint8_t)c) * 16777619u;
+        spreadSeed_ = h ^ (uint32_t)nowMs ^ (uint32_t)(nowMs >> 32);
+        if (spreadSeed_ == 0) spreadSeed_ = 1;
+    }
+    spreadSeed_ ^= spreadSeed_ << 13;
+    spreadSeed_ ^= spreadSeed_ >> 17;
+    spreadSeed_ ^= spreadSeed_ << 5;
+    return (uint64_t)(spreadSeed_ % (uint32_t)yieldSlots_) * YIELD_SLOT_MS;
 }
 
 // Hands the host the next burst, once it has none of ours.
@@ -980,6 +1085,11 @@ void HostLink::pump(uint64_t nowMs)
     Burst* burst = current();
     if (burst == nullptr || burst->state != BurstState::Queued || modeAsked_ || listenAsked_) return;
     if (!commandUp_ || groupPort_ < 0 || paused_) return;
+    // Another station's Hand window, heard: nothing of ours starts over
+    // the Hands answering it (Spud's roll calls, 2026-12-04).
+    if (nowMs < handsHoldMs_) return;
+    // The rig's own tuner, keying the rig while it matches.
+    if (nowMs < tunerHoldMs_) return;
     if (!mayGo(*burst, nowMs))
     {
         // A burst that doesn't yield goes ahead of those waiting, which
@@ -1009,6 +1119,9 @@ void HostLink::pump(uint64_t nowMs)
     }
     if (burst->listen)
     {
+        // One window at a time at the host: until our last one's HAND END
+        // it answers WRONG, and the burst would go with nobody listening.
+        if (window_) return;
         // The window is armed before the burst can go: the KISS port may
         // send it at once, and the two ports are separate sockets.
         assignTags(*burst);
@@ -1048,6 +1161,12 @@ bool HostLink::canListen(double delayS, int tag, const std::vector<int>& channel
     // One window at a time, as the host has.
     return !listenAsked_
            && std::none_of(bursts_.begin(), bursts_.end(), [](const Burst& b) { return b.listen.has_value(); });
+}
+
+bool HostLink::windowQueued() const
+{
+    return listenAsked_
+           || std::any_of(bursts_.begin(), bursts_.end(), [](const Burst& b) { return b.listen.has_value(); });
 }
 
 bool HostLink::windowBusy() const
@@ -1268,19 +1387,28 @@ std::string snippet(const std::string& text, size_t chars)
 namespace
 {
 
+// The engines' fixed burst labels, for xgettext: the flight recorder keeps
+// them in English, the channel field shows them translated.
+[[maybe_unused]] const char* const BURST_LABELS[] = {
+    RT_N_("ack"),     RT_N_("check-in"),       RT_N_("roll call"),      RT_N_("seal"), RT_N_("seal again"),
+    RT_N_("seal, repairs by Hand"), RT_N_("repairs"), RT_N_("repairs refused"), RT_N_("repair request"),
+};
+
 // Short for the field, in full for its tooltip.
 std::string described(const HostLink::Outgoing& o, const HostLink& link, bool full)
 {
-    const std::string what = o.label.empty() ? std::string("a burst") : o.label;
+    // A label of the engines' own is translated; a line of chat or a
+    // file's name stays as it is.
+    const std::string what = o.label.empty() ? tr("a burst") : tr(o.label.c_str());
     switch (o.state)
     {
         case HostLink::BurstState::Sending:
-            if (!link.busy()) return "Sending: " + what;
-            return (full ? "Waiting for a clear channel: " : "Busy, next: ") + what;
+            if (!link.busy()) return subst(tr("Sending: {0}"), {what});
+            return subst(full ? tr("Waiting for a clear channel: {0}") : tr("Busy, next: {0}"), {what});
         case HostLink::BurstState::Held:
-            return (full ? "Held while the session is busy: " : "Held: ") + what;
+            return subst(full ? tr("Held while the session is busy: {0}") : tr("Held: {0}"), {what});
         default:
-            return (link.paused() ? "Paused: " : "Queued: ") + what;
+            return subst(link.paused() ? tr("Paused: {0}") : tr("Queued: {0}"), {what});
     }
 }
 
@@ -1289,7 +1417,7 @@ std::string described(const HostLink::Outgoing& o, const HostLink& link, bool fu
 std::string channelLine(const HostLink& link)
 {
     std::vector<HostLink::Outgoing> out = link.outgoing();
-    if (out.empty()) return link.busy() ? "Channel busy" : "Channel clear";
+    if (out.empty()) return link.busy() ? tr("Channel busy") : tr("Channel clear");
     std::string line = described(out.front(), link, false);
     if (out.size() > 1) line += " (+" + std::to_string(out.size() - 1) + ")";
     return line;
@@ -1297,13 +1425,14 @@ std::string channelLine(const HostLink& link)
 
 std::string channelTip(const HostLink& link)
 {
-    std::string tip = link.busy() ? "Channel busy: data2g-host hears a signal" : "Channel clear";
+    std::string tip = link.busy() ? tr("Channel busy: data2g-host hears a signal") : tr("Channel clear");
     std::vector<HostLink::Outgoing> out = link.outgoing();
-    if (out.empty()) tip += "\nNothing of ours waits to go on D2G";
+    if (out.empty()) tip += "\n" + tr("Nothing of ours waits to go on D2G");
     for (const HostLink::Outgoing& o : out) tip += "\n" + described(o, link, true);
     if (link.sessionState() != HostLink::SessionState::None && link.buffer() > 0)
-        tip += "\nSession: " + std::to_string(link.buffer()) + " byte" + (link.buffer() == 1 ? "" : "s")
-               + " not yet acknowledged by " + link.sessionPeer();
+        tip += "\n" + subst(trn("Session: {0} byte not yet acknowledged by {1}",
+                                 "Session: {0} bytes not yet acknowledged by {1}", link.buffer()),
+                             {std::to_string(link.buffer()), link.sessionPeer()});
     return tip;
 }
 

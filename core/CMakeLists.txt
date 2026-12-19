@@ -7,6 +7,8 @@ configure_file(Version.h.in ${CMAKE_CURRENT_BINARY_DIR}/include/ragtime/Version.
 
 add_library(ragtime_core STATIC
     src/Version.cpp
+    # Words for the operator in their language (the app hands in gettext).
+    src/Translate.cpp
     # Package B: protocol v0, the Data2G link, session files, HamText, SHA-256.
     src/files/SessionFiles.cpp
     # Package G: the Files tab's rows and log, session files in a session.
@@ -25,11 +27,13 @@ add_library(ragtime_core STATIC
     src/protocol/Records.cpp
     src/protocol/Stream.cpp
     src/text/HamText.cpp
+    src/text/PlainText.cpp
     # JSON, for the gearbox thresholds and the plugins' JSON-RPC.
     src/json/Json.cpp
     # Plugins (docs/PLUGINS.md): their JSON-RPC, manifests, menus, and the
     # outbox with its send states and airtime budget.
     src/plugin/Base64.cpp
+    src/plugin/Globus.cpp
     src/plugin/Install.cpp
     src/plugin/Link.cpp
     src/plugin/Manifest.cpp
@@ -63,6 +67,15 @@ add_library(ragtime_core STATIC
     src/session/SessionLog.cpp
     # Searching the Broadcast and session logs (the Search tab, Ctrl+F).
     src/search/HistorySearch.cpp
+    # One station's engines behind a snapshot and actions (Raggety).
+    src/client/Station.cpp
+    src/client/StationFiles.cpp
+    src/client/StationGear.cpp
+    src/client/View.cpp
+    src/client/Mdns.cpp
+    src/client/Wire.cpp
+    # Ham chat read aloud and dictation made back into ham text.
+    src/speech/Lexicon.cpp
     # The radio's dial from rigctld (read only), the US data segments, and
     # the path log: src/radio/.
     src/radio/Bands.cpp
@@ -77,6 +90,12 @@ add_library(ragtime_core STATIC
     src/radio/RigSettings.cpp
     src/radio/TxMeters.cpp
     src/radio/AutoAlc.cpp
+    # Spotting to PSKReporter (IPFIX datagrams) and reading who hears us
+    # from its MQTT feed: src/spot/ (docs/PSKREPORTER.md).
+    src/spot/Feed.cpp
+    src/spot/Ipfix.cpp
+    src/spot/Mqtt.cpp
+    src/spot/Spotter.cpp
     # The flight recorder: the host link on disk, for reports and --replay.
     src/link/FlightRecorder.cpp
     # The Ear: the spectrum, and finding data2g-host's sound card in
@@ -92,8 +111,10 @@ add_library(ragtime_core STATIC
     src/voice/Devices.cpp
     src/voice/MicCheck.cpp
     # Inline pictures: the detail-preserving downscaler, orientation and
-    # what fits the air (the codecs are in image/).
+    # what fits the air (the codecs are in image/); the square and subject
+    # crops.
     src/picture/Picture.cpp
+    src/picture/Crop.cpp
     # Voice messages: the .sot file, the pitch strip and what a clip costs
     # the air (no audio, no codec).
     src/voice/Voice.cpp

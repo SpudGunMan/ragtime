@@ -242,8 +242,11 @@ FileEstimate estimateFile(uint64_t size, const std::string& name, const std::str
         add(bytes == estimate.pieceBytes ? pieceFrame : pieceFrame - (estimate.pieceBytes - bytes));
     }
     close();
-    estimate.wallSeconds = estimate.airSeconds
-                           + (double)std::max(0, estimate.bursts - 1) * ((double)FILE_BURST_GAP_MS / 1000.0);
+    // Each gap, and the spread it takes on average (HostLink::YIELD_SLOTS).
+    const double gapS = ((double)FILE_BURST_GAP_MS
+                         + (double)(link::HostLink::YIELD_SLOTS - 1) / 2.0 * (double)link::HostLink::YIELD_SLOT_MS)
+                        / 1000.0;
+    estimate.wallSeconds = estimate.airSeconds + (double)std::max(0, estimate.bursts - 1) * gapS;
     return estimate;
 }
 

@@ -2,6 +2,7 @@
 #define RAGTIME_PREFS_H
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -46,6 +47,8 @@ struct StationPrefs
     std::vector<std::string> autoAccept;   // stations whose files are saved without asking
     bool sealChat = false;      // our broadcast chat is sealed too (files always are)
     bool answerRollCalls = true;    // check in by Hand to the roll calls heard
+    bool qrtOnClose = true;     // ask to send a QRT on D2G when Ragtime closes
+    bool askQsy = true;         // offer a QSY when a frequency is picked on the dial
     // A desktop notification for every message heard on D2G with the
     // window in the background; off, only for those addressed to us.
     bool notifyBroadcast = true;
@@ -69,6 +72,23 @@ struct StationPrefs
     // known (needs a rig).
     bool usSegmentsOnly = false;
     VoicePrefs voice;
+    // Settings > Spotting (docs/PSKREPORTER.md), both off by default: send
+    // the stations heard to PSKReporter, and read who hears us from its
+    // MQTT feed. Our locator goes as Settings has it, or cut to its four
+    // characters; the antenna is free text.
+    bool spotReport = false;
+    bool spotFeed = false;
+    bool spotFourCharLocator = false;
+    std::string spotAntenna;
+    // The desktop seat (docs/ANDROID.md, "The desktop seat"): a phone
+    // running Raggety may sit at this station over the LAN, on this TCP
+    // port. Off by default.
+    bool seatOn = false;
+    int seatPort = 8340;
+    // The control socket for ragtimectl (docs/CONTROL_SOCKET.md): a Unix
+    // socket for programs of this user on this computer. Off by default;
+    // RAGTIME_CONTROL_SOCKET overrides it either way.
+    bool controlSocketOn = false;
 
     bool readsDial() const { return rig.source != ragtime::radio::RigSource::None; }
 };
@@ -175,6 +195,13 @@ std::string sentPicturesDir();
 // again: beside the --config file (<config>.sent-voice), or
 // appDataDir()/sent-voice; each in a folder of its own, as pictures are.
 std::string sentVoiceDir();
+// What phones seated here upload to send (pictures, voice, files): beside
+// the --config file (<config>.seat-uploads), or appDataDir()/seat-uploads.
+std::string seatUploadsDir();
+// The phones paired with the desktop seat, as client::Pairing::save
+// writes them. Under a key named so that Help > Save a report leaves it out.
+std::string loadSeatPhones();
+void saveSeatPhones(const std::string& text);
 // The hot frequencies the dial's dropdown lists, the operator's to edit
 // (radio::parseHotFrequencies): beside the --config file
 // (<config>.frequencies.txt), or appDataDir()/frequencies.txt.
@@ -200,6 +227,19 @@ void setPluginSeals(const std::string& id, bool seals);
 // Whether a plugin whose manifest asks for Hands may use them.
 bool pluginHands(const std::string& id);
 void setPluginHands(const std::string& id, bool hands);
+// Whether a plugin sends with no airtime budget (Settings > Plugins'
+// Unrestrict airtime; off by default).
+bool pluginUnrestricted(const std::string& id);
+void setPluginUnrestricted(const std::string& id, bool unrestricted);
+// Whether a plugin whose manifest asks may set the locator reports go
+// with, for one run (off by default). The locator it sets is never saved.
+bool pluginLocator(const std::string& id);
+void setPluginLocator(const std::string& id, bool locator);
+// The plugin's layers on Globus the operator ticked (true) or unticked
+// (false) in the Layers list, by layer id: the choice lasts across
+// restarts, whatever the plugin's own visible says.
+std::map<std::string, bool> pluginLayerChoices(const std::string& id);
+void setPluginLayerChoices(const std::string& id, const std::map<std::string, bool>& choices);
 
 // The spell checker's own words (text::parseWordList): beside the --config
 // file (<config>.words.txt), or appDataDir()/words.txt.
@@ -218,6 +258,7 @@ constexpr const char* TABLE_WIDTH = "/Window/StationTableWidth";      // Globus 
 constexpr const char* GLOBUS_WIDTH = "/Window/GlobusWidth";
 constexpr const char* RECENT_HEIGHT = "/Window/RecentWorkHeight";      // under the station list
 constexpr const char* THEME = "/Window/Theme";                        // ThemeChoice: 0 the desktop's, 1 light, 2 dark
+constexpr const char* LANGUAGE = "/Window/Language";                  // "" the system's, else "fr" and so on
 constexpr const char* SORT_COLUMN = "/Stations/SortColumn";
 constexpr const char* SORT_ASCENDING = "/Stations/SortAscending";
 constexpr const char* RECENT_ORDER = "/Stations/RecentWorkOrder";     // radio::WorkOrder
@@ -265,6 +306,19 @@ constexpr const char* VOICE_DECK_LEVELLER = "/Voice/Deck/LevellerTenthsDb";
 constexpr const char* VOICE_DECK_RATE = "/Voice/Deck/RateBitsPerSecond";
 // The most airtime a clip should take: the deck's bar turns red past it.
 constexpr const char* VOICE_MAX_AIR = "/Voice/MaxAirSeconds";
+// Spotting to PSKReporter (Settings > Spotting).
+constexpr const char* SPOT_REPORT = "/Spotting/Report";
+constexpr const char* SPOT_FEED = "/Spotting/Feed";
+constexpr const char* SPOT_FOUR_CHAR_LOCATOR = "/Spotting/FourCharLocator";
+constexpr const char* SPOT_ANTENNA = "/Spotting/Antenna";
+// No window sets these: for development and the bench. Test marks every
+// report a test and sends it to PSKReporter's test listener; the hosts
+// and ports point elsewhere, as at the bench's fake PSKReporter.
+constexpr const char* SPOT_TEST = "/Spotting/Test";
+constexpr const char* SPOT_REPORT_HOST = "/Spotting/ReportHost";
+constexpr const char* SPOT_REPORT_PORT = "/Spotting/ReportPort";
+constexpr const char* SPOT_FEED_HOST = "/Spotting/FeedHost";
+constexpr const char* SPOT_FEED_PORT = "/Spotting/FeedPort";
 } // namespace keys
 
 #endif

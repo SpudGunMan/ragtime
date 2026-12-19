@@ -1,7 +1,7 @@
 name: Build and test
 
 # Each PR gets the quick Ubuntu build and tests. The rest (GCC 16, Windows,
-# AppImage, macOS) runs only when started by hand: Actions > Build and test >
+# AppImage, macOS, Android) runs only when started by hand: Actions > Build and test >
 # Run workflow, which runs every job. Jeff chose this on 2026-10-22, since
 # threads build, test and run tools/gcc16/check.py before every push.
 on:
@@ -18,7 +18,7 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y build-essential cmake pkg-config libwxgtk3.2-dev libgtk-3-dev libhamlib-dev libpipewire-0.3-dev \
-          libopenjp2-7-dev libwebp-dev libheif-dev libheif-plugin-libde265
+          libopenjp2-7-dev libwebp-dev libheif-dev libheif-plugin-libde265 gettext
     - name: Build
       run: |
         cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -43,7 +43,7 @@ jobs:
       run: |
         apt-get update
         apt-get install -y --no-install-recommends cmake make pkg-config libwxgtk3.2-dev libgtk-3-dev \
-          libhamlib-dev libpipewire-0.3-dev libopenjp2-7-dev libwebp-dev libheif-dev
+          libhamlib-dev libpipewire-0.3-dev libopenjp2-7-dev libwebp-dev libheif-dev gettext
     - name: Build
       run: |
         # The image's GCC 16 is in /usr/local/bin; never let Debian's g++ in.
@@ -67,7 +67,7 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends cmake make git zip \
-          g++-mingw-w64-x86-64-posix wine wine64 autoconf automake libtool
+          g++-mingw-w64-x86-64-posix wine wine64 autoconf automake libtool gettext
     - name: Build and zip
       run: packaging/windows/make-zip.sh
     - name: Test under Wine
@@ -76,11 +76,14 @@ jobs:
       run: ctest --test-dir build-win --output-on-failure
     - name: Checksum
       # Printed in the log and the run summary, to check a downloaded
-      # artifact against before it goes into a release.
+      # artifact against before it goes into a release. Every packaging
+      # job keeps its one file unzipped (archive: false), so the artifact
+      # is the release file itself, named for the version, as the release
+      # takes it (Ragtime-0.6.0-beta-a26e635-x86_64.AppImage).
       run: (cd dist && sha256sum *.zip) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: ragtime-windows-x86_64
+        archive: false
         path: dist/*.zip
         if-no-files-found: error
 
@@ -94,14 +97,14 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y build-essential cmake curl file pkg-config libwxgtk3.2-dev libgtk-3-dev libpipewire-0.3-dev \
-          libopenjp2-7-dev libwebp-dev libheif-dev libheif-plugin-libde265 git autoconf automake libtool
+          libopenjp2-7-dev libwebp-dev libheif-dev libheif-plugin-libde265 git autoconf automake libtool gettext wx3.2-i18n
     - name: Build the AppImage
       run: packaging/linux/make-appimage.sh
     - name: Checksum
       run: (cd dist && sha256sum *.AppImage) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: ragtime-appimage-x86_64
+        archive: false
         path: dist/*.AppImage
         if-no-files-found: error
 
@@ -124,13 +127,83 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Install packages
-      run: brew install autoconf automake libtool python
+      # python3 comes with the runner image. Installing brew's python pulled
+      # in a new python@3.15 that Intel runners build from source and then
+      # can't link over the image's own, so leave it and every
+      # installed formula as the image has them.
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: 1
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
+        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+      run: |
+        brew install autoconf automake libtool gettext
+        python3 --version
     - name: Build, test and zip
       run: packaging/macos/make-zip.sh
     - name: Checksum
       run: (cd dist && shasum -a 256 *.zip) | tee -a "$GITHUB_STEP_SUMMARY"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
-        name: ragtime-macos-${{ matrix.arch }}
+        archive: false
         path: dist/*.zip
+        if-no-files-found: error
+
+  android:
+    # Raggety, the Android app (Kotlin and Compose over core's
+    # client::Station): the debug APK, lint and the JVM's unit tests. The
+    # device tests need a phone or an emulator and the bench
+    # (tools/android-smoke.sh), so they are not here.
+    name: Android (Raggety)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Install the SDK parts the build pins
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+          "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+    - name: Build, lint and test
+      run: packaging/android/make-apk.sh
+    - name: Checksum
+      run: (cd dist && sha256sum *.apk) | tee -a "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v7
+      with:
+        archive: false
+        path: dist/*.apk
+        if-no-files-found: error
+
+  sums:
+    # SHA256SUMS-<version>-beta over the run's release files, made once
+    # every packaging job has passed, so the run gives the whole release:
+    # the AppImage, the Windows zip, both Mac zips, the APK and the sums.
+    name: SHA256SUMS
+    if: github.event_name == 'workflow_dispatch'
+    needs: [windows, appimage, macos, android]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v8
+      with:
+        # The zips come as they are: without skip-decompress the action
+        # sees a .zip and unpacks it.
+        path: release
+        merge-multiple: true
+        skip-decompress: true
+    - name: Write the sums
+      run: |
+        . packaging/release-name.sh
+        sums="SHA256SUMS-$RAGTIME_VERSION${RAGTIME_RELEASE_TAG:+-$RAGTIME_RELEASE_TAG}"
+        ls -l release
+        mkdir -p dist
+        (cd release && sha256sum *.AppImage *.zip *.apk) > "dist/$sums"
+        tee -a "$GITHUB_STEP_SUMMARY" < "dist/$sums"
+    - uses: actions/upload-artifact@v7
+      with:
+        path: dist/SHA256SUMS-*
+        archive: false
         if-no-files-found: error

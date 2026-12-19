@@ -98,6 +98,9 @@ public:
     // Send pressed: true when the text went, and the line is cleared.
     void onSend(std::function<bool(const std::string& typed)> fn) { onSend_ = std::move(fn); }
     void onGear(std::function<void()> fn) { onGear_ = std::move(fn); }
+    // A station's gear clicked on the right of its line: send in that
+    // mode (Data2G's name) from now on.
+    void onAdoptGear(std::function<void(const std::string& mode)> fn) { onAdoptGear_ = std::move(fn); }
     void onCancel(std::function<void(uint64_t id)> fn) { onCancel_ = std::move(fn); }
     void onResend(std::function<void(uint64_t id)> fn) { onResend_ = std::move(fn); }
     // Fixing a line of ours before its seal (docs/PROTOCOL.md, "Edits"):
@@ -174,6 +177,16 @@ public:
     {
         cardHtml_ = std::move(html);
         onCard_ = std::move(clicked);
+    }
+    // A heard QSY's Follow link (Ben K1PDX's idea, Jeff 2026-12-07):
+    // whether it shows (the rig can be tuned), and the link clicked, with
+    // the station and where it went.
+    void onFollowQsy(std::function<bool()> can,
+                     std::function<void(const std::string& call, uint64_t hz, ragtime::protocol::Status::Width width)>
+                         follow)
+    {
+        canFollow_ = std::move(can);
+        onFollow_ = std::move(follow);
     }
     void pastPictures(std::function<wxString(const std::string& path, const wxWindow* list, const wxString& href)> html,
                       std::function<void(const std::string& path)> view)
@@ -270,6 +283,7 @@ private:
 
     std::function<bool(const std::string&)> onSend_;
     std::function<void()> onGear_;
+    std::function<void(const std::string&)> onAdoptGear_;
     std::function<void(uint64_t)> onCancel_, onResend_;
     std::function<void(wxMenu&, const std::string&)> onLineMenu_;
     std::function<EditResult(uint64_t, const std::string&)> onEdit_;
@@ -285,6 +299,8 @@ private:
     std::function<wxString(uint64_t, const wxWindow*, const wxString&)> pictureHtml_;
     std::function<wxString(const std::string&, const wxWindow*, const wxString&)> pastPictureHtml_;
     std::function<void(const std::string&)> onViewPast_;
+    std::function<bool()> canFollow_;
+    std::function<void(const std::string&, uint64_t, ragtime::protocol::Status::Width)> onFollow_;
     std::function<bool(uint16_t)> noticeOpens_;
     std::function<void(const ragtime::plugin::Notice&)> onNoticeOpened_;
     std::function<wxString(uint64_t, bool, const wxWindow*)> cardHtml_;

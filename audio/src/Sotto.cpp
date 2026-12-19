@@ -1,7 +1,9 @@
 // libsotto loaded at run time: see Sotto.h.
 #include "ragtime/voice/Sotto.h"
+#include "ragtime/Translate.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -129,7 +131,11 @@ void closeLibrary(void* lib)
     FreeLibrary((HMODULE)lib);
 }
 #else
-#ifndef __APPLE__
+#if defined(__ANDROID__)
+// Android keeps an app's libraries unversioned, in its own folder, where
+// dlopen finds them by name (Raggety builds libsotto.so into the APK).
+constexpr const char* LIBRARY_NAME = "libsotto.so";
+#elif !defined(__APPLE__)
 constexpr const char* LIBRARY_NAME = "libsotto.so.0";
 
 std::string programFolder()
@@ -208,9 +214,11 @@ std::vector<std::string> sottoCandidates()
     {
         if (*env) out.push_back(env);
     }
-#ifdef __APPLE__
+#if defined(__APPLE__)
     const auto native = macosSottoCandidates();
     out.insert(out.end(), native.begin(), native.end());
+#elif defined(__ANDROID__)
+    out.push_back(LIBRARY_NAME);    // the app's own library folder
 #else
     std::string here = programFolder();
     if (!here.empty())
@@ -261,22 +269,27 @@ Sotto::Sotto(const std::string& path)
         // every other path; the next place may still have a good one.
         bool there = file.find_first_of("\\/") != std::string::npos ? fileExists(file)
                      : why.find("No such file") == std::string::npos
-                           && why.find("Windows error 126") == std::string::npos;
+                           && why.find(std::strerror(ENOENT)) == std::string::npos
+                           && why.find("Windows error 126") == std::string::npos
+                           // Android's linker: the library itself, not one it needs.
+                           && why.find("\"libsotto.so\" not found") == std::string::npos;
         if (there && foundWhy.empty()) foundWhy = why;
     }
     if (!foundWhy.empty())
         info_.why = foundWhy;
     else if (!path.empty())
-        info_.why = "libsotto isn't at " + path;
+        info_.why = subst(tr("libsotto isn't at {0}"), {path});
     else
 #ifdef _WIN32
-        info_.why = "sotto.dll isn't installed: put it beside ragtime.exe, or set RAGTIME_SOTTO to its path";
+        info_.why = tr("sotto.dll isn't installed: put it beside ragtime.exe, or set RAGTIME_SOTTO to its path");
+#elif defined(__ANDROID__)
+        info_.why = tr("This copy of Raggety was built without libsotto");
 #elif defined(__APPLE__)
-        info_.why = "libsotto isn't installed: put libsotto.0.dylib in Ragtime.app/Contents/Frameworks, "
-                    "or set RAGTIME_SOTTO to its path";
+        info_.why = tr("libsotto isn't installed: put libsotto.0.dylib in Ragtime.app/Contents/Frameworks, "
+                       "or set RAGTIME_SOTTO to its path");
 #else
-        info_.why = "libsotto isn't installed: build it with packaging/build-sotto.sh in Ragtime's checkout, "
-                    "or set RAGTIME_SOTTO to libsotto.so.0's path";
+        info_.why = tr("libsotto isn't installed: build it with packaging/build-sotto.sh in Ragtime's checkout, "
+                       "or set RAGTIME_SOTTO to libsotto.so.0's path");
 #endif
 }
 
@@ -291,7 +304,7 @@ bool Sotto::open(const std::string& file, std::string& why)
     void* lib = openLibrary(file, error);
     if (!lib)
     {
-        why = "libsotto couldn't be loaded (" + error + ")";
+        why = subst(tr("libsotto couldn't be loaded ({0})"), {error});
         return false;
     }
     auto api = std::make_unique<SottoApi>();
@@ -308,8 +321,9 @@ bool Sotto::open(const std::string& file, std::string& why)
     if (!ok)
     {
         closeLibrary(lib);
-        why = file + " isn't a libsotto Ragtime can use (a function is missing: Ragtime needs sotto v3.8, "
-                     "which packaging/build-sotto.sh builds)";
+        why = subst(tr("{0} isn't a libsotto Ragtime can use (a function is missing: Ragtime needs sotto v3.8, "
+                        "which packaging/build-sotto.sh builds)"),
+                     {file});
         return false;
     }
     api->lr = bind(lib, "sotto_lr_enc16_create", api->lrEncCreate)
@@ -350,8 +364,8 @@ bool Sotto::open(const std::string& file, std::string& why)
     if (codec == 0)
     {
         closeLibrary(lib);
-        why = file + " speaks " + (name.empty() ? std::string("an unnamed format") : "\"" + name + "\"")
-              + ", not sotto v3.8 (codec 2): packaging/build-sotto.sh builds the one Ragtime needs";
+        why = subst(tr("{0} speaks {1}, not sotto v3.8 (codec 2): packaging/build-sotto.sh builds the one Ragtime needs"),
+                    {file, name.empty() ? tr("an unnamed format") : "\xe2\x80\x9c" + name + "\xe2\x80\x9d"});
         return false;
     }
     handle_ = lib;

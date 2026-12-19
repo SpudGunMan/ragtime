@@ -70,6 +70,11 @@
 //   or an open window holds the group's bursts. A Hand lasts setHandMs
 //   (0 in tests, 10560 on the bench). With setHands(false), a host from
 //   before it: no REF, and HAND is WRONG.
+// - The mode heard, as data2g-host since Data2G PR #455: to a KISS
+//   client that sent SETHARDWARE "RXMODE ON", an RXMODE frame ("RXMODE
+//   mode", the sender's mode) ahead of each group burst's frames, after
+//   its REF frame. With setRxModes(false), a host from before it, which
+//   ignores RXMODE ON.
 // - With setPlainKiss, a KISS modem that isn't Data2G, as Mercury 1.9.24
 //   is (read from its source): DATA2G ON, BCAST OPEN, BCAST MODE, HAND,
 //   TIMEOUT and TXPOWER are WRONG, MODES answers "MODE 1 DATAC3" and OK.
@@ -145,6 +150,7 @@ public:
     // Hands and REF lines, as data2g-host since Data2G PR #146 (off: as
     // before it). A Hand keys the radio this long.
     void setHands(bool on) { hands_ = on; }
+    void setRxModes(bool on) { rxModes_ = on; }
     void setHandMs(int ms) { handMs_ = ms; }
     // How far off this host's bursts land as the others hear them, Hz:
     // their REF lines' offset.
@@ -180,6 +186,14 @@ public:
     // with this chance (0 to 1), its HEARD line names no call
     // ("BCAST n HEARD snr"), as data2g-host's does then.
     void setHeaderLoss(double fraction) { headerLoss_ = fraction; }
+    // Data2G issue #468's grammar: key=value words at the end of the HEARD,
+    // LOST and DROPPED lines ("mode=... bench=1"), which a client ignores
+    // unless it knows them.
+    void setStatusKeys(bool on) { statusKeys_ = on; }
+    // A burst in a later Data2G format this host can't read: with this
+    // chance (0 to 1), a group burst heard is "BCAST n NEWER call snr ver=N"
+    // and no frames, as data2g-host's will be (Data2G issue #468).
+    void setNewer(double fraction) { newer_ = fraction; }
     size_t framesLost() const { return framesLost_; }
     // Closes the command port's client, as a host that stopped would.
     void closeCommand();
@@ -235,6 +249,8 @@ private:
     double heardAtDb();
     // " 12.5" for a HEARD line, when this host reports SNRs.
     std::string snrSuffix(double dB) const;
+    // " mode=... bench=1" with setStatusKeys, else nothing.
+    std::string statusKeys(const std::string& mode) const;
     void writeTo(Port& port, const std::vector<uint8_t>& bytes);
 
     FakeAir& air_;
@@ -263,6 +279,8 @@ private:
     size_t burstsSent_ = 0;
     double loss_ = 0.0;
     double headerLoss_ = 0.0;
+    bool statusKeys_ = false;
+    double newer_ = 0.0;
     size_t framesLost_ = 0;
     std::mt19937 lossRandom_{12345};
     int airtimeMs_ = 0;
@@ -308,6 +326,8 @@ private:
     bool hands_ = true;
     bool handClient_ = false;   // the command client sent a HAND command
     bool refsOn_ = false;       // the KISS client sent REFS ON
+    bool rxModes_ = true;       // a host since Data2G PR #455
+    bool rxModeOn_ = false;     // the KISS client sent RXMODE ON
     bool narrow_ = false;       // BW500
     int handMs_ = 0;
     double offsetHz_ = 0.0;
