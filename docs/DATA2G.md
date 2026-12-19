@@ -28,7 +28,9 @@ was read at its head,
 were read at master
 [85d10fa](https://github.com/arodland/Data2G/commit/85d10fa)
 (2026-12-10), after v1.0.0-beta2. RXFROM (Data2G PR #512, "The sender
-heard" below) was read at v1.0.0-beta4 (2026-12-17).
+heard" below), Hand calls (Data2G PR #506) and WIDE Hands (Data2G PR
+#521, "Hand calls" and "WIDE Hands" below) were read at v1.0.0-beta4
+(2026-12-17).
 
 ## Where to look in Data2G
 
@@ -88,7 +90,7 @@ Python host needs only numpy and scipy; torch is for training.
 | `TXPOWER [dB]` | `TXPOWER -1.2` / `OK` / `WRONG` | PR #122, with `DATA2G ON` (else `WRONG`). Bare: the output volume. With `dB`, -60 to 0 (to 20 before Data2G c1a9f15; above 0 only clips): sets it (0 puts a burst's peak at full scale). Not reset when the client goes |
 | `CLEANTXBUFFER [n]` | `CLEANTXBUFFER OK a b c` / `LATE` / `BUFFEREMPTY` / `FAILED` | Then `CLEANTXBUFFER SETTLED a b c [UNKNOWN]` (PROTOCOL.md, "Cuts") |
 | `SN` | `SN snr` | The session partner's last burst, pilot S/N in 2500 Hz. `WRONG` before one |
-| `VERSION` | `VERSION Data2G x.y.z` | |
+| `VERSION` | `VERSION Data2G x.y.z` | No `OK` after it. `HostLink` asks once `DATA2G ON` is taken (`hostVersion`): Hand calls and WIDE Hands came in 1.0.0-beta4 (`link::versionTakesCalls`), and no other command says a host has them |
 | `BCAST OPEN D2G FROM call` | `BCAST PORT n` | A KISS port for the group, each burst naming the sender. Only data2g-host has groups: another modem on the same ports answers `WRONG` (below) |
 | `BCAST MODE n mode` | `OK` / `WRONG` | The port's transmit mode (below) |
 | `MODES` | `MODE ...` lines, then `OK` | `MODE name width-Hz bytes-per-codeword max-codewords seconds-at-1 seconds-at-max`, narrowest first. Since PR #186, `CHANNELS awgn mpg mpp mpd` and one `THRESHOLD name dB...` per mode (same order, `-` for never reached) follow before `OK` |
@@ -515,6 +517,77 @@ still ignores the Hand's holds (`CW_FORCE_S` in `data2g/arq/engine.py`
 at e09e19d), and `TXPOWER` still isn't reset
 when the client goes. `docs/hand-burst.md` recommends a callsign in the
 payload, which Jeff has decided for Ragtime (2026-11-08).
+
+## Hand calls
+
+Data2G PR #506 (issue #504, merged 2026-12-17, in v1.0.0-beta4; its
+`docs/arq.md` §9 and `docs/hand-burst.md`, "Hand calls: opening a
+round", and `data2g/handcall.py`) lets a client open a round of Hands
+with a burst made for it, in place of a frame of its own under `HAND
+LISTEN`. The call is the floor head with header mode 14 and the Hand's
+polar code: 63 bits and a CRC-16 holding the caller's callsign, the
+tag, the delay, the channel count and 16 bits of the client's own. HF
+only.
+
+- **`HAND CALL d tag n client FAST|NORMAL|DUP [WIDE]`.** Sends a call and
+  arms the window it asks for: channels 0 to n - 1 (1 to 40, or 1 to 20
+  WIDE, within the `BW` width), `d` seconds after the call's own end (1
+  to 15.5, sent to the nearest 0.5). `client` is 0 to 65535 and the host
+  never reads it. The form is the caller's: FAST 3.24 s (162 coded
+  bits), NORMAL 4.84 s (324), DUP 6.44 s (324 and a second head 2.48 s
+  in). Data2G's 10% failure points on mid-latitude fading (mpg) are -5.5,
+  -6.3 and -9.6 dB, against -4.6 for one codeword of `fsk16r25-r1/3`
+  (14.8 s) and -9.6 for that burst with its control sent twice (20 s).
+  The call goes when a broadcast burst could, ahead of the KISS frames
+  queued: `OK`, then `HAND CALLED` as it keys, then the window's lines
+  as for `HAND LISTEN`, or `HAND END EXPIRED` if it found no gap in
+  30 s. One window at a time: `WRONG` while a listen or a call is armed
+  or open, and a `HAND LISTEN` is `WRONG` while a call is. `WRONG` too
+  for bad numbers, on FM, for a `MYCALL` the call can't carry, and from
+  a host before calls. `HAND CANCEL` stops a call not yet gone.
+  `HostLink::handCall` queues it as a burst with no frames (`Burst`
+  Sending at the `OK`, Sent at `HAND CALLED`, `HandCalled`); a `WRONG`
+  comes as `Refused` with the line, and `takesCalls()` turns false for
+  the rest of the link.
+- **A call heard** is a `REF` like any burst's (its end the call's end)
+  and then `CALL id call tag d n client`, with ` WIDE` at the end when it
+  asks for WIDE Hands. `call` is the sender's callsign when standard (one
+  or two letters or digits, a digit, one to three letters), else `#` and
+  six hex digits, the top 22 bits of SHA-256 over it: the same hash a
+  Ragtime Hand carries (`protocol::handCallHash`), which `BroadcastChat`
+  puts back to a call it has heard. Answer with `HAND SEND id tag d`,
+  `WIDE` if it says so. A call that failed its CRC is a `REF ... LOST`
+  alone. `HostLink` gives `CallHeard` with the call and the `REF` before
+  it (its S/N NaN if that `REF` wasn't seen).
+- **Holds.** From a `CALL` until its window is over (d + 11.16 s after
+  its end, 26.7 s at most) the host starts no CQ, broadcast, ID or KISS
+  burst of its own, `HAND CANCEL` or not; session bursts and its own
+  `HAND SEND` still go. Ragtime holds its queue the same way
+  (`Seals::heardHandWindow`). A host before calls holds `BUSY` by the
+  call's energy and prints nothing.
+- **What Ragtime uses it for.** Roll calls, where every Ragtime heard
+  lately says in its Hello that its host hears calls (PROTOCOL.md,
+  "Roll calls"). Ragtime's 16 bits are a kind (4) and a round (12).
+
+## WIDE Hands
+
+Data2G PR #521 (issue #505, merged 2026-12-17, in v1.0.0-beta4; its
+`docs/hand-burst.md`, "WIDE Hands") gives a second form of Hand for fast
+fading: 8 tones 12.5 Hz apart, twice the other's spacing, the same
+10.56 s, the same 79 bits coded into 324 bits instead of 162, the same
+tags and timing. A channel is 100 Hz wide on a 120 Hz pitch, numbered
+from the centre out (0 at 1440 Hz, 1 at 1560, 2 at 1320): 20 of them, 4
+within 500 Hz and 10 within 1200 (`link::wideHandChannelsWithin`,
+`HostLink::wideHandChannels`: 4 with the narrow setting, else 20).
+Data2G measures it about 0.8 dB worse on noise alone, as good or better
+on ordinary fading, about -15 dB at 10 Hz Doppler spread and -7.7 dB at
+30 Hz, where the other never decodes.
+
+`WIDE` as the last word of `HAND SEND`, `HAND LISTEN`, `HAND OVERHEAR`
+and `HAND CALL` picks it. Every station of a round uses the same form: a
+Hand of the other form isn't decoded. `WRONG` on FM and from a host
+before it. Ragtime asks for WIDE Hands only on a roll call by call
+(PROTOCOL.md, "Roll calls"), and answers WIDE when a call asks.
 
 ## Not in Data2G yet (asks)
 
