@@ -432,6 +432,7 @@ enum class RefusalReason : uint8_t
     Cancelled = 1,          // the operator cancelled the file
     NotHeld = 2,            // the sender no longer holds it (expired, or lost in a restart)
     Closed = 3,             // the seal is out of its sensitivity window
+    OtherDial = 4,          // the sender has changed frequency: its seals go only where their items went
 };
 
 // The seal's sender saying no, once for every station that asked: the

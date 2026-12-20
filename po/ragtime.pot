@@ -7557,7 +7557,11 @@ msgstr ""
 msgid "{0} closed its repairs"
 msgstr ""
 
-#: core/src/broadcast/Seals.cpp:112
+#: core/src/broadcast/Seals.cpp:114
+msgid "{0} has changed frequency"
+msgstr ""
+
+#: core/src/broadcast/Seals.cpp:116
 msgid "{0} won't repair it"
 msgstr ""
 

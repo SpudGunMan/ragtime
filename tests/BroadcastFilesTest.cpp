@@ -2989,6 +2989,179 @@ void testSealedApps()
     CHECK(a.seals.ourMark(seqs[2]).mark != Seals::Mark::None);
 }
 
+// Seals across a QSY (docs/PROTOCOL.md): a seal goes only on the dial its
+// items went on. Ours waiting when the dial moves away wait for it to come
+// back, and lapse after AWAY_HOLD_MS or once something of ours goes on the
+// new dial; a dial change ends a seal's run.
+constexpr uint64_t DIAL_X = 14105000;
+constexpr uint64_t DIAL_Y = 14110000;
+
+size_t sealsHeard(const Station& s, const std::string& from, uint32_t* first = nullptr, size_t* count = nullptr)
+{
+    size_t n = 0;
+    for (const protocol::Record& r : s.heard)
+    {
+        const protocol::Seal* seal = r.as<protocol::Seal>();
+        if (seal == nullptr || r.header.callsign != from) continue;
+        n++;
+        if (first != nullptr) *first = seal->firstItem;
+        if (count != nullptr) *count = seal->items.size();
+    }
+    return n;
+}
+
+uint32_t lastTextSeq(const Station& s)
+{
+    uint32_t seq = 0;
+    for (const protocol::Record& r : s.heard)
+    {
+        if (isType(r, protocol::RecordType::Text)) seq = r.header.seq;
+    }
+    return seq;
+}
+
+void testSealHeldForDial()
+{
+    Air air;
+    Station& a = air.add("AG7EW", 1);
+    Station& b = air.add("KC2G", 2);
+    a.chat.setDial(DIAL_X);
+    b.chat.setDial(DIAL_X);
+    air.run(2000);
+    a.chat.send("one", "", now);
+    a.chat.send("two", "", now);
+    air.run(10000);
+    // Off 5 kHz before the seal is due: it waits for the dial to come back.
+    a.chat.setDial(DIAL_Y);
+    air.run(Seals::RIDE_QUIET_MS + 30000);
+    CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)0);
+    CHECK(!a.seals.nextSealMs());
+    CHECK_EQ(a.seals.itemsLapsed(), (size_t)0);
+    // Back within a kilohertz, inside AWAY_HOLD_MS: it goes.
+    a.chat.setDial(DIAL_X + 500);
+    air.run(30000);
+    CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)1);
+    CHECK_EQ(a.seals.itemsLapsed(), (size_t)0);
+
+    // Away longer than AWAY_HOLD_MS: it lapses, never sent, even once back.
+    a.chat.send("three", "", now);
+    air.run(10000);
+    a.chat.setDial(DIAL_Y);
+    air.run(Seals::AWAY_HOLD_MS + 30000);
+    CHECK_EQ(a.seals.itemsLapsed(), (size_t)1);
+    a.chat.setDial(DIAL_X);
+    air.run(Seals::RIDE_QUIET_MS + 30000);
+    CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)1);
+    // A dial not known is never another: no rig, no change.
+    a.chat.setDial(std::nullopt);
+    a.chat.send("four", "", now);
+    air.run(Seals::RIDE_QUIET_MS + 30000);
+    CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)2);
+}
+
+void testSealRunBreaksAtQsy()
+{
+    Air air;
+    Station& a = air.add("AG7EW", 1);
+    Station& b = air.add("KC2G", 2);
+    a.chat.setDial(DIAL_X);
+    air.run(2000);
+    a.chat.send("on x", "", now);
+    air.run(10000);
+    // A line on the new dial: the one held for the old lapses at once, and
+    // the seal lists only what went here.
+    a.chat.setDial(DIAL_Y);
+    a.chat.send("on y", "", now);
+    air.run(10000);
+    CHECK_EQ(a.seals.itemsLapsed(), (size_t)1);
+    uint32_t onY = lastTextSeq(b);
+    air.run(Seals::RIDE_QUIET_MS + 30000);
+    uint32_t first = 0;
+    size_t count = 0;
+    CHECK_EQ(sealsHeard(b, "AG7EW", &first, &count), (size_t)1);
+    CHECK_EQ(first, onY);
+    CHECK_EQ(count, (size_t)1);
+}
+
+// The QSY we send carries the seal over what went on the old dial, due or
+// not, with no Hand window: we tune away once it has gone.
+void testSealRidesQsy()
+{
+    Air air;
+    Station& a = air.add("AG7EW", 1);
+    Station& b = air.add("KC2G", 2);
+    a.chat.setDial(DIAL_X);
+    air.run(2000);
+    a.chat.send("before the qsy", "", now);
+    air.run(10000);
+    CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)0);
+    size_t keyings = air.keyings.size();
+    CHECK(a.chat.announceQsy(DIAL_Y, protocol::Status::Width::Wide, "qpsk-r1/3", now) != 0);
+    air.run(5000);
+    bool together = false;
+    for (size_t i = keyings; i < air.keyings.size(); i++)
+    {
+        const Air::Keying& k = air.keyings[i];
+        if (k.call == "AG7EW" && k.has(protocol::RecordType::Status) && k.has(protocol::RecordType::Seal))
+            together = true;
+    }
+    CHECK(together);
+    CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)1);
+    a.chat.setDial(DIAL_Y);
+    air.run(Seals::AWAY_HOLD_MS + 30000);
+    CHECK_EQ(a.seals.itemsLapsed(), (size_t)0);
+}
+
+// A listener that heard a file on one dial and none of its seals doesn't
+// ask for the seal once its own dial has moved more than a kilohertz
+// (Jeff, 2026-12-19); and a sender that has moved refuses a request for a
+// seal of the old dial from a station that never heard it (OtherDial).
+void testMissedSealAfterQsy()
+{
+    for (int listenerMoves = 0; listenerMoves < 2; listenerMoves++)
+    {
+        Air air;
+        Station& a = air.add("AG7EW", 1);
+        Station& b = air.add("KC2G", 2);
+        b.files.setAutoReceive(freshFolder(listenerMoves ? "qsy-listener" : "qsy-sender").string());
+        a.chat.setDial(DIAL_X);
+        b.chat.setDial(DIAL_X);
+        b.lose = [](protocol::Record& r) {
+            const protocol::FilePiece* p = r.as<protocol::FilePiece>();
+            return r.as<protocol::Seal>() != nullptr || (p != nullptr && p->index == 2);
+        };
+        size_t sealZero = 0;
+        a.lose = [&](protocol::Record& r) {
+            const protocol::RepairRequest* q = r.as<protocol::RepairRequest>();
+            if (q != nullptr && q->seal == 0) sealZero++;
+            return false;
+        };
+        air.run(2000);
+        std::string error;
+        std::string path = makeFile(listenerMoves ? "qsy-listener.bin" : "qsy-sender.bin", 1500, 10);
+        CHECK(a.files.send(path, "qpsk-r1/3", now, error) != 0);
+        air.run(150000);
+        CHECK(a.seals.sealsSent() >= 1);
+        CHECK_EQ(sealZero, (size_t)0);
+        if (listenerMoves)
+        {
+            b.chat.setDial(DIAL_Y);
+            air.run(4 * Seals::SEAL_LATE_MS);
+            CHECK_EQ(sealZero, (size_t)0);
+            CHECK_EQ(b.seals.requestsSent(), (size_t)0);
+            continue;
+        }
+        // The sender moved; the listener (its dial not known here) asks.
+        a.chat.setDial(DIAL_Y);
+        air.run(Seals::SEAL_LATE_MS + 60000);
+        CHECK(sealZero >= 1);
+        BroadcastFile f = fileFrom(b, "AG7EW");
+        CHECK(f.id != 0 && f.state == FileState::Incomplete);
+        CHECK(f.refusal && *f.refusal == (uint8_t)protocol::RefusalReason::OtherDial);
+        CHECK_EQ(sealsHeard(b, "AG7EW"), (size_t)0);
+    }
+}
+
 int main()
 {
     testAirtime();
@@ -3046,6 +3219,10 @@ int main()
     testQuietChannel();
     testSealRidesOneBurst();
     testSealedApps();
+    testSealHeldForDial();
+    testSealRunBreaksAtQsy();
+    testSealRidesQsy();
+    testMissedSealAfterQsy();
     std::filesystem::remove_all(scratch());
     return ragtime_test::finish();
 }

@@ -424,7 +424,7 @@ what was asked for, once for every station that asked.
 | Field | Bytes | Meaning |
 | --- | --- | --- |
 | seal | 2 | The seal the refusal is about |
-| reason | 1 | 0 stopped sharing (the operator closed its repairs), 1 cancelled (the operator stopped the file and closed its repairs), 2 no longer held (expired, or lost in a restart), 3 closed (out of its sensitivity window, or a file under it had the repair airtime its sender allows) |
+| reason | 1 | 0 stopped sharing (the operator closed its repairs), 1 cancelled (the operator stopped the file and closed its repairs), 2 no longer held (expired, or lost in a restart), 3 closed (out of its sensitivity window, or a file under it had the repair airtime its sender allows), 4 another dial (the sender has changed frequency, and the seal goes only on the dial its items went on: Seals across a QSY, below) |
 | count | 1 | Files the reason covers; 0 means everything under the seal, chat lines too |
 | files | 3 each | Each file's seq |
 
@@ -1127,6 +1127,30 @@ the host's `MODES` lists them.
   hours, and a file it covers shows as not repaired, with the reason;
   Ask again is greyed. Hearing a seal again that was refused whole (the
   operator kept it open after all) lifts that refusal.
+
+**Seals across a QSY.** A seal speaks for an over on one frequency, so
+it goes only there. Ragtime reads the dial from the rig (rigctld or
+Hamlib), and two dials more than 1 kHz apart are two frequencies. With
+no dial known nothing here applies.
+
+- **A sender.** Each item notes the dial it went on, and a dial change
+  ends a seal's run: no seal lists items from two dials. A seal due
+  while the dial is elsewhere waits for it to come back. It lapses,
+  never sent, after 10 minutes away, or as soon as anything of ours goes
+  on the new dial, so the new over's seal never waits behind it. A QSY
+  of our own (a Status record, state 3) carries the seal over what went
+  on the old dial, due or not, in a gear no faster than its items',
+  with no Hand window: we tune away once it has gone. A file's flush
+  copy doesn't go off its dial. A request heard on another dial from a
+  station that never heard the seal (seal 0 by the file, or a zero
+  digest) is refused with reason 4; one that names the seal by its
+  digest holds it already, and is answered as anywhere.
+- **A listener.** It notes the dial each item, piece and seal came on,
+  and asks for a seal it missed (a gap in the numbers, a file with no
+  seal over it, or the seal that ended a round) only while its dial is
+  within 1 kHz of the one it heard them on (Jeff, 2026-12-19): once it
+  has moved, the seal went where it was, not here. Back on that dial,
+  it asks again.
 
 ### Parity
 
