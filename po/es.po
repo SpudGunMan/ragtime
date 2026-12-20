@@ -7750,6 +7750,10 @@ msgstr "{0} ya no lo conserva"
 msgid "{0} closed its repairs"
 msgstr "{0} cerró sus reparaciones"
 
+#: core/src/broadcast/Seals.cpp:114
+msgid "{0} has changed frequency"
+msgstr "{0} ha cambiado de frecuencia"
+
 #: core/src/broadcast/Seals.cpp:111
 msgid "{0} won't repair it"
 msgstr "{0} no lo reparará"

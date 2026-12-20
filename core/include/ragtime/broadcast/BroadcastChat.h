@@ -471,6 +471,13 @@ public:
     // The radio's dial as the app reads it (none: no rig, or not read
     // yet), given to each roll call row as it is made (Message::dialHz).
     void setDial(std::optional<uint64_t> hz) { dialHz_ = hz.value_or(0); }
+    // The dial setDial gave, 0 when not known. Seals keeps a seal to the
+    // dial its items went on (docs/PROTOCOL.md, "Seals across a QSY").
+    uint64_t dialHz() const { return dialHz_; }
+    // True while announceQsy hands HostLink the QSY: a seal of ours due or
+    // not rides in it, with no Hand window, since we tune away once it
+    // has gone (broadcast::Seals).
+    bool leaving() const { return leaving_; }
 
     // Pings call in mode (empty: the group's mode as it stands). Returns
     // the ping's row; 0 with no callsign set, or call not a callsign or
@@ -756,6 +763,7 @@ private:
     std::set<uint64_t> armed_;                      // bursts whose window the host took
     CallFinder callFinder_;
     uint64_t dialHz_ = 0;                           // setDial's, 0 when not known
+    bool leaving_ = false;                          // announceQsy's burst is being made
     std::string heardMode_;                         // the mode of the burst being read, while its records are
     std::function<bool()> pluginHandWaiting_;
     std::function<bool()> pluginWindowOpen_;

@@ -207,6 +207,19 @@ public:
     // this lately.
     static constexpr uint64_t SEAL_CALL_HEARD_MS = 60 * 60 * 1000;
     static constexpr double SEAL_CALL_DELAY_S = 3.0;
+    // Seals across a QSY (docs/PROTOCOL.md): two dials this far apart are
+    // two frequencies. A seal lists only items that went on one, and goes
+    // only there; ours waiting when the dial moves away wait this long for
+    // it to come back (unless something of ours goes on the new one
+    // first), then lapse, never sent. A listener asks for a seal it missed
+    // only while on the dial it heard that station's items or seals on.
+    // A dial not known (0) is never apart.
+    static constexpr uint64_t DIAL_APART_HZ = 1000;
+    static constexpr uint64_t AWAY_HOLD_MS = 10 * 60 * 1000;
+    static bool apart(uint64_t a, uint64_t b)
+    {
+        return a != 0 && b != 0 && (a > b ? a - b : b - a) > DIAL_APART_HZ;
+    }
 
     // It rides along in chat's bursts (BroadcastChat::onSealRide) from
     // now until it goes.
@@ -448,6 +461,8 @@ public:
     size_t refusalsHeard() const { return refusalsHeard_; }
     size_t paritySent() const { return paritySent_; }     // ItemParity and parity pieces of ours
     size_t itemsRebuilt() const { return itemsRebuilt_; }
+    // Items of ours whose seal lapsed: the dial moved away before it went.
+    size_t itemsLapsed() const { return itemsLapsed_; }
     size_t handsHeard() const { return handsHeard_; }      // repair Hands to us
     // Moves with every change the screen shows.
     uint64_t version() const { return version_; }
@@ -473,6 +488,7 @@ private:
         double air = 0.0;
         std::string mode;
         bool file = false;
+        uint64_t dialHz = 0;        // the dial it first went on, 0 when not known
         uint16_t app = 0;           // a sealed App record's app number, or 0
         uint32_t nextParity = 0;    // a file's next parity piece, counted from its piece count
         // A file's parity pieces numbered but never sent: taken back from
@@ -498,6 +514,7 @@ private:
         uint64_t keepUntilMs = 0;   // the operator's: open until then
         bool closed = false;        // the operator closed it
         bool capped = false;        // closed as a file under it reached the repair airtime cap
+        uint64_t dialHz = 0;        // its items' dial, 0 when not known
         std::map<std::string, uint64_t> askers;
         size_t asks = 0;
         // Per file under it, the stations that asked for its pieces, in
@@ -633,6 +650,7 @@ private:
         protocol::Hash hash{};          // its full hash, for the seal's root
         uint8_t type = 0;
         uint64_t heardMs = 0;
+        uint64_t dialHz = 0;            // our dial when it came, 0 when not known
         std::vector<uint8_t> bytes;     // its encoded record, a symbol for ItemParity
     };
 
@@ -641,6 +659,7 @@ private:
         protocol::Seal seal;
         protocol::Digest digest{};
         uint64_t heardMs = 0;
+        uint64_t dialHz = 0;        // our dial when it came, 0 when not known
         int asks = 0;               // requests of ours that brought nothing
         size_t lackWhenAsked = 0;
         bool givenUp = false;
@@ -705,6 +724,7 @@ private:
         // Files we heard pieces of (their announce's number, when): the
         // announce itself may be what was lost.
         std::map<uint32_t, uint64_t> piecesOf;
+        std::map<uint32_t, uint64_t> piecesDial;    // our dial when the last of each came
         std::map<ParityKey, ParityBatch> parity;
         // Requests for the seal over a file (by its announce's number)
         // never heard: how many, and when the last went.
@@ -886,6 +906,15 @@ private:
     size_t refusalsHeard_ = 0;
     size_t paritySent_ = 0;
     size_t itemsRebuilt_ = 0;
+    size_t itemsLapsed_ = 0;
+    // The first of ours unsealed has been on another dial since then (0: it hasn't).
+    uint64_t awaySinceMs_ = 0;
+    // Items of ours whose seal lapsed, and when: a request for the seal over
+    // one is refused as OtherDial, not NotHeld.
+    std::map<uint32_t, uint64_t> lapsed_;
+    // Not on the dial a seal or item of ours went on.
+    bool away(uint64_t dialHz) const { return apart(dialHz, chat_.dialHz()); }
+    void lapseAway(uint64_t nowMs);
     std::vector<protocol::Record> rebuilt_;
     uint64_t version_ = 0;
 };

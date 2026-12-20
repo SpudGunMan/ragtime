@@ -92,6 +92,8 @@ const char* refusalText(uint8_t reason)
             return "no longer holds it";
         case protocol::RefusalReason::Closed:
             return "closed its repairs";
+        case protocol::RefusalReason::OtherDial:
+            return "has changed frequency";
     }
     return "won't repair it";
 }
@@ -108,6 +110,8 @@ std::string refusalLine(uint8_t reason, const std::string& from)
             return subst(tr("{0} no longer holds it"), {from});
         case protocol::RefusalReason::Closed:
             return subst(tr("{0} closed its repairs"), {from});
+        case protocol::RefusalReason::OtherDial:
+            return subst(tr("{0} has changed frequency"), {from});
     }
     return subst(tr("{0} won't repair it"), {from});
 }
@@ -487,6 +491,7 @@ void Seals::going(const std::vector<protocol::Record>& records, uint64_t burst, 
         item.burst = burst;
         item.mode = mode;
         item.file = type == protocol::RecordType::FileAnnounce;
+        item.dialHz = chat_.dialHz();
         if (const protocol::App* app = r.as<protocol::App>()) item.app = app->app;
         link::ModeInfo info = modeInfo(mode);
         std::vector<uint8_t> frame = protocol::encodeFrame({r});
@@ -702,6 +707,8 @@ void Seals::finalDrafts(uint64_t nowMs)
 std::optional<uint64_t> Seals::nextSealMs() const
 {
     if (callsign_.empty()) return std::nullopt;
+    // Held for a dial we left: it goes only if we come back.
+    if (!unsealed_.empty() && away(unsealed_.front().dialHz)) return std::nullopt;
     // As sealIfDue reckons it.
     bool anySent = false;
     uint64_t oldestSent = std::numeric_limits<uint64_t>::max();
@@ -773,14 +780,18 @@ bool Seals::sealBusy(bool riding) const
 size_t Seals::settledFront(const std::optional<uint32_t>& riding, bool& anySent, uint64_t& oldestSent)
 {
     while (!unsealed_.empty() && unsealed_.front().fate == Fate::Unsent) unsealed_.pop_front();
-    // The settled items at the front.
+    // The settled items at the front, all from one dial, the one we are on:
+    // a seal goes only where its items went.
     size_t n = 0;
     anySent = false;
     oldestSent = std::numeric_limits<uint64_t>::max();
+    uint64_t dial = 0;
     for (size_t i = 0; i < unsealed_.size(); i++)
     {
         const OurItem& item = unsealed_[i];
         if (!sealable(item, riding)) break;
+        if (away(item.dialHz) || apart(item.dialHz, dial)) break;
+        if (dial == 0) dial = item.dialHz;
         if (item.fate == Fate::Sent)
         {
             anySent = true;
@@ -821,7 +832,12 @@ Seals::Making Seals::makeSeals(size_t n, uint64_t nowMs) const
             continue;
         }
         size_t end = at + 1;
-        while (end < n && unsealed_[end].seq == unsealed_[end - 1].seq + 1) end++;
+        uint64_t dial = unsealed_[at].dialHz;
+        while (end < n && unsealed_[end].seq == unsealed_[end - 1].seq + 1 && !apart(unsealed_[end].dialHz, dial))
+        {
+            if (dial == 0) dial = unsealed_[end].dialHz;
+            end++;
+        }
         size_t k = std::min<size_t>(end - at, 255);
         protocol::Seal seal;
         protocol::Record record;
@@ -878,6 +894,7 @@ Seals::Making Seals::makeSeals(size_t n, uint64_t nowMs) const
         {
             s.air += unsealed_[i].air;
             s.mode = unsealed_[i].mode;
+            if (s.dialHz == 0) s.dialHz = unsealed_[i].dialHz;
             m.sealed.push_back(i);
         }
         m.lastNumber = number;
@@ -949,8 +966,45 @@ void Seals::sealsGoing(std::vector<OurSeal>& made, uint64_t id, const std::optio
     version_++;
 }
 
+void Seals::lapseAway(uint64_t nowMs)
+{
+    while (!unsealed_.empty() && unsealed_.front().fate == Fate::Unsent) unsealed_.pop_front();
+    if (unsealed_.empty() || !away(unsealed_.front().dialHz))
+    {
+        awaySinceMs_ = 0;
+        return;
+    }
+    if (awaySinceMs_ == 0) awaySinceMs_ = nowMs;
+    // Something of ours has gone on this dial since: its seal goes here,
+    // and the ones held for the dial we left can't go before it.
+    bool goneHere = std::any_of(unsealed_.begin(), unsealed_.end(), [this](const OurItem& i) {
+        return i.fate == Fate::Sent && i.dialHz != 0 && !away(i.dialHz);
+    });
+    if (!goneHere && nowMs < awaySinceMs_ + AWAY_HOLD_MS) return;
+    // Lapsed: never sealed. A request for the seal over one is refused
+    // (OtherDial), and the listeners here never heard them.
+    bool any = false;
+    while (!unsealed_.empty())
+    {
+        const OurItem& item = unsealed_.front();
+        bool held = away(item.dialHz) || (any && item.dialHz == 0) || item.fate == Fate::Unsent;
+        if (!held || item.fate == Fate::Going) break;
+        if (item.file && files_ != nullptr && files_->streaming(item.seq)) break;
+        if (item.fate != Fate::Unsent)
+        {
+            lapsed_[item.seq] = nowMs;
+            itemsLapsed_++;
+        }
+        unsealed_.pop_front();
+        any = true;
+    }
+    awaySinceMs_ = 0;
+    if (any) version_++;
+}
+
 void Seals::sealIfDue(uint64_t nowMs)
 {
+    lapseAway(nowMs);
     if (sealBusy(false)) return;
     bool anySent = false;
     uint64_t oldestSent = 0;
@@ -1112,7 +1166,10 @@ bool Seals::ride(std::vector<std::vector<uint8_t>>& frames, const std::string& m
             }
         }
     }
-    Due due = sealDue(oldestSent, nowMs);
+    // In the QSY we send before tuning away: it goes now or never, and
+    // with no Hand window, which we wouldn't be here to hear.
+    const bool leaving = chat_.leaving();
+    Due due = leaving ? Due::Now : sealDue(oldestSent, nowMs);
     // Not due yet: only where it costs nothing, in the spare bytes of the
     // burst's last codeword, and never over a line that can still be
     // fixed in place (an edit), which ends at its seal.
@@ -1130,21 +1187,24 @@ bool Seals::ride(std::vector<std::vector<uint8_t>>& frames, const std::string& m
     }
     Making m = makeSeals(n, nowMs);
     if (m.seals.empty()) return false;
+    // In its items' gear; leaving, in any no faster (or theirs not known),
+    // as Auto may have shifted down since.
     for (const OurSeal& s : m.seals)
     {
-        if (s.mode != mode) return false;
+        bool slowEnough = leaving && (s.mode.empty() || (speedOf(mode) > 0.0 && speedOf(mode) <= speedOf(s.mode)));
+        if (s.mode != mode && !slowEnough) return false;
     }
     // With its round and a window when it would have one alone. If the
     // host does Hands and the burst can't have the window, it doesn't
     // ride: alone it gets one, and Hands save every asker a burst.
     link::HostLink::HandWindow hand;
     std::optional<OurSeal> hands;
-    if (!windowTaken)
+    if (!windowTaken && !leaving)
     {
         hands = withHands(m, hand);
         if (hands && !link_.canListen(hand.delayS, hand.tag, hand.channels)) hands.reset();
     }
-    bool handsHere = m.seals.size() == 1 && link_.handsSeen() && link_.handChannels() > 0;
+    bool handsHere = !leaving && m.seals.size() == 1 && link_.handsSeen() && link_.handChannels() > 0;
     if (handsHere && !hands) return false;
     if (hands) m.seals.front() = std::move(*hands);
     std::vector<protocol::Record> records;
@@ -1186,14 +1246,24 @@ void Seals::onSealOver(const std::string& from, const protocol::RepairRequest& r
         {
             // Not sealed yet (its first pass is still going, or its seal
             // is about to go): the seal comes anyway. Gone: refused.
+            // Lapsed, or held for a dial we left: it goes only there.
             const OurItem* item = findItem(seq);
-            if (item == nullptr && !callsign_.empty())
+            if (callsign_.empty()) continue;
+            if ((item == nullptr && lapsed_.count(seq) != 0) || (item != nullptr && away(item->dialHz)))
+                refuse(0, protocol::RefusalReason::OtherDial, seq, repairMode(request.snr, mode_), nowMs);
+            else if (item == nullptr)
                 refuse(0, protocol::RefusalReason::NotHeld, seq, repairMode(request.snr, mode_), nowMs);
             continue;
         }
         OurSeal* s = findSeal(found->number);
         if (!s->sent) continue;
         std::string mode = repairMode(request.snr, s->mode, seq, from);
+        // Sealed on a dial we have left: the seal goes again only there.
+        if (away(s->dialHz))
+        {
+            refuse(s->number, protocol::RefusalReason::OtherDial, seq, mode, nowMs);
+            continue;
+        }
         if (!open(*s, nowMs))
         {
             auto reason = !s->closed ? protocol::RefusalReason::Closed
@@ -1229,6 +1299,14 @@ void Seals::onRequest(const std::string& from, const protocol::RepairRequest& re
         return;
     }
     if (!zero(request.sealDigest) && request.sealDigest != s->digest) return;
+    // Asked for by a station that never heard it, on a dial other than its
+    // items': it goes again only there. One that names it holds it, and
+    // is answered (docs/PROTOCOL.md, "Seals across a QSY").
+    if (zero(request.sealDigest) && away(s->dialHz))
+    {
+        refuse(s->number, protocol::RefusalReason::OtherDial, 0, repairMode(request.snr, s->mode), nowMs);
+        return;
+    }
     // A station that heard the seal says, item by item, what it lacks: the
     // rest it holds.
     const protocol::Seal* listed = s->record.as<protocol::Seal>();
@@ -1703,7 +1781,7 @@ void Seals::flush(uint64_t nowMs)
     std::vector<OurSeal*> again;
     for (OurSeal& s : seals_)
     {
-        if (!s.sent || s.flushes >= FLUSH_REPEATS || !open(s, nowMs)) continue;
+        if (!s.sent || s.flushes >= FLUSH_REPEATS || !open(s, nowMs) || away(s.dialHz)) continue;
         bool file = false;
         for (uint32_t seq = s.first; seq < s.first + s.count && !file; seq++)
         {
@@ -1966,6 +2044,7 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
         item.hash = hash;
         item.type = record.type();
         item.heardMs = nowMs;
+        item.dialHz = chat_.dialHz();
         item.bytes = protocol::encodeRecord(record);
         // Heard after its seal: a repair, or a late copy.
         for (auto& entry : station.seals)
@@ -1982,7 +2061,9 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
     }
     else if (record.as<protocol::FilePiece>() != nullptr)
     {
-        stations_[from].piecesOf[record.header.seq] = nowMs;
+        Station& station = stations_[from];
+        station.piecesOf[record.header.seq] = nowMs;
+        station.piecesDial[record.header.seq] = chat_.dialHz();
     }
 }
 
@@ -2065,6 +2146,8 @@ void Seals::tick(uint64_t nowMs)
                 if (l.seal == 0) return true;
                 auto heard = station.seals.find(l.seal);
                 if (heard == station.seals.end() || heard->second.digest != l.sealDigest) return false;
+                // The seal ending the last round went on a dial we have left.
+                if (away(heard->second.dialHz)) return false;
                 uint64_t last = std::max({heard->second.heardMs, heard->second.askedMs, station.lastHeardMs});
                 return nowMs >= last + SEAL_LATE_MS;
             });
@@ -2093,6 +2176,8 @@ void Seals::prune(uint64_t nowMs)
 {
     for (auto it = refusedMs_.begin(); it != refusedMs_.end();)
         it = nowMs >= it->second + REFUSE_EVERY_MS ? refusedMs_.erase(it) : std::next(it);
+    for (auto it = lapsed_.begin(); it != lapsed_.end();)
+        it = nowMs >= it->second + MAX_OPEN_MS ? lapsed_.erase(it) : std::next(it);
     while (!seals_.empty())
     {
         const OurSeal& s = seals_.front();
@@ -2204,6 +2289,9 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
     {
         const HeardSeal& h = entry.second;
         if (h.seal.start || nowMs >= h.heardMs + MAX_OPEN_MS) continue;
+        // Heard on a dial we have since left (Jeff, 2026-12-19): the seal
+        // before it went there too, and asking for it here is no use.
+        if (away(h.dialHz)) continue;
         uint16_t number = before(h.seal.number);
         if (station.seals.count(number) != 0) continue;
         if (listed.count(number) != 0) continue;
@@ -2236,10 +2324,12 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
     // came: every copy of the seal was lost. One request under seal 0
     // names them all.
     std::map<uint32_t, uint64_t> heardFiles = station.piecesOf;
+    std::map<uint32_t, uint64_t> heardDial = station.piecesDial;
     for (const auto& item : station.items)
     {
         if (item.second.type != (uint8_t)protocol::RecordType::FileAnnounce) continue;
         uint64_t& last = heardFiles[item.first];
+        if (item.second.heardMs >= last) heardDial[item.first] = item.second.dialHz;
         last = std::max(last, item.second.heardMs);
     }
     Lack late;
@@ -2249,6 +2339,9 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
     {
         uint32_t seq = file.first;
         if (nowMs < file.second + SEAL_LATE_MS) continue;
+        // Heard on a dial we have since left: not asked for here.
+        auto dial = heardDial.find(seq);
+        if (dial != heardDial.end() && away(dial->second)) continue;
         bool sealed = std::any_of(station.seals.begin(), station.seals.end(),
                                   [seq](const auto& seal) { return covers(seal.second.seal, seq); });
         if (sealed) continue;
@@ -2307,6 +2400,7 @@ void Seals::heardSeal(const std::string& call, const protocol::Record& record, u
         }
     }
     h.heardMs = nowMs;
+    h.dialHz = chat_.dialHz();
     // Sent again after a refusal of all of it (the operator kept it open
     // after all): it is answered again.
     auto refused = station.refused.find(seal->number);
@@ -3058,7 +3152,15 @@ void Seals::forget(uint64_t nowMs)
         }
         auto& pieces = station->second.piecesOf;
         for (auto it = pieces.begin(); it != pieces.end();)
-            it = nowMs >= it->second + MAX_OPEN_MS ? pieces.erase(it) : std::next(it);
+        {
+            if (nowMs < it->second + MAX_OPEN_MS)
+            {
+                ++it;
+                continue;
+            }
+            station->second.piecesDial.erase(it->first);
+            it = pieces.erase(it);
+        }
         auto& snrs = station->second.snrs;
         while (!snrs.empty() && nowMs >= snrs.front().first + SNR_WINDOW_MS) snrs.pop_front();
         auto& refused = station->second.refused;

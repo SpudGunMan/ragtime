@@ -394,7 +394,8 @@ turn solid when there are enough to rebuild them.
 
 Sometimes the sender won't repair what was asked for: its operator
 closed the share's repairs or cancelled the file, the seal is past its
-2 hours, or Ragtime was restarted and no longer holds it. Rather than
+2 hours, Ragtime was restarted and no longer holds it, or the sender
+has changed frequency (below, "Seals and a change of frequency"). Rather than
 leave listeners asking five times for nothing, it answers once with a
 *repair refused*: about 20 bytes naming the seal, the reason, and the
 files it covers (or everything under the seal).
@@ -453,6 +454,34 @@ then hears the seal that covers all six minutes.
 So a late joiner costs the net at most one resend of the over it walked
 in on, and that resend is shared with anyone else who lost the same
 lines.
+
+## Seals and a change of frequency
+
+A seal is the packing slip for one over on one frequency, so it stays
+there. Ragtime reads the rig's dial, and counts a move of more than
+1 kHz as a new frequency.
+
+- **The sender's seal stays behind.** Say AG7EW sends three lines on
+  14.105 and turns the dial to 7.104 before their seal is due. The seal
+  waits: if AG7EW comes back within 10 minutes it goes then. If not, or
+  as soon as AG7EW sends anything on 7.104, it lapses and is never sent.
+  The new frequency's lines get a seal of their own; no seal ever lists
+  lines from two frequencies.
+- **A QSY carries it.** When AG7EW moves with Ragtime's own QSY, the
+  seal over what went on 14.105 rides in the QSY burst, sent on 14.105
+  just before the rig tunes.
+- **The listener stops asking.** A listener that missed a seal asks for
+  it only while it is still on the frequency where it heard that
+  station. Once it has turned the dial, the seal went back where it
+  was, so asking here would only add traffic. If it comes back, it
+  asks again.
+- **The sender says no, once.** If a station on the new frequency asks
+  for a seal it never heard from the old one, the sender answers with a
+  *repair refused*, "AG7EW has changed frequency". A station that heard
+  the seal and followed can still get its repairs here.
+
+With no dial (no rig control) none of this applies, and seals behave as
+before.
 
 ## What the badges mean
 

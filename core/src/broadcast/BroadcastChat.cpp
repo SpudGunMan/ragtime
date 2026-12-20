@@ -1048,7 +1048,11 @@ uint64_t BroadcastChat::announceQsy(uint64_t hz, protocol::Status::Width width, 
     status.qsyWidth = width;
     std::vector<uint8_t> frame = protocol::encodeFrame({numbering_.record(status, seconds(nowMs))});
     if (frame.empty()) return 0;
-    uint64_t id = link_.broadcast({frame}, mode, nowMs, "QSY");
+    // Our seal over what went on this dial rides in it: on the new one it
+    // wouldn't go (broadcast::Seals).
+    leaving_ = true;
+    uint64_t id = broadcast({frame}, mode, nowMs, "QSY", nullptr, false);
+    leaving_ = false;
     if (id == 0) return 0;
     qrlOut_ = false;
     addNote(settings_.callsign, std::string(), subst(tr("QSY to {0}"), {qsyWhere(hz, width)}), std::string(), true,

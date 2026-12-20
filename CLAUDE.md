@@ -374,7 +374,16 @@ into the APK, so rebuild it after changing them.
   notes aren't logged), shown while the rig can tune: a click asks
   first, Cancel the default, then `MainFrame::followQsy` goes through
   `qsyTo`, with a QSY of our own first if ticked. A signal quits at
-  once, with no QRT.
+  once, with no QRT. Seals stay on their frequency (2026-12-19, Jeff;
+  PROTOCOL.md "Seals across a QSY"): each item of ours notes the dial
+  (`BroadcastChat::dialHz`), a move of more than 1 kHz
+  (`Seals::DIAL_APART_HZ`) ends a seal's run, a seal waits for its dial
+  up to `AWAY_HOLD_MS` or until something of ours goes on the new one,
+  then lapses (`Seals::lapseAway`), our QSY carries the seal over the old
+  dial (`BroadcastChat::leaving`), a request for a seal from a station
+  that never heard it is refused off its dial (RepairRefused reason 4,
+  `OtherDial`), and a listener asks for a missed seal only on the dial it
+  heard that station on.
 - Search (2026-11-25, Jeff's ask): Ctrl+F or View > Search... opens a
   Search tab after Files, there only while open (`app/src/SearchPage`).
   `search::HistorySearch` (core) reads the Broadcast log and each
