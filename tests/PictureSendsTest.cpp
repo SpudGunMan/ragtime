@@ -66,6 +66,9 @@ void captions()
     none.mycall = "AG7EW";
     CHECK_EQ(picture::fillCaption("{theircall} de {mycall} {snr}", none), std::string("de AG7EW"));
     CHECK_EQ(picture::fillCaption("{theircall}, here it is again", none), std::string("here it is again"));
+    // No S/N: its unit goes too, but not a word that only starts so.
+    CHECK_EQ(picture::fillCaption("de {mycall} {snr} dB 73", none), std::string("de AG7EW 73"));
+    CHECK_EQ(picture::fillCaption("{snr} dBm here", none), std::string("dBm here"));
     CHECK_EQ(picture::fillCaption("Hi {theircall}!", none), std::string("Hi!"));
     // Anything else in braces stays as typed.
     CHECK_EQ(picture::fillCaption("{nope} {mycall}", none), std::string("{nope} AG7EW"));

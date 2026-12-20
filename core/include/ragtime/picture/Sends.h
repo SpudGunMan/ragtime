@@ -8,6 +8,7 @@
 //
 //   send.json      what it is (Send, below), as the window last saved it
 //   picture.png    the picture as it is coded: shrunk, its text painted in
+//   base.png       the same with no text, for the window to paint anew
 //   <file>         the coded stream, once made: what goes on the air
 //   thumb.png      a small copy of the coded picture, for the windows
 //

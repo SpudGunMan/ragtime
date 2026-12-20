@@ -325,6 +325,15 @@ std::string fillCaption(const std::string& caption, const CaptionFields& fields)
                 {
                     filled += *value;
                     i = close + 1;
+                    // No S/N: its unit goes with it ("{snr} dB").
+                    if (key == "snr" && value->empty())
+                    {
+                        size_t at = i;
+                        while (at < caption.size() && caption[at] == ' ') at++;
+                        if (at + 1 < caption.size() && lower(caption.substr(at, 2)) == "db"
+                            && (at + 2 == caption.size() || !std::isalnum((unsigned char)caption[at + 2])))
+                            i = at + 2;
+                    }
                     continue;
                 }
             }

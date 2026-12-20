@@ -119,6 +119,21 @@ JPEG 2000 (or Cool-chic) to fit the airtime you allow. The preview
 plays it as the far end will see it arrive. Voice messages come back
 as cards with a play button and the clip's pitch strip.
 
+**Sends.** A picture can be made ahead of time and kept, ready to go
+at once: Cool-chic takes a slow computer minutes, so let it work while
+you chat. The small arrow beside the picture button lists the Sends
+ready, with how long each takes in the gear in effect, and the
+pictures you sent before; New Send... makes one, and Sends...
+(Ctrl+Shift+S) shows them all, ready, being made, and sent. A Send is
+made once, for the most airtime you would give it; a slower gear gets
+the same picture cut short to fit, a little softer, with no new fit
+(any start of the stream is the whole picture, less sharp). Text
+painted on it, such as `{mycall} · {grid}`, is filled in when it is
+made; what changes with each contact (`{theircall}`, `{snr}`, `{utc}`,
+`{band}`) goes in a caption, a line of chat sent after the picture.
+Every picture you sent can go again, or be kept as a Send, from its
+card's menu or its row on the Files tab.
+
 <table>
 <tr>
 <td width="32%"><img src="docs/images/readme/picture-dialog.png" alt="The picture dialog, previewing the picture as it arrives"></td>
