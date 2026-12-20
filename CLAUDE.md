@@ -1216,6 +1216,11 @@ back. Never point them at a modem that is on a radio.
 - Include every standard header you use (`<algorithm>` for `std::min`,
   and so on). Jeff builds with GCC 16 and `-Werror`; new code must be
   warning-free there. Check in the `gcc:16` Docker image.
+- A button's menu drops from under it with `dropMenu` (`app/src/DropMenu.h`),
+  never `button->PopupMenu(&menu, pos)`: under Wayland wxGTK measures a
+  position from the parent window's corner for a widget with no window of
+  its own (a button, a text box), so the menu opens somewhere else. A
+  menu at the pointer passes `wxDefaultPosition` (Spud's PR #290).
 - Keep socket-free engines separate from wx, with unit tests under ctest,
   as Glissando's engines are. Fake hosts in tests; never a real
   `data2g-host` in CI.

@@ -361,7 +361,11 @@ bool Spelling::showWordMenu(wxTextCtrl* entry, wxPoint where)
     menu.Append(wxID_PASTE)->Enable(entry->CanPaste());
     menu.Append(wxID_SELECTALL);
 
-    const int id = entry->GetPopupMenuSelectionFromUser(menu, at);
+    // At the pointer (or where the system puts a menu opened from the
+    // keyboard), not at `at`: under Wayland wxGTK would measure that from
+    // the parent window's corner, as a text box has no GDK window of its
+    // own (see DropMenu.h).
+    const int id = entry->GetPopupMenuSelectionFromUser(menu, wxDefaultPosition);
     if (id >= ID_WORD_GUESS && id < ID_WORD_GUESS + (int)guesses.size())
     {
         const wxString guess = utf8(guesses[(size_t)(id - ID_WORD_GUESS)]);
