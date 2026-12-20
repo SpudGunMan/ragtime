@@ -30,6 +30,7 @@ class wxPanel;
 class wxSlider;
 class wxSpinCtrl;
 class wxStaticText;
+class wxTextCtrl;
 
 // A gear a picture can be planned for: the dialog's list, the first the
 // one it starts with (Jeff, 2026-10-27: from the path, and the operator
@@ -49,6 +50,19 @@ struct PictureTarget
     std::string peer;
     std::string callsign;           // ours
     std::vector<PictureGear> gears; // empty when the host has listed none
+};
+
+// A picture made ahead (a Send, picture/Sends.h) or sent before, to go
+// again: its stream as made, which a slower gear gets cut short to fit
+// (image::cutToFit), with no new fit.
+struct PreparedPicture
+{
+    std::vector<uint8_t> bytes;
+    std::string name;               // on the air: "Tower.rcc"
+    wxString title;                 // on the window: "Tower at sunset"
+    std::string caption;            // filled in, for the operator to change
+    std::string sendId;             // the Send's, or "" for a picture sent before
+    int seconds = 0;                // the most airtime to start with (0: the last used)
 };
 
 // Send a picture: the picture picked,
@@ -73,6 +87,10 @@ class PictureDialog : public wxFrame
 public:
     PictureDialog(wxWindow* parent, const PictureTarget& target, const std::string& path, bool onTop,
                   std::function<void(PictureDialog&)> onSend, std::function<void()> onClosed);
+    // A picture made ahead: no fitting, only cutting short to fit the time
+    // in the gear, and a caption line to go with it.
+    PictureDialog(wxWindow* parent, const PictureTarget& target, const PreparedPicture& ahead, bool onTop,
+                  std::function<void(PictureDialog&)> onSend, std::function<void()> onClosed);
     ~PictureDialog() override;
 
     // After Send: the codestream or Cool-chic stream, and its name
@@ -82,6 +100,13 @@ public:
     // The gear picked: on D2G, the mode the picture goes in ("" for the
     // host's own).
     const PictureGear& gear() const { return gear_; }
+    // After Send: the caption to go with it ("" for none), and the Send it
+    // came from ("" for none).
+    const std::string& caption() const { return captionSent_; }
+    const std::string& sendId() const { return ahead_.sendId; }
+
+    // "Make it again for this gear" on a Send cut short: the time and gear.
+    std::function<void(int seconds, const PictureGear& gear)> onRemake;
 
 private:
     enum Codec
@@ -106,6 +131,10 @@ private:
         std::string error;
     };
 
+    void build();
+    void loadPrepared();
+    // The Send's stream, cut short if it must be to fit budget bytes.
+    bool makePrepared(uint64_t budget);
     // Sent or not: onSend if sent, onClosed, and the window goes.
     void finish(bool sent);
     void choose();
@@ -157,6 +186,9 @@ private:
     double airSeconds(uint64_t bytes) const;
 
     PictureTarget target_;
+    bool prepared_ = false;
+    PreparedPicture ahead_;
+    std::string captionSent_;
     std::function<void(PictureDialog&)> onSend_;
     std::function<void()> onClosed_;
     bool finished_ = false;
@@ -177,6 +209,9 @@ private:
     wxSpinCtrl* seconds_ = nullptr;
     wxChoice* gears_ = nullptr;
     wxChoice* codec_ = nullptr;
+    wxStaticText* codecLabel_ = nullptr;
+    wxTextCtrl* caption_ = nullptr;     // a Send's caption
+    wxButton* remakeAhead_ = nullptr;   // Make it again for this gear
     wxButton* another_ = nullptr;
     wxButton* stop_ = nullptr;          // under the bar: Cancel the fit, or Encode again
     wxStaticText* gearLabel_ = nullptr;

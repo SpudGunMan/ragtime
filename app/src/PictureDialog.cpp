@@ -24,6 +24,7 @@
 #include <wx/slider.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
+#include <wx/textctrl.h>
 #include <wx/time.h>
 #include <wx/utils.h>
 
@@ -37,6 +38,7 @@
 #include "ragtime/files/FileRows.h"
 #include "ragtime/gearbox/Gearbox.h"
 #include "ragtime/image/CoolChic.h"
+#include "ragtime/image/Cut.h"
 
 namespace picture = ragtime::picture;
 
@@ -62,6 +64,7 @@ std::string secondsText(double seconds)
 // progress bar and its scale under the picture (224 high since the Codec
 // row came, 2026-10-29).
 const wxSize PREVIEW_DIP(480, 224);
+const wxSize PREPARED_PREVIEW_DIP(480, 184);
 
 } // namespace
 
@@ -82,10 +85,36 @@ PictureDialog::PictureDialog(wxWindow* parent, const PictureTarget& target, cons
     , play_(this)
     , watch_(this)
 {
+    build();
+    if (load(path)) remake();
+}
+
+PictureDialog::PictureDialog(wxWindow* parent, const PictureTarget& target, const PreparedPicture& ahead, bool onTop,
+                             std::function<void(PictureDialog&)> onSend, std::function<void()> onClosed)
+    : wxFrame(parent, wxID_ANY, _("Reception Preview"), wxDefaultPosition, wxDefaultSize,
+              wxDEFAULT_FRAME_STYLE | (onTop ? wxFRAME_FLOAT_ON_PARENT : 0))
+    , target_(target)
+    , prepared_(true)
+    , ahead_(ahead)
+    , onSend_(std::move(onSend))
+    , onClosed_(std::move(onClosed))
+    , timer_(this)
+    , play_(this)
+    , watch_(this)
+{
+    build();
+    loadPrepared();
+    remake();
+}
+
+void PictureDialog::build()
+{
     if (!target_.gears.empty()) gear_ = target_.gears.front();
     panel_ = new wxPanel(this);
     auto* sizer = new wxBoxSizer(wxVERTICAL);
-    view_ = new PictureView(panel_, FromDIP(PREVIEW_DIP), false);
+    // A Send's window has a caption row and Make it again in place of the
+    // picture's settings: a shorter preview keeps it on a 1366 × 768 screen.
+    view_ = new PictureView(panel_, FromDIP(prepared_ ? PREPARED_PREVIEW_DIP : PREVIEW_DIP), false);
     view_->setNote(_("Reading the picture..."));
     sizer->Add(view_, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 12);
     // Under it, how much has come of the whole as it plays: a bar with
@@ -207,14 +236,35 @@ PictureDialog::PictureDialog(wxWindow* parent, const PictureTarget& target, cons
                        "this one picture, which takes this computer a few minutes, and sends the network with "
                        "it: about 2 dB sharper for the same bytes. Ragtime 0.2 and older can't show a Cool-chic "
                        "picture, only save it as a file"));
-    grid->Add(new wxStaticText(panel_, wxID_ANY, _("Codec:")), 0, wxALIGN_CENTER_VERTICAL);
+    codecLabel_ = new wxStaticText(panel_, wxID_ANY, _("Codec:"));
+    grid->Add(codecLabel_, 0, wxALIGN_CENTER_VERTICAL);
     grid->Add(codec_, 0, wxALIGN_CENTER_VERTICAL);
-    sizer->Add(grid, 0, wxLEFT | wxRIGHT | wxTOP, 12);
+    if (prepared_)
+    {
+        // A Send's caption, its fields filled in for this contact; the
+        // operator may change it, or empty it for none.
+        grid->AddGrowableCol(1, 1);
+        caption_ = new wxTextCtrl(panel_, wxID_ANY, utf8(ahead_.caption));
+        caption_->SetHint(_("none"));
+        caption_->SetToolTip(_("A line of chat sent with the picture. Empty it to send the picture alone"));
+        grid->Add(new wxStaticText(panel_, wxID_ANY, _("Caption:")), 0, wxALIGN_CENTER_VERTICAL);
+        grid->Add(caption_, 1, wxEXPAND);
+    }
+    sizer->Add(grid, 0, (prepared_ ? wxEXPAND : 0) | wxLEFT | wxRIGHT | wxTOP, 12);
 
     air_ = new wxStaticText(panel_, wxID_ANY, "");
     seal_ = new wxStaticText(panel_, wxID_ANY, "");
     seal_->SetForegroundColour(secondaryText());
     sizer->Add(air_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 12);
+    // A Send cut short to fit: made again, whole, for this gear and time,
+    // in the background (Jeff, 2026-12-19).
+    remakeAhead_ = new wxButton(panel_, wxID_ANY, _("Make it again for this gear"), wxDefaultPosition, wxDefaultSize,
+                                wxBU_EXACTFIT);
+    remakeAhead_->SetFont(remakeAhead_->GetFont().Smaller());
+    remakeAhead_->SetToolTip(_("Make a copy of this Send fitted whole to this time in this gear, in the background. "
+                             "This one goes cut short now, or you can wait for the new one"));
+    remakeAhead_->Hide();
+    sizer->Add(remakeAhead_, 0, wxLEFT | wxRIGHT | wxTOP, 12);
     // A sizer's border is the same on every side flagged: the 4 px over
     // the next line goes in as a spacer, so it keeps the 12 px margin the
     // rows above have (Jeff, 2026-10-29).
@@ -232,6 +282,23 @@ PictureDialog::PictureDialog(wxWindow* parent, const PictureTarget& target, cons
     panel_->SetSizer(sizer);
 
     another_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { choose(); });
+    remakeAhead_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        if (!onRemake) return;
+        onRemake(seconds_->GetValue(), gear_);
+        remakeAhead_->Enable(false);
+        remakeAhead_->SetLabel(_("Being made: see Sends..."));
+        panel_->Layout();
+    });
+    if (prepared_)
+    {
+        // Made ahead: the picture, its side and codec are the Send's.
+        for (wxWindow* w : {static_cast<wxWindow*>(another_), static_cast<wxWindow*>(side_),
+                            static_cast<wxWindow*>(sideLabel_), static_cast<wxWindow*>(codec_),
+                            static_cast<wxWindow*>(codecLabel_)})
+            w->Hide();
+        // The side's unit beside it too.
+        if (wxSizer* row = side_->GetContainingSizer()) row->ShowItems(false);
+    }
     codec_->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { later(); });
     stop_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         if (fitting())
@@ -291,10 +358,14 @@ PictureDialog::PictureDialog(wxWindow* parent, const PictureTarget& target, cons
         play_.Stop();
         remake();
         if (coded_.bytes.empty() || fitting()) return;
-        saveInt(keys::PICTURE_SIDE, side_->GetValue());
-        saveInt(keys::PICTURE_SECONDS, seconds_->GetValue());
-        saveInt(keys::PICTURE_CODEC, codec());
+        if (!prepared_)
+        {
+            saveInt(keys::PICTURE_SIDE, side_->GetValue());
+            saveInt(keys::PICTURE_SECONDS, seconds_->GetValue());
+            saveInt(keys::PICTURE_CODEC, codec());
+        }
         sentAs_ = sentName();
+        if (caption_) captionSent_ = std::string(caption_->GetValue().Strip(wxString::both).utf8_str());
         finish(true);
     });
 
@@ -304,7 +375,6 @@ PictureDialog::PictureDialog(wxWindow* parent, const PictureTarget& target, cons
     // Every dialog fits a 1366 × 768 screen.
     SetMinSize(GetSize());
     CentreOnParent();
-    if (load(path)) remake();
 }
 
 PictureDialog::~PictureDialog()
@@ -364,6 +434,56 @@ bool PictureDialog::load(const std::string& path)
     return true;
 }
 
+void PictureDialog::loadPrepared()
+{
+    picture::Image image;
+    std::string error;
+    if (!decodePicture(ahead_.bytes.data(), ahead_.bytes.size(), image, error) || image.empty())
+    {
+        view_->setNote(_("No picture"));
+        send_->Enable(false);
+        return;
+    }
+    picked_ = image;
+    shrunk_ = std::move(image);
+    shrunkSide_ = std::max(shrunk_.width, shrunk_.height);
+    if (ahead_.seconds > 0)
+        seconds_->SetValue(std::max(picture::MIN_SECONDS, std::min(picture::MAX_SECONDS, ahead_.seconds)));
+    codec_->SetSelection(picture::isCodestream(ahead_.bytes.data(), ahead_.bytes.size()) ? JPEG2000 : COOLCHIC);
+    file_->SetLabel(wxString::Format(wxString::FromUTF8("%s, %d \xc3\x97 %d, %s"), ahead_.title, shrunk_.width,
+                                     shrunk_.height, codec() == COOLCHIC ? "Cool-chic" : "JPEG 2000"));
+    file_->SetToolTip(utf8(ahead_.name));
+}
+
+bool PictureDialog::makePrepared(uint64_t most)
+{
+    const size_t goes = ragtime::image::cutToFit(ahead_.bytes.data(), ahead_.bytes.size(), (size_t)most);
+    const wxString gear = gear_.words.empty() ? wxString(_("this gear")) : utf8(gear_.words);
+    const bool canRemake = (bool)onRemake && !ahead_.sendId.empty();
+    if (goes == 0)
+    {
+        air_->SetLabel(wxString::Format(_("Too slow: even cut short, this picture doesn't fit in %s in %s. Allow "
+                                          "more time, or pick a faster gear."),
+                                        utf8(secondsText(seconds_->GetValue())), gear));
+        air_->SetForegroundColour(badText());
+        showGearTooSlow(true);
+        remakeAhead_->Show(canRemake && remakeAhead_->IsEnabled());
+        return false;
+    }
+    coded_.bytes.assign(ahead_.bytes.begin(), ahead_.bytes.begin() + (std::ptrdiff_t)goes);
+    std::string error;
+    picture::Image decoded;
+    if (decodePicture(coded_.bytes.data(), coded_.bytes.size(), decoded, error)) whole_ = toWxImage(decoded);
+    if (goes == ahead_.bytes.size())
+        air_->SetLabel(wxString::Format(_("%s, made ahead: %s"), utf8(bytesText(goes)), onTheAir(goes)));
+    else
+        air_->SetLabel(wxString::Format(_("Cut to fit: %s of the %s made, a little softer: %s"),
+                                        utf8(bytesText(goes)), utf8(bytesText(ahead_.bytes.size())), onTheAir(goes)));
+    air_->SetForegroundColour(GetForegroundColour());
+    remakeAhead_->Show(canRemake && goes < ahead_.bytes.size());
+    return true;
+}
+
 void PictureDialog::later()
 {
     // A setting moved: a fit stopped for the old ones doesn't hold.
@@ -378,6 +498,7 @@ PictureDialog::Codec PictureDialog::codec() const
 
 std::string PictureDialog::sentName() const
 {
+    if (prepared_) return ahead_.name;
     if (codec() != COOLCHIC) return name_;
     std::string name = name_;
     size_t dot = name.find_last_of('.');
@@ -408,7 +529,11 @@ void PictureDialog::remake()
     if (picked_.empty() || fitting()) return;
     wxBusyCursor busy;
     int side = std::max(picture::MIN_SIDE, std::min(picture::MAX_SIDE, side_->GetValue()));
-    if (shrunk_.empty() || shrunkSide_ != side)
+    if (prepared_)
+    {
+        // Made ahead: as it is.
+    }
+    else if (shrunk_.empty() || shrunkSide_ != side)
     {
         int w = 0, h = 0;
         picture::fitWithin(picked_.width, picked_.height, side, w, h);
@@ -420,7 +545,11 @@ void PictureDialog::remake()
     // room for the Codec row).
     const wxString colour = shrunk_.channels == 1 ? "grey" : "colour";
     const wxString name = wxFileName(utf8(path_)).GetFullName();
-    if (shrunk_.width == picked_.width && shrunk_.height == picked_.height)
+    if (prepared_)
+    {
+        // Its line says what it is.
+    }
+    else if (shrunk_.width == picked_.width && shrunk_.height == picked_.height)
         file_->SetLabel(wxString::Format(wxString::FromUTF8("%s, %d \xc3\x97 %d, %s"), name, shrunk_.width,
                                          shrunk_.height, colour));
     else
@@ -447,6 +576,8 @@ void PictureDialog::remake()
                                         gear, utf8(secondsText(seconds))));
         air_->SetForegroundColour(badText());
     }
+    else if (prepared_)
+        makePrepared(most);
     else if (codec() == COOLCHIC)
         makeCoolChic(most);
     else
@@ -470,7 +601,7 @@ void PictureDialog::remake()
     steps_.clear();
     frames_.clear();
     stepper_.reset();
-    stop_->Show(fitting() || (codec() == COOLCHIC && cancelled_ && most > 0));
+    stop_->Show(!prepared_ && (fitting() || (codec() == COOLCHIC && cancelled_ && most > 0)));
     if (!fitting())
     {
         stop_->SetLabel(_("Encode"));
@@ -487,7 +618,7 @@ void PictureDialog::remake()
     else
     {
         sizeText_->SetLabel(codec() == COOLCHIC && cancelled_ && most > 0 ? _("Stopped") : wxString());
-        if (gear_.mode.valid() && most == 0)
+        if (gear_.mode.valid() && (most == 0 || prepared_))
         {
             // Too slow: the picture torn, its left third all that would
             // get through (Jeff, 2026-10-29).
@@ -734,6 +865,8 @@ void PictureDialog::showCoded()
     for (const picture::ArrivalStep& at : steps_)
         if (at.burst != 0) ends.push_back(at.bytes);
     arrival_->setWhole(coded_.bytes.size(), ends, steps_.empty() ? 0.0 : steps_.back().seconds);
+    // A Send cut short: the bar runs on over what was left behind.
+    if (prepared_ && ahead_.bytes.size() > coded_.bytes.size()) arrival_->setMade(ahead_.bytes.size());
     showSpeed();
     step_ = 0;
     showStep();

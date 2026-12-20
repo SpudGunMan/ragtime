@@ -606,6 +606,29 @@ into the APK, so rebuild it after changing them.
   Preview is a window of its own beside the main one, not modal (Jeff,
   2026-11-15). Kind `0x02`
   (`protocol::FILE_COOLCHIC`, told from JPEG 2000 by the bytes).
+- Sends (2026-12-20, Jeff, after Andrew's ask: Cool-chic is slow on
+  weak computers; and a user's ask to send pictures again): pictures
+  coded ahead of time and kept in `sendsDir()`, a folder each
+  (`picture::SendStore` in core `picture/Sends`: send.json, the picture
+  as coded and with no text, the stream, a thumbnail). `app/src/SendMaker`
+  makes the queued ones on a thread of its own, one at a time (JPEG 2000
+  at once, on the window's thread), and puts a Send left half made by a
+  closed Ragtime back in the queue. A Send is made for the most airtime
+  in a gear; a slower gear gets it cut short (`image::cutToFit` in
+  `image/Cut`: whole, or a prefix past the smallest cut that decodes,
+  for JPEG 2000 and Cool-chic alike), with Make it again for this gear
+  as a copy fitted anew. Its text (`{mycall}`, `{grid}`, `{date}`) is
+  painted in when made (`withSendText`); `{theircall}`, `{snr}`,
+  `{utc}` and `{band}` fill a caption (`picture::fillCaption`), sent as
+  a chat line after the picture. The picture button's arrow on both
+  tabs (`MainFrame::pictureMenu`, `MainFrameSends.cpp`), New Send
+  (`SendEditor`), Sends... (`SendsFrame`, Ctrl+Shift+S: Ready, Being
+  made, Sent) and the picture window's prepared mode
+  (`PreparedPicture`: no fit, only the cut and the caption). Our sent
+  pictures (`picture::sentPictures` over `sentPicturesDir()`) go again
+  the same way, from the menu, their cards' menus (Broadcast it
+  again..., Send it to..., Keep as a Send...) and the Files tab. No
+  protocol change: a cut picture is a smaller picture.
 - Voice messages (2026-10-31, Jeff's idea): clips coded with sotto, Jeff's
   2,400 bit/s vocoder, go as files of kind `0x03`
   (`protocol::FILE_VOICE`). `core/src/voice/` has the `.sot` file (a

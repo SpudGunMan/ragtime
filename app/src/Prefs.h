@@ -191,6 +191,10 @@ std::string pathLogPath();
 // appDataDir()/sent-pictures; each in a folder of its own, named by the UTC
 // time it went, so it keeps its name.
 std::string sentPicturesDir();
+// Pictures made ahead of time, ready to send (picture::SendStore): beside
+// the --config file (<config>.sends), or appDataDir()/sends; each in a
+// folder of its own.
+std::string sendsDir();
 // The voice messages we send (.sot files), kept to repair and to play
 // again: beside the --config file (<config>.sent-voice), or
 // appDataDir()/sent-voice; each in a folder of its own, as pictures are.
@@ -270,6 +274,8 @@ constexpr const char* PICTURE_SECONDS = "/Pictures/Seconds";          // the mos
 constexpr const char* PICTURE_SIDE = "/Pictures/LargestSide";        // pixels on its longer side
 constexpr const char* PICTURE_FOLDER = "/Pictures/LastFolder";        // where the last picture was picked
 constexpr const char* PICTURE_CODEC = "/Pictures/Codec";              // 0 JPEG 2000, 1 Cool-chic
+constexpr const char* SEND_MODE = "/Sends/Mode";                     // the gear the last Send was made for
+constexpr const char* SEND_CODEC = "/Sends/Codec";                   // 0 JPEG 2000, 1 Cool-chic (the default)
 constexpr const char* PICTURES_AS_THEY_COME = "/Pictures/ShowAsTheyCome";   // up to 64 KB, from anyone
 constexpr const char* SPELLING = "/Spelling/Check";                  // underline misspelled words as they are typed
 constexpr const char* SPELLING_LANGUAGE = "/Spelling/Language";       // a dictionary's tag; empty for the system's language

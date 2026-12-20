@@ -31,6 +31,10 @@ public:
     void setWhole(uint64_t whole, const std::vector<uint64_t>& burstEnds, double seconds);
     // How much has come.
     void setDone(uint64_t done);
+    // A picture made ahead (a Send) and cut short to fit: the bytes made,
+    // more than the whole that goes. The bar runs to them, the part left
+    // behind hatched. setWhole clears it.
+    void setMade(uint64_t made);
     // Not even a small picture fits the airtime: the burst bar, under a
     // time axis up to that airtime.
     void setTooSlow(double seconds);
@@ -57,9 +61,11 @@ private:
     void seekTo(int x);
     void paintEncoding(wxGraphicsContext& gc, double left, double width, double top, double bar);
     void stopEncoding();
+    uint64_t span() const { return made_ > whole_ ? made_ : whole_; }
 
     uint64_t whole_ = 0;
     uint64_t done_ = 0;
+    uint64_t made_ = 0;     // made ahead, of which whole_ goes
     std::vector<uint64_t> ends_;
     double seconds_ = 0.0;
     bool slow_ = false;
