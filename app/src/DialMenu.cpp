@@ -18,6 +18,7 @@
 #include <wx/utils.h>
 #include <wx/window.h>
 
+#include "DropMenu.h"
 #include "HostConnection.h"
 #include "ragtime/radio/Bands.h"
 #include "Language.h"
@@ -218,7 +219,8 @@ void DialMenu::showMenu(bool full)
     }
     menu.Append(ID_EDIT, wxString::FromUTF8(tr("Edit\xe2\x80\xa6")));
     menu.Append(ID_CUSTOM, wxString::FromUTF8(tr("Custom\xe2\x80\xa6")))->Enable(can);
-    const int picked = button_->GetPopupMenuSelectionFromUser(menu, wxDefaultPosition);
+    // A click drops the list from under the dial; a right-click opens at the pointer.
+    const int picked = full ? dropMenu(button_, menu) : button_->GetPopupMenuSelectionFromUser(menu, wxDefaultPosition);
     if (picked == ID_CUSTOM)
     {
         custom();

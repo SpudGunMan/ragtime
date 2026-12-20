@@ -37,6 +37,7 @@
 #include <wx/utils.h>
 #include <wx/wrapsizer.h>
 
+#include "DropMenu.h"
 #include "HostConnection.h"
 #include "Theme.h"
 
@@ -505,7 +506,7 @@ private:
             mi->Enable(item.enabled);
         }
         std::string id = c.id;
-        int got = b->GetPopupMenuSelectionFromUser(menu, wxDefaultPosition);
+        int got = dropMenu(b, menu);
         int at = got - wxID_HIGHEST - 1;
         if (got != wxID_NONE && at >= 0 && (size_t)at < ids.size())
             used_(id, json::Value::of(ids[(size_t)at]), std::string());
