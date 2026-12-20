@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,7 @@
 #include <wx/tokenzr.h>
 
 #include "Html.h"
+#include "GpsdClient.h"
 #include "ragtime/globus/Globe.h"
 #include "ragtime/link/HostLink.h"
 #include "ragtime/link/PlainKiss.h"
@@ -168,6 +170,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, const StationPrefs& prefs,
     callsign_->Bind(wxEVT_TEXT, changed);
     autoAccept_->Bind(wxEVT_TEXT, changed);
     locator_->Bind(wxEVT_TEXT, changed);
+    gpsLocate_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) { onGpsLocate(); });
+    gpsGet_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { onGpsGet(); });
     commandPort_->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent&) { check(); });
     repairCap_->Bind(wxEVT_CHECKBOX, changed);
     for (wxRadioButton* r : {noRig_, useRigctld_, useHamlib_}) r->Bind(wxEVT_RADIOBUTTON, changed);
@@ -200,6 +204,8 @@ SettingsDialog::~SettingsDialog()
     // Before the members its callbacks touch go.
     if (voice_) voice_->stop();
     voice_.reset();
+    if (gps_) gps_->stop();
+    gps_.reset();
 }
 
 //-------------------------------------------------------------------------
@@ -221,12 +227,35 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     locator_->SetHint("CN87ux");
     locator_->SetToolTip(_("Your Maidenhead locator, 4 or 6 characters: sent in your check-ins, and the "
                          "start of every path on Globus"));
+    // GPS (gpsd): one ask, one fix. The field stays, and holds the fix.
+    gpsLocate_ = new wxCheckBox(box, wxID_ANY, _("Use GPS (gpsd)"));
+    gpsLocate_->SetValue(prefs.gpsLocate);
+    gpsLocate_->SetToolTip(_("Take the locator from gpsd's position, not from the field. The field holds the "
+                             "last value, or a manual one with GPS off."));
+    gpsdAddress_ = new wxTextCtrl(box, wxID_ANY, wxString::FromUTF8(prefs.gpsdAddress));
+    gpsdAddress_->SetMinSize(wxSize(FromDIP(145), -1));
+    gpsdAddress_->SetHint("127.0.0.1:2948");
+    gpsdAddress_->SetToolTip(_("The gpsd address, as host:port."));
+    gpsGet_ = new wxButton(box, wxID_ANY, _("Get position"));
+    gpsGet_->SetToolTip(_("Ask gpsd for one position, right now."));
+    gpsStatus_ = new wxStaticText(box, wxID_ANY, "");
+    gpsStatus_->SetForegroundColour(secondaryText());
+    locator_->Enable(!gpsLocate_->GetValue());
+    gpsdAddress_->Enable(gpsLocate_->GetValue());
+    gpsGet_->Enable(gpsLocate_->GetValue());
     auto* stationGrid = new wxFlexGridSizer(2, 6, 10);
     stationGrid->AddGrowableCol(1);
     stationGrid->Add(new wxStaticText(box, wxID_ANY, _("Callsign")), 0, wxALIGN_CENTER_VERTICAL);
     stationGrid->Add(callsign_, 1, wxEXPAND);
     stationGrid->Add(new wxStaticText(box, wxID_ANY, _("Locator")), 0, wxALIGN_CENTER_VERTICAL);
     stationGrid->Add(locator_, 1, wxEXPAND);
+    stationGrid->Add(new wxStaticText(box, wxID_ANY, _("GPS")), 0, wxALIGN_CENTER_VERTICAL);
+    auto* gpsRow = new wxBoxSizer(wxHORIZONTAL);
+    gpsRow->Add(gpsLocate_, 0, wxALIGN_CENTER_VERTICAL);
+    gpsRow->Add(gpsdAddress_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 8);
+    gpsRow->Add(gpsGet_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 8);
+    gpsRow->Add(gpsStatus_, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, 8);
+    stationGrid->Add(gpsRow, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
     // The window's language, from the next start. Only the screen: what
     // goes on the air is the same in every language.
     language_ = new wxChoice(box, wxID_ANY);
@@ -1419,6 +1448,9 @@ StationPrefs SettingsDialog::prefs() const
     StationPrefs p;
     p.callsign = protocol::normalCallsign(typed(callsign_));
     p.locator = globus::tidyLocator(typed(locator_));
+    p.gpsLocate = gpsLocate_->GetValue();
+    p.gpsdAddress = typed(gpsdAddress_);
+    if (p.gpsdAddress.empty()) p.gpsdAddress = "127.0.0.1:2948";
     p.host = typed(host_);
     if (p.host.empty()) p.host = "127.0.0.1";
     p.kissPort = kissPort_->GetValue();
@@ -1496,7 +1528,8 @@ void SettingsDialog::check()
     {
         std::vector<std::string> missing;
         if (protocol::normalCallsign(typed(callsign_)).empty()) missing.push_back(tr("your callsign (Station)"));
-        if (globus::tidyLocator(typed(locator_)).empty()) missing.push_back(tr("your locator (Station)"));
+        if (!gpsLocate_->GetValue() && globus::tidyLocator(typed(locator_)).empty())
+            missing.push_back(tr("your locator (Station)"));
         if (reporting && !rigctld && !hamlib) missing.push_back(tr("the dial, from rigctld or Hamlib (Rig)"));
         if (!missing.empty()) needs = subst(tr("Waiting for {0}."), {listOf(missing)});
     }
@@ -1512,7 +1545,7 @@ void SettingsDialog::check()
     std::string locator = typed(locator_);
     if (!call.empty() && protocol::normalCallsign(call).empty())
         problem = _("A callsign is letters, digits, / and -, at most 10 characters.");
-    else if (!locator.empty() && globus::tidyLocator(locator).empty())
+    else if (!gpsLocate_->GetValue() && !locator.empty() && globus::tidyLocator(locator).empty())
         problem = _("A locator is 4 or 6 characters, such as CN87 or CN87ux.");
     wxStringTokenizer words(autoAccept_->GetValue(), ", ;");
     while (problem.empty() && words.HasMoreTokens())
@@ -1533,6 +1566,69 @@ void SettingsDialog::check()
     problem_->SetLabel(problem);
     if (wxWindow* ok = FindWindow(wxID_OK)) ok->Enable(problem.empty());
     Layout();
+}
+
+void SettingsDialog::onGpsLocate()
+{
+    const bool on = gpsLocate_->GetValue();
+    locator_->Enable(!on);
+    gpsdAddress_->Enable(on);
+    gpsGet_->Enable(on);
+    if (!on)
+    {
+        gpsStatus_->SetLabel("");
+        if (gps_) gps_->stop();
+    }
+    check();
+}
+
+void SettingsDialog::onGpsGet()
+{
+    if (!gpsLocate_->GetValue()) return;
+    const std::string address = typed(gpsdAddress_);
+    const size_t colon = address.rfind(':');
+    char* end = nullptr;
+    const long port = colon == std::string::npos ? 0
+        : std::strtol(address.c_str() + colon + 1, &end, 10);
+    if (colon == 0 || colon == std::string::npos || end == address.c_str() + colon + 1
+        || end != address.c_str() + address.size() || port < 1 || port > 65535)
+    {
+        gpsStatus_->SetLabel(_("Use an address such as 127.0.0.1:2948."));
+        gpsStatus_->SetForegroundColour(badText());
+        return;
+    }
+    gpsGet_->Enable(false);
+    gpsStatus_->SetLabel(wxString::Format(_("Asking gpsd at %s:%ld..."),
+                                          wxString::FromUTF8(address.substr(0, colon)), port));
+    gpsStatus_->SetToolTip("");
+    gpsStatus_->SetForegroundColour(secondaryText());
+    if (!gps_)
+    {
+        gps_ = std::make_unique<GpsdClient>(
+            [this](const ragtime::globus::LatLon& fix, const std::string& why) { onGpsDone(fix, why); });
+    }
+    gps_->start(address.substr(0, colon), (int)port);
+}
+
+void SettingsDialog::onGpsDone(const ragtime::globus::LatLon& fix, const std::string& why)
+{
+    gpsGet_->Enable(gpsLocate_->GetValue());
+    if (!why.empty())
+    {
+        const wxString message = wxString::FromUTF8(why);
+        gpsStatus_->SetLabel(message);
+        gpsStatus_->SetToolTip(message);
+        gpsStatus_->Wrap(FromDIP(260));
+        gpsStatus_->SetForegroundColour(badText());
+        Layout();
+        return;
+    }
+    const std::string locator = globus::locatorOf(fix);
+    locator_->SetValue(wxString::FromUTF8(locator));
+    gpsStatus_->SetLabel(wxString::Format(_("%s (%.5f, %.5f)"), wxString::FromUTF8(locator), fix.lat, fix.lon));
+    gpsStatus_->SetToolTip("");
+    gpsStatus_->SetForegroundColour(secondaryText());
+    check();
 }
 
 bool SettingsDialog::TransferDataFromWindow()

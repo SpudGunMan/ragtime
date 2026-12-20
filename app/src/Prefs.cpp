@@ -109,6 +109,8 @@ StationPrefs loadStationPrefs()
     StationPrefs p;
     p.callsign = readString("/Station/Callsign", p.callsign);
     p.locator = readString("/Station/Locator", p.locator);
+    p.gpsLocate = config().ReadBool(keys::GPS_LOCATE, p.gpsLocate);
+    p.gpsdAddress = readString(keys::GPSD_ADDRESS, p.gpsdAddress);
     p.host = readString("/Connection/Host", p.host);
     p.kissPort = (int)config().ReadLong("/Connection/KissPort", p.kissPort);
     p.commandPort = (int)config().ReadLong("/Connection/CommandPort", p.commandPort);
@@ -148,6 +150,8 @@ void saveStationPrefs(const StationPrefs& p)
 {
     config().Write("/Station/Callsign", wxString::FromUTF8(p.callsign));
     config().Write("/Station/Locator", wxString::FromUTF8(p.locator));
+    config().Write(keys::GPS_LOCATE, p.gpsLocate);
+    config().Write(keys::GPSD_ADDRESS, wxString::FromUTF8(p.gpsdAddress));
     config().Write("/Connection/Host", wxString::FromUTF8(p.host));
     config().Write("/Connection/KissPort", (long)p.kissPort);
     config().Write("/Connection/CommandPort", (long)p.commandPort);

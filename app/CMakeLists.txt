@@ -71,6 +71,7 @@ add_executable(ragtime WIN32
     src/PluginCards.cpp
     src/PluginTabs.cpp
     src/TabBook.cpp
+    src/GpsdClient.cpp
     src/Prefs.cpp
     src/QuitSignal.cpp
     src/Report.cpp
