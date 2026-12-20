@@ -1552,7 +1552,15 @@ void Seals::resend(uint64_t nowMs)
     for (const std::string& mode : sealModes) end = slower(end, mode);
     for (const std::string& mode : refusalModes) end = slower(end, mode);
     std::vector<std::vector<uint8_t>> closing;
-    for (const auto& s : seals) closing.push_back(againFrame(*s.first, s.second));
+    // One seal, its tags alone: its second round may go by Hand call in
+    // place of its copy, after the repairs.
+    std::optional<uint16_t> calling;
+    if (seals.size() == 1 && !seals.front().second && !handRound_ && link_.takesCalls()
+        && chat_.netHearsCalls(nowMs) && link_.sessionState() == link::HostLink::SessionState::None
+        && !link_.windowQueued())
+        calling = seals.front().first->number;
+    for (const auto& s : seals)
+        if (!calling) closing.push_back(againFrame(*s.first, s.second));
     for (const auto& frame : packFrames(refusals)) closing.push_back(frame);
 
     size_t repairs = bursts.size();
@@ -1611,6 +1619,12 @@ void Seals::resend(uint64_t nowMs)
     for (auto it = fileRound_.begin(); it != fileRound_.end();)
         it = it->second.pieces == 0 ? fileRound_.erase(it) : std::next(it);
     lastRoundMode_ = end;
+    // Its second round, after the repairs: a call, or its copy after all.
+    if (calling)
+    {
+        const OurSeal* s = findSeal(*calling);
+        if (s != nullptr && !callRound(*s, nowMs)) sendCopyInstead(*calling, nowMs);
+    }
     version_++;
 }
 
@@ -1737,6 +1751,7 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
             // Another station's Hand call (Data2G PR #506): its window
             // holds us as a record's does. The host holds its own bursts too.
             heardHandWindow((uint8_t)std::lround(std::min(event.handCall.delayS, 25.0) * 10.0), nowMs);
+            if ((event.handCall.client >> 12) == protocol::CALL_KIND_SEAL) heardSealCall(event, nowMs);
             break;
         case Event::Type::HandEnd:
             handRoundOver(nowMs);
@@ -1792,7 +1807,12 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
     }
 
     std::vector<OurSeal*> again;
+    // A second round's call that didn't go (refused, or no gap in 30 s):
+    // its seal's copy goes, as it would have without it.
+    std::optional<uint16_t> copyFor;
+    if (!sent && handRound_ && handRound_->burst == event.id && handRound_->byCall) copyFor = handRound_->seal;
     if (!sent && handRound_ && handRound_->burst == event.id) handRound_.reset();
+    if (sent && handRound_ && handRound_->burst == event.id && handRound_->byCall) handRound_->sentMs = nowMs;
     for (OurSeal& s : seals_)
     {
         if (s.burst != event.id || s.sent) continue;
@@ -1868,16 +1888,28 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
         }
         version_++;
     }
-    if (resendBursts_.erase(event.id) != 0 && event.id == resendLast_)
+    bool lastOfRound = resendBursts_.erase(event.id) != 0 && event.id == resendLast_;
+    if (lastOfRound && copyFor)
+    {
+        sendCopyInstead(*copyFor, nowMs);
+        lastOfRound = false;
+    }
+    if (lastOfRound)
     {
         resendLast_ = 0;
         roundItems_.clear();
         fileRound_.clear();
-        // The round's seals went again: listeners ask once more if they
-        // still lack anything.
+        // The round's seals went again (or its call): listeners ask once
+        // more if they still lack anything. With a call, by Hand first,
+        // and the window lasts until its Hands are over, then a window
+        // more for the requests by burst that waited for them; the call
+        // was Sent as it keyed, so its own length comes first.
         if (sent)
         {
-            windowEndsMs_ = nowMs + listeningWindowMs(modeInfo(lastRoundMode_));
+            uint64_t window = listeningWindowMs(modeInfo(lastRoundMode_));
+            if (handRound_ && handRound_->burst == event.id && handRound_->byCall)
+                window += handWindowMs(*handRound_) + (uint64_t)(link::HAND_CALL_MAX_S * 1000.0);
+            windowEndsMs_ = nowMs + window;
         }
         version_++;
     }
@@ -2494,13 +2526,14 @@ void Seals::ask(const std::string& call, Station& station, uint64_t nowMs)
     version_++;
 }
 
-void Seals::answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs)
+void Seals::answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs,
+                            bool wide)
 {
     // One Hand at a time, on the reference of the burst this came in, and
     // none from a station in a ragchew.
     if (!lastRef_ || ourHand_ || chat_.handWaiting() || callsign_.empty()) return;
     if (link_.sessionState() != link::HostLink::SessionState::None) return;
-    int width = std::min<int>(round.channels, link_.handChannels());
+    int width = std::min<int>(round.channels, wide ? link_.wideHandChannels() : link_.handChannels());
     if (width <= 0) return;
     auto found = stations_.find(call);
     if (found == stations_.end()) return;
@@ -2529,7 +2562,7 @@ void Seals::answerSealRound(const std::string& call, uint16_t seal, const protoc
         uint64_t payload = protocol::packRepairHand(hand);
         int channel = protocol::repairChannel(callsign_, seal, width);
         if (payload == 0 || !link_.handSend(lastRef_->id, protocol::repairTag(call, seal),
-                                            round.delayTenths / 10.0, channel, payload, nowMs))
+                                            round.delayTenths / 10.0, channel, payload, nowMs, wide))
             return;
         ourHand_ = OurHand{call, seal};
         // Asked for now: the request waiting for the window holds it back,
@@ -2538,6 +2571,86 @@ void Seals::answerSealRound(const std::string& call, uint16_t seal, const protoc
         version_++;
         return;
     }
+}
+
+bool Seals::callRound(const OurSeal& s, uint64_t nowMs)
+{
+    // WIDE Hands where they have their 20 channels: few answer a second
+    // round, and they ride fast fading.
+    bool wide = link_.wideHandChannels() >= link::HAND_WIDE_CHANNELS;
+    link::HostLink::CallRequest call;
+    call.delayS = SEAL_CALL_DELAY_S;
+    call.tag = protocol::repairTag(callsign_, s.number);
+    call.channels = wide ? link_.wideHandChannels() : link_.handChannels();
+    call.client = protocol::callClient(protocol::CALL_KIND_SEAL, s.number & protocol::CALL_ROUND_MASK);
+    call.form = chat_.callForm(nowMs);
+    call.wide = wide;
+    call.yields = true;     // after the repairs, which yield
+    if (call.channels <= 0) return false;
+    uint64_t id = link_.handCall(call, "seal round", nowMs);
+    if (id == 0) return false;
+    HandRound round;
+    round.seal = s.number;
+    round.channels = call.channels;
+    round.burst = id;
+    round.delayS = call.delayS;
+    round.byCall = true;
+    round.wide = wide;
+    handRound_ = round;
+    resendBursts_.insert(id);
+    resendLast_ = id;
+    return true;
+}
+
+void Seals::sendCopyInstead(uint16_t number, uint64_t nowMs)
+{
+    const OurSeal* s = findSeal(number);
+    uint64_t id = s == nullptr ? 0 : link_.broadcast({againFrame(*s)}, s->mode, nowMs, "seal again", true);
+    if (id == 0)
+    {
+        resendLast_ = 0;
+        return;
+    }
+    resendBursts_.insert(id);
+    resendLast_ = id;
+    lastRoundMode_ = s->mode;
+}
+
+void Seals::heardSealCall(const Event& event, uint64_t nowMs)
+{
+    const link::HandCall& c = event.handCall;
+    std::string call = c.call;
+    if (call.size() == 7 && call[0] == '#') call = chat_.findCall((uint32_t)std::strtoul(call.c_str() + 1, nullptr, 16));
+    if (call.empty() || call == callsign_) return;
+    auto found = stations_.find(call);
+    if (found == stations_.end()) return;
+    Station& station = found->second;
+    // The seal it names: the newest of that station's heard lately whose
+    // number ends in its 12 bits, and whose tag it carries.
+    int round = c.client & protocol::CALL_ROUND_MASK;
+    const HeardSeal* named = nullptr;
+    uint16_t number = 0;
+    for (const auto& entry : station.seals)
+    {
+        if ((entry.first & protocol::CALL_ROUND_MASK) != round || nowMs > entry.second.heardMs + SEAL_CALL_HEARD_MS)
+            continue;
+        if (protocol::repairTag(call, entry.first) != c.tag) continue;
+        if (named == nullptr || entry.second.heardMs > named->heardMs)
+        {
+            named = &entry.second;
+            number = entry.first;
+        }
+    }
+    if (named == nullptr) return;
+    // As hearing the seal again: what we still lack is asked for, by Hand
+    // here, in the window it opens, else by burst after it.
+    armAsk(call, station, askSpreadMs(), nowMs);
+    lastRef_ = event.handRef;
+    protocol::SealHands hands;
+    hands.delayTenths = (uint8_t)std::lround(std::min(c.delayS, 25.0) * 10.0);
+    hands.channels = (uint8_t)c.channels;
+    answerSealRound(call, number, hands, nowMs, c.wide);
+    version_++;
 }
 
 void Seals::handNotSent(uint64_t nowMs)
@@ -2562,7 +2675,8 @@ void Seals::heardRepairHand(const Event& event, uint64_t nowMs)
     if (call.empty() && hand->hash) call = chat_.findCall(*hand->hash);
     if (call.empty() || call == callsign_) return;
     // In the wrong channel: a false decode.
-    if (!protocol::repairChannelFits(call, handRound_->seal, event.number, handRound_->channels)) return;
+    if (!protocol::repairChannelFits(call, handRound_->seal, event.number, handRound_->channels, handRound_->wide))
+        return;
     OurSeal* s = findSeal(handRound_->seal);
     if (s == nullptr) return;
     // As a request would ask: every item, with the symbols wanted, and the

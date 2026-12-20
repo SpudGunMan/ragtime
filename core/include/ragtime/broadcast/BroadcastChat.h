@@ -449,6 +449,12 @@ public:
     // our host takes calls, and the net hears them (CALL_NET_MS).
     bool callsRoll(uint64_t nowMs) const;
     bool rollCallWide(uint64_t nowMs) const;
+    // Every Ragtime heard in CALL_NET_MS says its host hears Hand calls,
+    // and one has been: a window of ours may open by call (a roll call, a
+    // seal's second round).
+    bool netHearsCalls(uint64_t nowMs) const;
+    // A call's form, by the weakest S/N heard in CALL_NET_MS.
+    link::CallForm callForm(uint64_t nowMs) const;
     // Why not, in words for a tooltip; empty when it can.
     std::string whyNoRollCall() const;
     // The stations that checked in by Hand since last asked, with a call
@@ -642,7 +648,6 @@ private:
     bool callRoll(const std::string& mode, uint32_t time, uint64_t nowMs);
     // Our roll call m, refused as a call, goes as a RollCall record.
     void rollByRecord(Message& m, uint64_t nowMs);
-    link::CallForm callForm(uint64_t nowMs) const;
     void onHandEvent(const link::HostLink::Event& event, uint64_t nowMs);
     Message* activeRoll();
     // Our Hand for handTo_'s roll call is settled: its row says how.

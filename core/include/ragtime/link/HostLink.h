@@ -429,6 +429,9 @@ public:
         int client = 0;
         CallForm form = CallForm::Dup;
         bool wide = false;
+        // It waits its turn as a yielding burst does (and stays behind
+        // those before it), as a seal's second round after its repairs.
+        bool yields = false;
     };
     uint64_t handCall(const CallRequest& request, const std::string& label, uint64_t nowMs);
     // A window of ours is asked for, armed or open (canListen() turns true

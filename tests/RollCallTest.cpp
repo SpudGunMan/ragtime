@@ -1231,6 +1231,67 @@ void testRepairsByHand()
     CHECK(a.seals.paritySent() >= 1);
 }
 
+// A seal's second round by Hand call (Data2G PR #506): the repair B
+// asked for by Hand is lost, and the round ends with a call in place of
+// the seal's copy; B asks again by WIDE Hand in its window, with no
+// request burst, and the line comes back.
+void testSecondRoundByCall()
+{
+    End a("W1AW", "FN31", 9.0);
+    End b("KC2G", "FN20", -6.0);
+    a.seals.setSealText(true);
+    std::vector<End*> all{&a, &b};
+    for (End* e : all)
+    {
+        e->calls = true;
+        e->probeAnswer = "OK";
+    }
+    up(all);
+    CHECK(!b.chat.send("Evening all", "", now).empty());
+    settle(all);
+    CHECK(a.chat.netHearsCalls(now));
+    CHECK(!a.chat.send("Heard by A only", "", now).empty());
+    b.deaf = true;
+    settle(all);
+    b.deaf = false;
+    CHECK(!a.chat.send("Heard by both", "", now).empty());
+    settle(all);
+    for (int i = 0; i < (int)(Seals::RIDE_QUIET_MS / 1000) + 10 && !b.hand; i++)
+    {
+        now += 1000;
+        step(all);
+    }
+    CHECK(b.hand.has_value() && !b.hand->wide);    // the seal's own round: a record's window
+    // B loses the first repair.
+    int lost = 0;
+    b.lose = [&lost](const protocol::Record& r) { return r.as<protocol::ItemParity>() != nullptr && lost++ == 0; };
+    raiseHands(all);
+    a.lines.clear();
+    for (int i = 0; i < 90 && !b.hand; i++)
+    {
+        now += 1000;
+        step(all);
+    }
+    CHECK(lost >= 1);
+    // The round ended with a call, WIDE, kind 1 and the seal's number.
+    bool called = std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) {
+        return l.rfind("HAND CALL 3.000 ", 0) == 0 && l.size() > 5 && l.compare(l.size() - 5, 5, " WIDE") == 0;
+    });
+    CHECK(called);
+    CHECK(b.hand.has_value() && b.hand && b.hand->wide);
+    raiseHands(all);
+    CHECK_EQ(a.seals.handsHeard(), (size_t)2);
+    for (int i = 0; i < 90; i++)
+    {
+        now += 1000;
+        step(all);
+    }
+    bool back = std::any_of(b.chat.messages().begin(), b.chat.messages().end(),
+                            [](const Message& m) { return m.text == "Heard by A only"; });
+    CHECK(back);
+    CHECK_EQ(b.seals.requestsSent(), (size_t)0);
+}
+
 // On the floor (an FSK mode, one frame a burst) the seal carries its round
 // in its own record, so the seal still opens a Hand window and the lost
 // line comes back by parity with no request burst.
@@ -1627,5 +1688,6 @@ int main()
     testRequestWaitsForHands();
     testRollByCall();
     testRollByRecordForOldHosts();
+    testSecondRoundByCall();
     return ragtime_test::finish();
 }
