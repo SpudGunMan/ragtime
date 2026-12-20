@@ -431,6 +431,12 @@ SessionPage::SessionPage(wxWindow* parent, const SessionChat& session, const rag
     sendPicture_->SetToolTip(_("Send a picture: shrunk and coded as JPEG 2000 or Cool-chic to fit the time you allow; the far end "
                              "sees it as it comes, and can stop it once they have enough"));
     sendPicture_->SetMinSize(wxSize(-1, std::max(sendPicture_->GetBestSize().y, send_->GetBestSize().y)));
+    // Beside it, its menu (Jeff, 2026-12-19): the Sends ready to go, the
+    // pictures sent before, and the Sends window.
+    pictureMenu_ = new wxButton(this, wxID_ANY, wxString::FromUTF8("\xe2\x96\xbe"), wxDefaultPosition, wxDefaultSize,
+                                wxBU_EXACTFIT);
+    pictureMenu_->SetToolTip(_("Pictures made ahead (Sends), ready to go at once, and pictures sent before"));
+    pictureMenu_->SetMinSize(wxSize(-1, std::max(sendPicture_->GetBestSize().y, send_->GetBestSize().y)));
     // The microphone deck's button, left of the picture's.
     mic_ = new wxBitmapToggleButton(this, wxID_ANY, microphoneIcon(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT)));
     mic_->SetToolTip(_("The microphone deck: hold Push to talk to record a voice message for the station you're in a "
@@ -449,6 +455,7 @@ SessionPage::SessionPage(wxWindow* parent, const SessionChat& session, const rag
     row->Add(send_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
     row->Add(mic_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
     row->Add(sendPicture_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
+    row->Add(pictureMenu_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 1);
     row->Add(sendFile_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
 
     // The send queue: files waiting their turn, to reorder or remove.
@@ -511,6 +518,12 @@ SessionPage::SessionPage(wxWindow* parent, const SessionChat& session, const rag
     });
     sendPicture_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         if (onSendPicture_) onSendPicture_();
+    });
+    pictureMenu_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        if (onPictureMenu_) onPictureMenu_(pictureMenu_);
+    });
+    sendPicture_->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent&) {
+        if (onPictureMenu_) onPictureMenu_(sendPicture_);
     });
     mic_->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent&) {
         // The deck says whether it is open (setVoiceDeckLit).
@@ -1157,5 +1170,12 @@ void SessionPage::showMenu(int row)
         }
     });
     if (!m->ours && !m->from.empty() && !reviewing && onLineMenu_) onLineMenu_(menu, m->from);
+    // Our picture, as it went: to go again, or be kept as a Send.
+    std::string ourPicture;
+    if (const FileTransfer* t = list_->fileAt((size_t)row); t != nullptr && t->outgoing && t->picture)
+        ourPicture = t->path;
+    else if (m->kind == Message::Kind::File && m->ours && m->picture)
+        ourPicture = m->path;
+    if (!ourPicture.empty() && onOurPictureMenu_) onOurPictureMenu_(menu, ourPicture);
     PopupMenu(&menu);
 }

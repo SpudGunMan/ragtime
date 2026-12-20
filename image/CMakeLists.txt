@@ -10,6 +10,8 @@
 # built either way. The files ported from Cool-chic keep Orange's BSD-3
 # notice (src/coolchic/LICENSE.txt).
 set(RAGTIME_COOLCHIC_DEC_SOURCES
+    # Cutting a progressive picture short to fit (Sends), either kind.
+    src/Cut.cpp
     src/coolchic/Architecture.cpp
     src/coolchic/Arm.cpp
     src/coolchic/Decode.cpp

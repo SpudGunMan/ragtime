@@ -68,7 +68,7 @@ void ArrivalBar::seekTo(int x)
     if (whole_ == 0 || !onSeek) return;
     const double left = FromDIP(SIDE_DIP), width = std::max(1.0, GetClientSize().x - 2.0 * FromDIP(SIDE_DIP) - 1.0);
     double at = std::max(0.0, std::min(1.0, (x - left) / width));
-    onSeek((uint64_t)std::llround(at * (double)whole_));
+    onSeek(std::min(whole_, (uint64_t)std::llround(at * (double)span())));
 }
 
 void ArrivalBar::OnMouse(wxMouseEvent& event)
@@ -114,6 +114,7 @@ void ArrivalBar::stopEncoding()
 void ArrivalBar::setEncoding(double done)
 {
     whole_ = 0;
+    made_ = 0;
     done_ = 0;
     ends_.clear();
     seconds_ = 0.0;
@@ -131,6 +132,7 @@ void ArrivalBar::setWhole(uint64_t whole, const std::vector<uint64_t>& burstEnds
 {
     stopEncoding();
     whole_ = whole;
+    made_ = 0;
     ends_ = burstEnds;
     seconds_ = seconds;
     slow_ = false;
@@ -146,10 +148,17 @@ void ArrivalBar::setDone(uint64_t done)
     Refresh();
 }
 
+void ArrivalBar::setMade(uint64_t made)
+{
+    made_ = made;
+    Refresh();
+}
+
 void ArrivalBar::setTooSlow(double seconds)
 {
     stopEncoding();
     whole_ = 0;
+    made_ = 0;
     done_ = 0;
     ends_.clear();
     seconds_ = seconds;
@@ -180,7 +189,9 @@ void ArrivalBar::OnPaint(wxPaintEvent&)
     const double tick = FromDIP(TICK_DIP);
     const double top = GetCharHeight() + tick + FromDIP(2);    // the bar's top, under the time axis
     const double bar = top + FromDIP(BAR_DIP);                  // and its foot
-    auto xOf = [&](uint64_t bytes) { return left + width * (double)bytes / (double)std::max<uint64_t>(1, whole_); };
+    auto xOf = [&](uint64_t bytes) { return left + width * (double)bytes / (double)std::max<uint64_t>(1, span()); };
+    // The part that goes; past it, cut off, what was made ahead.
+    const double goesWidth = whole_ == 0 ? width : std::max(1.0, xOf(whole_) - left);
     wxColour edge = wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT);
     wxColour ink = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT);
     if (encoding_)
@@ -229,6 +240,18 @@ void ArrivalBar::OnPaint(wxPaintEvent&)
         gc->SetBrush(wxBrush(ACCENT_BLUE));
         gc->DrawRectangle(left + 1.0, top + 1.5, std::max(0.0, xOf(done_) - left - 1.0), bar - top - 2.5);
     }
+    if (made_ > whole_ && whole_ > 0)
+    {
+        // Hatched: made, but left behind to fit the time.
+        const double from = xOf(whole_), to = left + width;
+        gc->Clip(from, top + 1.0, to - from, bar - top - 2.0);
+        gc->SetPen(wxPen(edge, 1));
+        const double step = FromDIP(5), high = bar - top;
+        for (double x = from - high; x < to; x += step) gc->StrokeLine(x, bar, x + high, top);
+        gc->ResetClip();
+        gc->SetPen(wxPen(ink, FromDIP(2)));
+        gc->StrokeLine(from, top - FromDIP(2), from, bar + FromDIP(2));
+    }
     // Each burst's end, a thin line across the bar: what the far end gets
     // comes a burst at a time.
     gc->SetPen(wxPen(edge, 1));
@@ -271,11 +294,11 @@ void ArrivalBar::OnPaint(wxPaintEvent&)
         double timeWide = 0, timeHigh = 0;
         gc->SetFont(GetFont(), ink);
         gc->GetTextExtent(wxString::FromUTF8(ragtime::picture::timeLabel(seconds_, seconds_)), &timeWide, &timeHigh);
-        int most = std::max(1, (int)(width / std::max(1.0, timeWide * 2.0)));
+        int most = std::max(1, (int)(goesWidth / std::max(1.0, timeWide * 2.0)));
         std::vector<double> ticks = ragtime::picture::timeTicks(seconds_, most);
         for (size_t i = 0; i < ticks.size(); i++)
         {
-            double x = std::round(left + width * ticks[i] / seconds_) + 0.5;
+            double x = std::round(left + goesWidth * ticks[i] / seconds_) + 0.5;
             gc->StrokeLine(x, top - tick, x, top);
             bool largest = i + 1 == ticks.size() && i > 0;
             wxRect where = label(ragtime::picture::timeLabel(ticks[i], seconds_), x, 0.0, largest);
@@ -286,15 +309,15 @@ void ArrivalBar::OnPaint(wxPaintEvent&)
     if (whole_ == 0) return;
     double labelWide = 0, high = 0;
     gc->SetFont(GetFont(), ink);
-    gc->GetTextExtent(wxString::FromUTF8(ragtime::picture::scaleLabel(whole_, whole_)), &labelWide, &high);
+    gc->GetTextExtent(wxString::FromUTF8(ragtime::picture::scaleLabel(span(), span())), &labelWide, &high);
     int most = std::max(1, (int)(width / std::max(1.0, labelWide * 2.0)));
-    std::vector<uint64_t> ticks = ragtime::picture::scaleTicks(whole_, most);
+    std::vector<uint64_t> ticks = ragtime::picture::scaleTicks(span(), most);
     for (size_t i = 0; i < ticks.size(); i++)
     {
         double x = std::round(xOf(ticks[i])) + 0.5;
         gc->StrokeLine(x, bar + 1.0, x, bar + tick);
         bool largest = i + 1 == ticks.size() && i > 0;
-        wxRect where = label(ragtime::picture::scaleLabel(ticks[i], whole_), x, bar + tick + 1.0, largest);
+        wxRect where = label(ragtime::picture::scaleLabel(ticks[i], span()), x, bar + tick + 1.0, largest);
         if (largest) sizeFigure_ = where;
     }
 }

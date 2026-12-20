@@ -30,6 +30,7 @@ add_executable(ragtime WIN32
     src/Language.cpp
     src/MainFrame.cpp
     src/MainFrameControl.cpp
+    src/MainFrameSends.cpp
     src/ControlSocket.cpp
     src/BroadcastPage.cpp
     src/ChatList.cpp
@@ -60,6 +61,9 @@ add_executable(ragtime WIN32
     src/PictureFrame.cpp
     src/PictureView.cpp
     src/Pictures.cpp
+    src/SendEditor.cpp
+    src/SendMaker.cpp
+    src/SendsFrame.cpp
     src/ReactionChips.cpp
     src/SealBadge.cpp
     src/PluginHost.cpp

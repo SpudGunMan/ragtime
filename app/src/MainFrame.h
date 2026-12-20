@@ -67,6 +67,20 @@ class PluginTabs;
 class PictureDialog;
 struct PictureGear;
 struct PictureTarget;
+struct PreparedPicture;
+struct SendEditorContext;
+struct SendsHost;
+class SendMaker;
+class SendsFrame;
+class wxMenu;
+class wxWindow;
+namespace ragtime
+{
+namespace picture
+{
+struct CaptionFields;
+}
+} // namespace ragtime
 class RecentWorkPane;
 class RigControl;
 class SeatServer;
@@ -298,6 +312,36 @@ private:
     // station's path over the last few minutes (PictureDialog).
     std::vector<PictureGear> pictureGears(bool broadcast, const std::string& peer, uint64_t nowMs) const;
     void updateBroadcastPictures(uint64_t nowMs);
+
+    // Sends (picture/Sends.h; Jeff, 2026-12-19, after Andrew's ask):
+    // pictures coded ahead of time by sendMaker_, in MainFrameSends.cpp.
+    // The maker started and the pages' hooks set; and all of it gone, as
+    // the window closes.
+    void startSends();
+    void stopSends();
+    // The picture button's menu, dropped under the window given.
+    void pictureMenu(bool broadcast, wxWindow* under);
+    // The Sends window, on a shelf (SendsFrame::Shelf; -1 as it was) with
+    // one picked.
+    void showSends(int shelf = -1, const std::string& pick = std::string());
+    void newSend(const std::string& path = std::string());
+    void editSend(const std::string& id);
+    // A Send, or a picture sent before, into the picture window to go on
+    // D2G or to the station in session, cut short to fit if it must be.
+    void sendSend(const std::string& id, bool broadcast);
+    void sendSentPicture(const std::string& path, bool broadcast);
+    void sendPrepared(const PreparedPicture& ahead, bool broadcast);
+    // A picture sent before, kept as a Send ready to go.
+    void keepAsSend(const std::string& path);
+    // Send again and Keep as a Send, for our picture at path, on a menu.
+    void appendPictureAgain(wxMenu& menu, const std::string& path);
+    SendEditorContext sendContext() const;
+    SendsHost sendsHost();
+    // A caption's fields for a picture going now, on D2G (to the station
+    // picked in the list) or to the station in session.
+    ragtime::picture::CaptionFields captionFields(bool broadcast) const;
+    // A Send's caption, sent as a line of chat after its picture.
+    void sendCaption(bool broadcast, const std::string& caption);
     void updateSessionPictures(uint64_t nowMs);
     wxString pictureHtml(const std::string& key, const wxWindow* list, const wxString& href,
                          const wxString& stopHref = wxString());
@@ -489,6 +533,8 @@ private:
     EarFrame* ear_ = nullptr;               // while the Ear is open
     GearshiftDialog* gearDialog_ = nullptr; // while the gearshift is open
     PictureDialog* pictureDialog_ = nullptr; // while a picture is being made
+    std::unique_ptr<SendMaker> sendMaker_;   // Sends, made in the background
+    SendsFrame* sendsFrame_ = nullptr;       // while the Sends window is open
     // View > Keep tool windows on top: the Ear, the deck, the gearshift and
     // pictures stay above the main window (off by default, Andrew's ask,
     // 2026-11-08). It counts from the next time each opens.

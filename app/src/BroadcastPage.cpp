@@ -658,6 +658,11 @@ BroadcastPage::BroadcastPage(wxWindow* parent, const BroadcastChat& chat)
     picture_ = new wxBitmapButton(this, wxID_ANY, pictureIcon(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT)));
     picture_->SetToolTip(_("Broadcast a picture to everyone on D2G: shrunk and coded as JPEG 2000 or Cool-chic to fit "
                          "the time you allow, shown as it comes"));
+    // Beside it, its menu (Jeff, 2026-12-19): the Sends ready to go, the
+    // pictures sent before, and the Sends window.
+    pictureMenu_ = new wxButton(this, wxID_ANY, wxString::FromUTF8("\xe2\x96\xbe"), wxDefaultPosition, wxDefaultSize,
+                                wxBU_EXACTFIT);
+    pictureMenu_->SetToolTip(_("Pictures made ahead (Sends), ready to go at once, and pictures sent before"));
     // The microphone deck's button, left of the picture's.
     mic_ = new wxBitmapToggleButton(this, wxID_ANY, microphoneIcon(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT)));
     mic_->SetToolTip(_("The microphone deck: hold Push to talk to record a voice message for the net, or for the "
@@ -670,6 +675,7 @@ BroadcastPage::BroadcastPage(wxWindow* parent, const BroadcastChat& chat)
     send_ = new wxButton(this, wxID_ANY, _("Send"));
     file_->SetMinSize(wxSize(-1, std::max(file_->GetBestSize().y, send_->GetBestSize().y)));
     picture_->SetMinSize(wxSize(-1, std::max(picture_->GetBestSize().y, send_->GetBestSize().y)));
+    pictureMenu_->SetMinSize(wxSize(-1, std::max(picture_->GetBestSize().y, send_->GetBestSize().y)));
     mic_->SetMinSize(wxSize(-1, std::max(mic_->GetBestSize().y, send_->GetBestSize().y)));
     gear_->SetMinSize(wxSize(FromDIP(48), send_->GetBestSize().y));
 
@@ -677,12 +683,14 @@ BroadcastPage::BroadcastPage(wxWindow* parent, const BroadcastChat& chat)
     // (Jeff, 2026-10-23); Tab moves through them in the same order.
     mic_->MoveAfterInTabOrder(send_);
     picture_->MoveAfterInTabOrder(mic_);
-    file_->MoveAfterInTabOrder(picture_);
+    pictureMenu_->MoveAfterInTabOrder(picture_);
+    file_->MoveAfterInTabOrder(pictureMenu_);
     gear_->MoveAfterInTabOrder(file_);
     buttons_ = new wxBoxSizer(wxHORIZONTAL);
     buttons_->Add(send_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
     buttons_->Add(mic_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
     buttons_->Add(picture_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
+    buttons_->Add(pictureMenu_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 1);
     buttons_->Add(file_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
     buttons_->Add(gear_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
     row_ = new wxBoxSizer(wxHORIZONTAL);
@@ -758,6 +766,12 @@ BroadcastPage::BroadcastPage(wxWindow* parent, const BroadcastChat& chat)
     });
     picture_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         if (onBroadcastPicture_) onBroadcastPicture_();
+    });
+    pictureMenu_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        if (onPictureMenu_) onPictureMenu_(pictureMenu_);
+    });
+    picture_->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent&) {
+        if (onPictureMenu_) onPictureMenu_(picture_);
     });
     mic_->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent&) {
         // The deck says whether it is open (setVoiceDeckLit).
