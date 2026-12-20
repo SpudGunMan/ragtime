@@ -191,6 +191,10 @@ std::string pathLogPath();
 // appDataDir()/sent-pictures; each in a folder of its own, named by the UTC
 // time it went, so it keeps its name.
 std::string sentPicturesDir();
+// Pictures made ahead of time, ready to send (picture::SendStore): beside
+// the --config file (<config>.sends), or appDataDir()/sends; each in a
+// folder of its own.
+std::string sendsDir();
 // The voice messages we send (.sot files), kept to repair and to play
 // again: beside the --config file (<config>.sent-voice), or
 // appDataDir()/sent-voice; each in a folder of its own, as pictures are.

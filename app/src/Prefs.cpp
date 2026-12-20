@@ -596,6 +596,14 @@ std::string sentPicturesDir()
     return std::string(dir.GetPath().utf8_str());
 }
 
+std::string sendsDir()
+{
+    if (!configPath.empty()) return configPath + ".sends";
+    wxFileName dir = wxFileName::DirName(wxString::FromUTF8(appDataDir()));
+    dir.AppendDir("sends");
+    return std::string(dir.GetPath().utf8_str());
+}
+
 std::string seatUploadsDir()
 {
     if (!configPath.empty()) return configPath + ".seat-uploads";

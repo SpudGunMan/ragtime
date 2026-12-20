@@ -115,6 +115,8 @@ add_library(ragtime_core STATIC
     # crops.
     src/picture/Picture.cpp
     src/picture/Crop.cpp
+    # Sends: pictures made ahead of time, their folders and captions.
+    src/picture/Sends.cpp
     # Voice messages: the .sot file, the pitch strip and what a clip costs
     # the air (no audio, no codec).
     src/voice/Voice.cpp
