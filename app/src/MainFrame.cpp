@@ -65,6 +65,8 @@
 #include "TabBook.h"
 #include "PluginsDialog.h"
 #include "PictureDialog.h"
+#include "SendMaker.h"
+#include "SendsFrame.h"
 #include "VoiceDeck.h"
 #include "PictureFrame.h"
 #include "PicturePreview.h"
@@ -146,6 +148,7 @@ enum
     ID_BROADCAST_FILE,
     ID_BROADCAST_PICTURE,
     ID_SEND_PICTURE,
+    ID_SENDS,
     ID_AUTO_RECEIVE,
     // A broadcast file's menu on the Files tab.
     ID_BROADCAST_FILE_ACTION,
@@ -533,6 +536,9 @@ MainFrame::~MainFrame()
 {
     // No command from the control socket after this.
     control_.reset();
+    // Nothing made in the background after this; what was being made is
+    // made again at the next start.
+    stopSends();
     // Phones first: their snapshots read every engine.
     seat_.reset();
     clock_.Stop();
@@ -575,6 +581,8 @@ void MainFrame::buildMenus()
     file->Append(ID_BROADCAST_PICTURE, _("Broadcast a pi&cture..."),
                  _("Sends a picture to everyone on D2G, shown as it comes, with repairs for stations that miss "
                  "pieces"));
+    file->Append(ID_SENDS, _("Sen&ds...\tCtrl+Shift+S"),
+                 _("Pictures coded ahead of time, ready to go at once, and the pictures you sent before"));
     file->AppendCheckItem(ID_AUTO_RECEIVE, _("&Receive broadcast files automatically"),
                           _("Files broadcast on D2G are saved in the received folder without asking"));
     file->AppendSeparator();
@@ -667,6 +675,7 @@ void MainFrame::buildMenus()
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { broadcastFile(); }, ID_BROADCAST_FILE);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { sendPicture(true); }, ID_BROADCAST_PICTURE);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { sendPicture(false); }, ID_SEND_PICTURE);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { showSends(); }, ID_SENDS);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(!prefs_.callsign.empty()); }, ID_BROADCAST_PICTURE);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) {
         e.Enable(session_.phase() == session::SessionChat::Phase::Connected);
@@ -1093,6 +1102,7 @@ void MainFrame::buildLayout()
         else broadcastFileMenu(row, menu);
     });
     filesPage_->onFinishedMenu([this](const files::FinishedFile& file, wxMenu& menu) { finishedFileMenu(file, menu); });
+    startSends();
     filesPage_->onPlayVoice(
         [this](const files::FinishedFile& file) {
             const std::string key = "p" + file.path;
@@ -2962,6 +2972,13 @@ void MainFrame::finishedFileMenu(const files::FinishedFile& file, wxMenu& menu)
         if (id == 0 || !fileCard(id, card))
         {
             std::string path = file.path;
+            // A picture of ours: again through the picture window, or kept
+            // as a Send.
+            if (file.picture && sentPicture(path))
+            {
+                appendPictureAgain(menu, path);
+                return;
+            }
             menu.Append(ID_FILE_SEND_AGAIN, _("&Broadcast it again..."));
             menu.Enable(ID_FILE_SEND_AGAIN, wxFileName::FileExists(utf8(path)));
             bool picture = file.picture, voice = file.voice;
@@ -2996,6 +3013,7 @@ void MainFrame::finishedFileMenu(const files::FinishedFile& file, wxMenu& menu)
         menu.Bind(wxEVT_MENU, [=](wxCommandEvent&) { CallAfter([=]() { sendAgain(peer, path); }); },
                   ID_FILE_SEND_AGAIN);
     }
+    if (file.outgoing && file.picture && sentPicture(path)) appendPictureAgain(menu, path);
 }
 
 void MainFrame::sendAgain(const std::string& peer, const std::string& path)
@@ -3498,8 +3516,10 @@ bool MainFrame::fileCard(uint64_t id, FileCard& card)
             }
             else if (!f.path.empty())
             {
-                card.menu = {{"", tr("Can't re-open repairs: its seal is over 2 hours old")},
-                             {"again", tr("Broadcast it again...")}};
+                card.menu = {{"", tr("Can't re-open repairs: its seal is over 2 hours old")}};
+                // A picture goes again through the picture window, where a
+                // slower gear can have it cut short (Jeff, 2026-12-19).
+                if (!f.picture || !sentPicture(f.path)) card.menu.push_back({"again", tr("Broadcast it again...")});
             }
             break;
         // Theirs. Rejecting throws away what came, so it is only on the
@@ -3575,6 +3595,16 @@ bool MainFrame::fileCard(uint64_t id, FileCard& card)
             card.menu.insert(card.menu.begin(), {playing ? "voice:stop:0" : "voice:play:0", playing ? tr("Stop") : tr("Play")});
         }
     }
+    // Our picture, as it went: again, through the picture window (a slower
+    // gear has it cut short to fit), or kept as a Send (Jeff, 2026-12-19).
+    if (f.outgoing && f.picture && !f.path.empty() && sentPicture(f.path) && wxFileName::FileExists(utf8(f.path)))
+    {
+        if (card.menu.empty()) card.menu = card.actions;
+        card.menu.push_back({"picture:d2g", tr("Broadcast it again...")});
+        if (session_.phase() == session::SessionChat::Phase::Connected)
+            card.menu.push_back({"picture:peer", subst(tr("Send it to {0}..."), {session_.peer()})});
+        card.menu.push_back({"picture:keep", tr("Keep as a Send...")});
+    }
     return true;
 }
 
@@ -3601,7 +3631,11 @@ void MainFrame::broadcastFileAction(uint64_t id, const std::string& action)
     broadcast::BroadcastFile f;
     uint64_t now = HostConnection::nowMs();
     if (!broadcastFiles_.find(id, now, f)) return;
-    if (action == "receive")
+    if (action == "picture:d2g" || action == "picture:peer")
+        sendSentPicture(f.path, action == "picture:d2g");
+    else if (action == "picture:keep")
+        keepAsSend(f.path);
+    else if (action == "receive")
         receiveFile(id);
     else if (action == "reject")
         rejectFile(id);
@@ -3978,6 +4012,8 @@ void MainFrame::sendCodedPicture(const PictureTarget& target, const PictureDialo
         }
         saveNewestItem(chat_.settings().callsign, chat_.newestItem());
         onBroadcastFiles();
+        // A Send's caption goes after it, as a line of chat.
+        sendCaption(true, dialog.caption());
         host_->flush();
         tabs_->SetSelection(TAB_BROADCAST);
         refreshFiles();
@@ -3991,6 +4027,7 @@ void MainFrame::sendCodedPicture(const PictureTarget& target, const PictureDialo
         return;
     }
     fileTraffic_.update(now);
+    sendCaption(false, dialog.caption());
     host_->flush();
     refreshSession();
     refreshFiles();
@@ -6251,6 +6288,10 @@ void MainFrame::setupPlugins()
             refreshGlobusLayers();
         });
     };
+    // A frame of a plugin's painted layer on the globe.
+    h.globusPainted = [this](const std::string& plugin, const std::string& layer, std::vector<plugin::PaintOp> ops) {
+        globus_->view()->layerPainted(plugin, layer, std::move(ops));
+    };
     plugins_ = std::make_unique<PluginHost>(std::move(h));
     // The globe's clicks, hover and menu, to the plugins.
     GlobusView* view = globus_->view();
@@ -6267,6 +6308,15 @@ void MainFrame::setupPlugins()
         return plugins_ ? plugins_->link(id) : nullptr;
     });
     plugins_->setTabs(pluginTabs_.get());
+    // Painted layers on the globe: frames asked of their plugins, and
+    // drawn as a tab's are.
+    view->onPaintLayer(
+        [this](const std::string& plugin, const std::string& layer, const plugin::GlobusFrame& frame) {
+            return plugins_ && plugins_->paintGlobus(plugin, layer, frame);
+        },
+        [this](wxGraphicsContext* gc, const std::string& plugin, const std::vector<plugin::PaintOp>& ops) {
+            if (pluginTabs_) pluginTabs_->replayOn(*gc, plugin, ops);
+        });
     pluginCards_ = std::make_unique<PluginCards>(pluginTabs_.get());
     broadcast_->pluginCards(
         [this](uint64_t row, bool picked, const wxWindow* list) {

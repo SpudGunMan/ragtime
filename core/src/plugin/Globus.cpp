@@ -490,6 +490,42 @@ bool parseGlobusLayer(const json::Value& params, GlobusLayer& out, std::string& 
         layer.clicks = clicks->boolean;
     }
     const json::Value* marks = params.member("marks");
+    if (const json::Value* paint = params.member("paint"))
+    {
+        // A painted layer: how often, where, and no marks.
+        if (!paint->isObject())
+        {
+            why = "paint must be an object";
+            return false;
+        }
+        layer.painted = true;
+        if (const json::Value* fps = paint->member("fps"))
+        {
+            if (!fps->isNumber() || fps->number != std::floor(fps->number) || fps->number < MIN_PAINT_FPS ||
+                fps->number > MAX_PAINT_FPS)
+            {
+                why = "paint's fps must be a whole number from 1 to 30";
+                return false;
+            }
+            layer.fps = (int)fps->number;
+        }
+        if (const json::Value* above = paint->member("above"))
+        {
+            if (!above->isBool())
+            {
+                why = "paint's above must be true or false";
+                return false;
+            }
+            layer.above = above->boolean;
+        }
+        if (marks != nullptr && (!marks->isArray() || !marks->items.empty()))
+        {
+            why = "a painted layer has no marks";
+            return false;
+        }
+        out = std::move(layer);
+        return true;
+    }
     if (marks == nullptr || !marks->isArray())
     {
         why = "marks must be an array";
@@ -687,6 +723,47 @@ void HoverGate::reset()
     sentAny_ = false;
     sentMs_ = 0;
     waiting_.reset();
+}
+
+namespace
+{
+
+json::Value vectorValue(const globus::Vec3& v)
+{
+    json::Value a = json::Value::array();
+    a.push(json::Value::of(v.x));
+    a.push(json::Value::of(v.y));
+    a.push(json::Value::of(v.z));
+    return a;
+}
+
+} // namespace
+
+json::Value globusFrameValue(const std::string& layer, const GlobusFrame& frame)
+{
+    json::Value v = json::Value::object();
+    v.set("layer", json::Value::of(layer));
+    v.set("width", json::Value::of(frame.width));
+    v.set("height", json::Value::of(frame.height));
+    v.set("scale", json::Value::of(frame.scale));
+    v.set("radius", json::Value::of(frame.view.radius));
+    v.set("right", vectorValue(frame.view.attitude.right));
+    v.set("up", vectorValue(frame.view.attitude.up));
+    v.set("out", vectorValue(frame.view.attitude.out));
+    json::Value sun = json::Value::object();
+    sun.set("lat", json::Value::of(frame.sun.lat));
+    sun.set("lon", json::Value::of(frame.sun.lon));
+    v.set("sun", sun);
+    if (frame.pointerIn)
+    {
+        json::Value pointer = json::Value::object();
+        pointer.set("x", json::Value::of(frame.x));
+        pointer.set("y", json::Value::of(frame.y));
+        v.set("pointer", pointer);
+    }
+    v.set("held", json::Value::of(frame.held));
+    v.set("ms", json::Value::of(frame.ms));
+    return v;
 }
 
 } // namespace ragtime::plugin

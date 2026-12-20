@@ -37,6 +37,10 @@ constexpr uint64_t HOVER_GAP_MS = 100;
 constexpr double CLICK_SLOP_PX = 4.0;
 // How near, in pixels, the pointer must be to a line or a dot to be on it.
 constexpr double HIT_SLOP_PX = 3.0;
+// A painted layer (docs/PLUGINS.md, "Painted layers"): its frames a
+// second, and the most ops one frame may hold.
+constexpr int MIN_PAINT_FPS = 1, MAX_PAINT_FPS = 30, DEFAULT_PAINT_FPS = 20;
+constexpr size_t MAX_GLOBUS_PAINT_OPS = 20000;
 
 struct GlobusMark
 {
@@ -82,6 +86,13 @@ struct GlobusLayer
     bool visible = true;        // the plugin's wish; the operator's tick wins
     bool clicks = false;
     std::vector<GlobusMark> marks;
+    // A painted layer holds no marks: the plugin paints it frame by frame,
+    // in the window's pixels, fps times a second and whenever the globe
+    // moves; above, over Ragtime's own marks (the sky), else where marks
+    // go, under them.
+    bool painted = false;
+    int fps = DEFAULT_PAINT_FPS;
+    bool above = false;
     size_t places() const;
 };
 
@@ -100,7 +111,8 @@ bool locatorBounds(const std::string& locator, globus::LatLon& southWest, globus
 // shape or range.
 bool parseGlobusMark(const json::Value& v, GlobusMark& out, std::string& why);
 
-// globus.layer's params: the layer with its marks. False, with why, when
+// globus.layer's params: the layer with its marks, or a painted layer
+// (`paint`: {"fps", "above"}, and no marks). False, with why, when
 // any of it is wrong; the limits across a plugin's layers are the
 // caller's (GlobusLayers::set).
 bool parseGlobusLayer(const json::Value& params, GlobusLayer& out, std::string& why);
@@ -124,6 +136,23 @@ public:
 private:
     std::vector<GlobusLayer> layers_;
 };
+
+// One frame of a painted layer, as globus.paint tells the plugin: the
+// window, the globe in it, the sun and the pointer.
+struct GlobusFrame
+{
+    double width = 0.0, height = 0.0;   // the window, in pixels
+    double scale = 1.0;                 // screen pixels a pixel
+    globus::View view;                  // its attitude, and its radius in pixels
+    globus::LatLon sun;                 // where the sun is overhead
+    bool pointerIn = false;             // the pointer over the window, at x, y
+    double x = 0.0, y = 0.0;
+    bool held = false;                  // the globe held by the mouse
+    uint64_t ms = 0;                    // when, by a clock that only goes forward
+};
+
+// globus.paint's params for a frame of a layer.
+json::Value globusFrameValue(const std::string& layer, const GlobusFrame& frame);
 
 // What the window shows of a mark, as GlobusView draws it: the lines to
 // stroke, the outlines to fill (an area, square or ring with a fill), or

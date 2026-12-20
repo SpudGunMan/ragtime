@@ -49,6 +49,8 @@ bool loadPicture(const std::string& path, ragtime::picture::Image& out, std::str
 void addPictureReadHandlers();
 
 wxImage toWxImage(const ragtime::picture::Image& image);
+// A wxImage as an Image: RGB, any alpha laid over white.
+ragtime::picture::Image fromWxImage(const wxImage& image);
 
 // Decodes a picture's bytes, or as much of them as has come: a JPEG 2000
 // codestream (kind 0x01) or a Cool-chic stream (kind 0x02,

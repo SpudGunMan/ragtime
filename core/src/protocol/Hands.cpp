@@ -240,16 +240,22 @@ int rollCallChannel(const std::string& call, uint16_t round, int channels)
     return (int)(firstWord(hashOf(normalCallsign(call), roundBytes(round))) % (uint32_t)channels);
 }
 
-bool rollCallChannelFits(const std::string& call, uint16_t round, int channel, int channels)
+bool rollCallChannelFits(const std::string& call, uint16_t round, int channel, int channels, bool wide)
 {
-    // The widths Data2G gives Hands: 500, 1200 and 2400 Hz.
-    for (int width : {8, 20, 40})
+    // The widths Data2G gives Hands in 500, 1200 and 2400 Hz: 8, 20 and
+    // 40, or WIDE Hands' 4, 10 and 20.
+    static const int NARROW[] = {8, 20, 40};
+    static const int WIDE[] = {4, 10, 20};
+    const int* widths = wide ? WIDE : NARROW;
+    const int narrowest = widths[0];
+    for (int i = 0; i < 3; i++)
     {
+        int width = widths[i];
         if (width > channels) break;
         if (rollCallChannel(call, round, width) == channel) return true;
     }
     // A net control narrower than all of them (none today).
-    return channels < 8 && rollCallChannel(call, round, channels) == channel;
+    return channels < narrowest && rollCallChannel(call, round, channels) == channel;
 }
 
 int rollCallTag(const std::string& netControl, uint16_t round)
@@ -328,14 +334,18 @@ int repairChannel(const std::string& call, uint16_t seal, int channels)
     return (int)(firstWord(hashOf(normalCallsign(call), roundBytes(seal, REPAIR_SEED))) % (uint32_t)channels);
 }
 
-bool repairChannelFits(const std::string& call, uint16_t seal, int channel, int channels)
+bool repairChannelFits(const std::string& call, uint16_t seal, int channel, int channels, bool wide)
 {
-    for (int width : {8, 20, 40})
+    // As rollCallChannelFits: 8, 20 or 40 channels, or WIDE's 4, 10 or 20.
+    static const int NARROW[] = {8, 20, 40};
+    static const int WIDE[] = {4, 10, 20};
+    const int* widths = wide ? WIDE : NARROW;
+    for (int i = 0; i < 3; i++)
     {
-        if (width > channels) break;
-        if (repairChannel(call, seal, width) == channel) return true;
+        if (widths[i] > channels) break;
+        if (repairChannel(call, seal, widths[i]) == channel) return true;
     }
-    return channels < 8 && repairChannel(call, seal, channels) == channel;
+    return channels < widths[0] && repairChannel(call, seal, channels) == channel;
 }
 
 int repairTag(const std::string& sender, uint16_t seal)

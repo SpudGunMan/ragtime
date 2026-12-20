@@ -169,6 +169,9 @@ public:
         // Its layers on Globus, whether it listens there, or its items on
         // the globe's menu changed (docs/PLUGINS.md, "Globus").
         std::function<void()> globusChanged;
+        // A painted layer's frame answered (globus.paint): its drawing, in
+        // the window's pixels, to replay over the globe.
+        std::function<void(const std::string& layer, std::vector<PaintOp> ops)> globusPainted;
 
         // Tabs (docs/PLUGINS.md, "Tabs"). A tab opened, or what it holds
         // changed: `opened` the first time; `focus` when the plugin asks
@@ -297,6 +300,10 @@ public:
     // An item of its picked on the globe's menu: menu.invoked from
     // "globus", with the place and the station there.
     void globusMenuInvoked(const std::string& item, const GlobusSpot& spot, uint64_t nowMs);
+    // Asks the plugin to paint a frame of one of its painted layers
+    // (globus.paint). One frame of a layer is asked at a time: false, and
+    // nothing asked, while one is out, unless it has waited PAINT_WAIT_MS.
+    bool paintGlobus(const std::string& layer, const GlobusFrame& frame, uint64_t nowMs);
 
     // Tabs. What each open tab holds, as the plugin last said, with the
     // operator's choices since.
@@ -363,6 +370,10 @@ private:
     std::string tabUpdate(const json::Value& p);
     void sendPaint(const std::string& tab, const std::string& layer, uint64_t nowMs);
     void painted(uint64_t id, const Message& m, uint64_t nowMs);
+    void globusPainted(uint64_t id, const Message& m);
+    // A painted layer's frames stop being asked for: it went, or holds
+    // marks now.
+    void forgetGlobusPaint(const std::string& layer);
     void touched(uint64_t nowMs);
 
     void write(const std::string& line);
@@ -433,6 +444,10 @@ private:
     std::map<std::string, TabLayout> tabs_;
     std::map<std::pair<std::string, std::string>, LayerPaint> paints_;      // (tab, layer)
     std::map<uint64_t, std::pair<std::string, std::string>> paintAsked_;   // request id: (tab, layer)
+    // Globus's painted layers: the frame out for each (request id, when),
+    // and the layer each request is for.
+    std::map<std::string, std::pair<uint64_t, uint64_t>> globusPaints_;
+    std::map<uint64_t, std::string> globusPaintAsked_;
     std::map<std::string, size_t> images_;      // id: bytes
     uint64_t nextToken_ = 1;
     std::map<uint64_t, json::Value> asks_;      // token: the plugin's request id, for forms and popups

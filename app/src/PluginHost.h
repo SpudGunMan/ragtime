@@ -66,6 +66,11 @@ public:
         // the globe's menu changed, or a plugin with them started or
         // stopped (docs/PLUGINS.md, "Globus").
         std::function<void()> globusChanged;
+        // A frame of a plugin's painted layer on Globus came back: the
+        // plugin's id, the layer and its drawing.
+        std::function<void(const std::string& plugin, const std::string& layer,
+                           std::vector<ragtime::plugin::PaintOp> ops)>
+            globusPainted;
         // The locator reports go with changed: a plugin set one for this
         // run (`by`, its name), or it went back to the operator's own ("").
         std::function<void(const std::string& locator, const std::string& by)> reportLocatorChanged;
@@ -207,12 +212,17 @@ public:
         const ragtime::plugin::GlobusLayer* layer = nullptr;
     };
     std::vector<GlobusLayerOf> globusLayers() const;
+    // A running plugin has a painted layer on Globus.
+    bool paintsGlobus() const;
     // Each plugin's own mark under the pointer: plugin id, (layer, mark id).
     using GlobusMarks = std::map<std::string, std::pair<std::string, std::string>>;
     // A click on the globe, and the pointer over it (spot.off when it left),
     // to each plugin listening, with its own mark there.
     void globusClicked(const ragtime::plugin::GlobusSpot& spot, const GlobusMarks& marks);
     void globusHovered(const ragtime::plugin::GlobusSpot& spot, const GlobusMarks& marks);
+    // Asks a plugin for a frame of its painted layer (globus.paint): false
+    // while the last is still out, or when it isn't running.
+    bool paintGlobus(const std::string& plugin, const std::string& layer, const ragtime::plugin::GlobusFrame& frame);
     // The globe's menu: a submenu per running plugin with items for it.
     struct GlobusSubmenu
     {

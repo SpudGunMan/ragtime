@@ -407,6 +407,56 @@ class ReportLocator(unittest.TestCase):
 
 
 class Globus(unittest.TestCase):
+    def test_painted_layers_and_their_frames(self):
+        fake, plugin = started()
+        self.assertTrue(plugin.has_globus_paint)
+        frames = []
+
+        @plugin.on_globus_paint
+        def paint(sky):
+            frames.append(sky)
+            # A dot over 45 N 122 W, 1.2 radii out, when it is in sight.
+            x, y, z = sky.project(sky.vector(45.0, -122.0), alt=1.2)
+            if sky.shows(x, y, z):
+                sky.brush("#ffffff")
+                sky.circle(x, y, 2)
+
+        plugin.globus_painted_layer("snow", "Snow", fps=25, above=True)
+        fake.pump()
+        self.assertEqual(fake.errors, [])
+        self.assertEqual(fake.globus_layers["snow"]["paint"], {"fps": 25, "above": True})
+        # Looking straight down on 45 N 122 W, north up: it is in the middle.
+        out = globus.vector(45.0, -122.0)
+        up = globus.vector(45.0 + 90.0, -122.0)
+        right = tuple(up[(i + 1) % 3] * out[(i + 2) % 3] - up[(i + 2) % 3] * out[(i + 1) % 3] for i in range(3))
+        ops = fake.globus_paint("snow", width=300, height=200, radius=100, right=right, up=up, out=out,
+                                pointer=(10, 20), sun=(-23.0, 5.0), ms=777)
+        self.assertEqual(ops[-1], ["ellipse", 148, 98, 4, 4])
+        sky = frames[-1]
+        self.assertEqual((sky.layer, sky.cx, sky.cy, sky.radius), ("snow", 150.0, 100.0, 100.0))
+        self.assertEqual((sky.pointer, sky.sun, sky.ms, sky.held), ((10.0, 20.0), (-23.0, 5.0), 777, False))
+        w = sky.to_view(globus.vector(45.0, -122.0))
+        self.assertAlmostEqual(w[2], 1.0)
+        back = sky.to_earth(w)
+        for a, b in zip(back, out):
+            self.assertAlmostEqual(a, b)
+        lat, lon = globus.latlon(out)
+        self.assertAlmostEqual(lat, 45.0)
+        self.assertAlmostEqual(lon, -122.0)
+        # Behind the globe it is hidden, unless it is out past the rim.
+        self.assertFalse(sky.shows(150, 100, -0.5))
+        self.assertTrue(sky.shows(150 + 110, 100, -0.5))
+
+        # A painted layer has no marks, and fps is 1 to 30.
+        errors = []
+        plugin.request("globus.layer", {"layer": "x", "title": "X", "paint": {"fps": 60}}, on_error=errors.append)
+        plugin.request("globus.layer", {"layer": "x", "title": "X", "paint": {},
+                                        "marks": [globus.point("FN31")]}, on_error=errors.append)
+        fake.pump()
+        self.assertEqual(len(errors), 2)
+        self.assertIn("fps", errors[0].message)
+        self.assertIn("no marks", errors[1].message)
+
     def test_layers_drawn_checked_and_removed(self):
         fake, plugin = started()
         self.assertTrue(plugin.has_globus)

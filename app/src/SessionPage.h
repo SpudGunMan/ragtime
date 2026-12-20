@@ -75,6 +75,9 @@ public:
     // More for a line's right-click menu, from another station's line:
     // the plugins' submenus for its sender.
     void onLineMenu(std::function<void(wxMenu& menu, const std::string& call)> fn) { onLineMenu_ = std::move(fn); }
+    // A picture of ours right-clicked: what can be done with the picture
+    // as it went (Send again, Keep as a Send), given its path.
+    void onOurPictureMenu(std::function<void(wxMenu& menu, const std::string& path)> fn) { onOurPictureMenu_ = std::move(fn); }
     // The plug button, left of Call or Leave (Jeff, 2026-11-30): the
     // plugins' submenus for the station the tab shows, as on its callsign
     // menu. Shown only while any says it has one for that station.
@@ -104,6 +107,8 @@ public:
     // button linked to stopHref when that isn't empty; and a word that a
     // picture changed, so its card is drawn again.
     void onSendPicture(std::function<void()> fn) { onSendPicture_ = std::move(fn); }
+    // The picture button's menu, to drop from under the window given.
+    void onPictureMenu(std::function<void(wxWindow* under)> fn) { onPictureMenu_ = std::move(fn); }
     // The microphone button, left of the picture's: opens and closes the
     // microphone deck, and stays pushed in while it is open.
     void onVoiceDeck(std::function<void()> fn) { onVoiceDeck_ = std::move(fn); }
@@ -250,6 +255,7 @@ private:
     wxButton* send_ = nullptr;
     wxButton* sendFile_ = nullptr;
     wxButton* sendPicture_ = nullptr;
+    wxButton* pictureMenu_ = nullptr;
     wxBitmapToggleButton* mic_ = nullptr;
     wxPanel* queue_ = nullptr;
     wxStaticText* queueTitle_ = nullptr;
@@ -262,6 +268,7 @@ private:
 
     std::function<bool(const std::string&)> onSend_;
     std::function<void()> onCancel_, onLeave_, onLeaveNow_, onSendFile_, onSendPicture_, onVoiceDeck_;
+    std::function<void(wxWindow*)> onPictureMenu_;
     std::function<void(const std::string&)> onCallAgain_;
     std::function<wxString(uint64_t, const wxWindow*, const wxString&, const wxString&)> pictureHtml_;
     std::function<wxString(const std::string&, const wxWindow*, const wxString&)> pastPictureHtml_;
@@ -276,6 +283,7 @@ private:
     std::function<void(const std::string&, uint64_t)> onFileAction_;
     std::function<void(uint64_t)> onResend_;
     std::function<void(wxMenu&, const std::string&)> onLineMenu_;
+    std::function<void(wxMenu&, const std::string&)> onOurPictureMenu_;
     std::function<void(wxMenu&, const std::string&)> onPluginMenu_;
     std::function<bool(const std::string&)> hasPluginMenu_;
     std::function<void(uint64_t, uint8_t)> onReact_;

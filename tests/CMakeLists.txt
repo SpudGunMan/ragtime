@@ -53,6 +53,12 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} -B -m unittest discover -b -s tests
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/plugins/python/telautograph)
     set_tests_properties(ragtime_telautograph_test PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    # Snow Globus, the Christmas lights and snow on Globus: the strand, the
+    # snow's physics and its painted layers, with no window.
+    add_test(NAME ragtime_snow_globus_test
+        COMMAND ${Python3_EXECUTABLE} -B -m unittest discover -b -s tests
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/plugins/python/snow_globus)
+    set_tests_properties(ragtime_snow_globus_test PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
     if(UNIX)
         ragtime_test(ragtime_plugin_python_test PluginPythonTest.cpp)
         target_compile_definitions(ragtime_plugin_python_test PRIVATE
@@ -123,6 +129,10 @@ ragtime_test(ragtime_file_traffic_test FileTrafficTest.cpp)
 # Inline pictures: the downscaler and airtime sums, and the codecs.
 ragtime_test(ragtime_picture_test PictureTest.cpp)
 target_link_libraries(ragtime_picture_test PRIVATE ragtime_image)
+# Sends: pictures made ahead of time, and cutting one to fit a gear.
+ragtime_test(ragtime_picture_sends_test PictureSendsTest.cpp)
+target_link_libraries(ragtime_picture_sends_test PRIVATE ragtime_image)
+target_compile_definitions(ragtime_picture_sends_test PRIVATE RAGTIME_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # The square and subject crops.
 ragtime_test(ragtime_picture_crop_test PictureCropTest.cpp)
 # Voice messages: the .sot file, the pitch strip and airtime, on

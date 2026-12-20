@@ -1419,6 +1419,12 @@ wxImage PluginTabs::paintCard(const std::string& plugin, const plugin::Card& car
     return bmp.ConvertToImage();
 }
 
+void PluginTabs::replayOn(wxGraphicsContext& gc, const std::string& plugin, const std::vector<PaintOp>& ops) const
+{
+    auto image = [this, &plugin](const std::string& id) { return bitmap(plugin, id); };
+    replay(gc, ops, image);
+}
+
 const wxBitmap* PluginTabs::bitmap(const std::string& plugin, const std::string& id) const
 {
     auto p = images_.find(plugin);

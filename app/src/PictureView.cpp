@@ -78,7 +78,9 @@ void PictureView::setImage(const wxImage& image, bool keepView)
     if (!keepView || !sameSize)
     {
         fit_ = true;
-        centre_ = wxPoint2DDouble(image_.GetWidth() / 2.0, image_.GetHeight() / 2.0);
+        // An empty image clears the view, for its note to show.
+        centre_ = image_.IsOk() ? wxPoint2DDouble(image_.GetWidth() / 2.0, image_.GetHeight() / 2.0)
+                                : wxPoint2DDouble(0.0, 0.0);
         if (onZoom_ && image_.IsOk()) onZoom_(scale());
     }
     Refresh();
@@ -139,7 +141,9 @@ void PictureView::clampCentre()
     if (!image_.IsOk()) return;
     if (fit_)
     {
-        centre_ = wxPoint2DDouble(image_.GetWidth() / 2.0, image_.GetHeight() / 2.0);
+        // An empty image clears the view, for its note to show.
+        centre_ = image_.IsOk() ? wxPoint2DDouble(image_.GetWidth() / 2.0, image_.GetHeight() / 2.0)
+                                : wxPoint2DDouble(0.0, 0.0);
         return;
     }
     // A picture smaller than the window sits in its middle; a bigger one

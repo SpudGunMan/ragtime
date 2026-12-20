@@ -25,6 +25,7 @@
 #include "ragtime/plugin/Tab.h"
 
 class TabBook;
+class wxGraphicsContext;
 class wxWindow;
 class PluginTab;
 
@@ -57,6 +58,12 @@ public:
     // A card's picture (docs/PLUGINS.md, "Cards in chat"), painted at
     // `scale` pixels a unit, with the plugin's pictures for its image ops.
     wxImage paintCard(const std::string& plugin, const ragtime::plugin::Card& card, double scale) const;
+
+    // A drawing of a plugin's replayed on gc, with its pictures for its
+    // image ops: a painted layer of Globus's (docs/PLUGINS.md, "Painted
+    // layers").
+    void replayOn(wxGraphicsContext& gc, const std::string& plugin,
+                  const std::vector<ragtime::plugin::PaintOp>& ops) const;
 
     // The plugin stopped: its tabs, forms and pictures go.
     void pluginGone(const std::string& plugin);

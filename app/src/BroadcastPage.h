@@ -152,6 +152,8 @@ public:
     // button, left of the floppy, and a picture card's picture as it
     // stands, an <img> linked to "view" ("" while nothing shows yet).
     void onBroadcastPicture(std::function<void()> fn) { onBroadcastPicture_ = std::move(fn); }
+    // The picture button's menu, to drop from under the window given.
+    void onPictureMenu(std::function<void(wxWindow* under)> fn) { onPictureMenu_ = std::move(fn); }
     // The microphone button, left of the picture's: opens and closes the
     // microphone deck, and stays pushed in while it is open.
     void onVoiceDeck(std::function<void()> fn) { onVoiceDeck_ = std::move(fn); }
@@ -269,6 +271,7 @@ private:
     wxTextCtrl* compose_ = nullptr;
     wxButton* file_ = nullptr;
     wxButton* picture_ = nullptr;
+    wxButton* pictureMenu_ = nullptr;
     wxBitmapToggleButton* mic_ = nullptr;
     wxBitmapButton* gear_ = nullptr;
     wxString gearName_ = "Gear";
@@ -296,6 +299,7 @@ private:
     std::function<void()> onCheckIn_;
     std::function<std::string()> whyNoRollCall_;
     std::function<void()> onBroadcastFile_, onBroadcastPicture_, onVoiceDeck_;
+    std::function<void(wxWindow*)> onPictureMenu_;
     std::function<wxString(uint64_t, const wxWindow*, const wxString&)> pictureHtml_;
     std::function<wxString(const std::string&, const wxWindow*, const wxString&)> pastPictureHtml_;
     std::function<void(const std::string&)> onViewPast_;

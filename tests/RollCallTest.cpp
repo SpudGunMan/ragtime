@@ -272,12 +272,18 @@ struct End
         std::vector<int> channels;
         bool open = false;
         uint64_t openMs = 0;    // its burst went then
+        bool wide = false;
+        // A Hand call's (Data2G PR #506): it goes at the next step.
+        bool call = false;
+        double delayS = 0.0;
+        int client = 0;
     };
     std::optional<Window> window;
     struct Hand
     {
         int ref = 0, tag = 0, channel = 0;
         uint64_t payload = 0;
+        bool wide = false;
     };
     std::optional<Hand> hand;
     std::vector<std::string> lines;     // every command line it sent
@@ -285,6 +291,10 @@ struct End
     // WRONG here leaves these hosts showing Hands by their REFs, as before
     // Ragtime asked; a test that wants a host saying so at once sets OK.
     std::string probeAnswer = "WRONG";
+    // A host with Hand calls and WIDE Hands (Data2G 1.0.0-beta4), as its
+    // VERSION says; refuseCalls: it answers HAND CALL WRONG all the same.
+    bool calls = false;
+    bool refuseCalls = false;
 };
 
 int refs = 0;
@@ -297,6 +307,7 @@ struct Keyed
     uint64_t atMs = 0;
     size_t frames = 0;
     std::vector<protocol::RecordType> types;
+    bool round = false;     // a seal in it has its round (a Hand window after it)
     bool has(protocol::RecordType type) const
     {
         return std::find(types.begin(), types.end(), type) != types.end();
@@ -332,10 +343,29 @@ void step(std::vector<End*> ends)
                 replies += "BCAST PORT " + std::to_string(GROUP_PORT) + "\r";
             else if (line == "MODES")
                 replies += "MODE qpsk-r1/3 2300 32 64 1.50 20.00\rMODE fsk16r25-r1/3 500 38 9 4.98 89.22\rOK\r";
-            else if (w.size() == 7 && w[0] == "HAND" && w[1] == "SEND")
+            else if ((w.size() == 7 || (w.size() == 8 && w[7] == "WIDE")) && w[0] == "HAND" && w[1] == "SEND")
             {
                 end->hand = End::Hand{std::stoi(w[2]), std::stoi(w[3]), std::stoi(w[5]),
-                                      std::stoull(w[6], nullptr, 16)};
+                                      std::stoull(w[6], nullptr, 16), w.size() == 8};
+                replies += "OK\r";
+            }
+            else if (line == "VERSION")
+                replies += end->calls ? "VERSION Data2G 1.0.0-beta4\r" : "VERSION Data2G 1.0.0-beta3\r";
+            else if (w.size() >= 7 && w[0] == "HAND" && w[1] == "CALL")
+            {
+                if (!end->calls || end->refuseCalls || end->window)
+                {
+                    replies += "WRONG\r";
+                    continue;
+                }
+                End::Window win;
+                win.tag = std::stoi(w[3]);
+                for (int c = 0; c < std::stoi(w[4]); c++) win.channels.push_back(c);
+                win.client = std::stoi(w[5]);
+                win.delayS = std::stod(w[2]);
+                win.wide = w.size() == 8 && w[7] == "WIDE";
+                win.call = true;
+                end->window = win;
                 replies += "OK\r";
             }
             else if (line == "HAND CANCEL")
@@ -345,7 +375,11 @@ void step(std::vector<End*> ends)
                 End::Window win;
                 win.tag = std::stoi(w[3]);
                 win.ack = (uint16_t)std::stoul(w[4], nullptr, 16);
-                for (size_t i = 5; i < w.size(); i++) win.channels.push_back(std::stoi(w[i]));
+                for (size_t i = 5; i < w.size(); i++)
+                {
+                    if (w[i] == "WIDE") win.wide = true;
+                    else win.channels.push_back(std::stoi(w[i]));
+                }
                 end->window = win;
                 replies += "OK\r";
             }
@@ -353,6 +387,27 @@ void step(std::vector<End*> ends)
                 replies += "OK\r";
         }
         if (!replies.empty()) end->say(replies);
+
+        // A Hand call armed goes now, ahead of the KISS queue: HAND CALLED,
+        // and the others hear its REF and CALL lines.
+        if (end->window && end->window->call && !end->window->open && !end->holdBursts)
+        {
+            end->window->open = true;
+            end->window->openMs = now;
+            keyed.push_back({end, now, 0, {}});
+            end->say("HAND CALLED\r");
+            int ref = ++refs;
+            for (End* other : ends)
+            {
+                if (other == end || other->deaf || !other->calls) continue;
+                char line[160];
+                std::snprintf(line, sizeof line, "REF %d 100.00 0.0 %.1f\rCALL %d %s %d %.1f %d %d%s\r", ref,
+                              end->db, ref, end->link.settings().callsign.c_str(), end->window->tag,
+                              end->window->delayS, (int)end->window->channels.size(), end->window->client,
+                              end->window->wide ? " WIDE" : "");
+                other->say(line);
+            }
+        }
 
         std::vector<uint8_t> out = end->link.takeKissOutput();
         end->heldKiss.insert(end->heldKiss.end(), out.begin(), out.end());
@@ -381,7 +436,12 @@ void step(std::vector<End*> ends)
             std::vector<protocol::Record> records;
             protocol::decodeFrame(std::vector<uint8_t>(f.payload.begin() + 2, f.payload.end()), records);
             keyed.back().frames++;
-            for (const protocol::Record& r : records) keyed.back().types.push_back((protocol::RecordType)r.type());
+            for (const protocol::Record& r : records)
+            {
+                keyed.back().types.push_back((protocol::RecordType)r.type());
+                const protocol::Seal* seal = r.as<protocol::Seal>();
+                if (seal != nullptr && seal->round) keyed.back().round = true;
+            }
         }
         int ref = ++refs;
         for (End* other : ends)
@@ -445,7 +505,7 @@ void raiseHands(std::vector<End*> ends, bool jump = true)
         for (End* end : ends)
         {
             if (end == net || !end->hand) continue;
-            if (spoilt || end->hand->tag != net->window->tag) continue;
+            if (spoilt || end->hand->tag != net->window->tag || end->hand->wide != net->window->wide) continue;
             if (std::find(net->window->channels.begin(), net->window->channels.end(), end->hand->channel)
                 == net->window->channels.end())
                 continue;
@@ -618,6 +678,120 @@ void testCheckInCallsTheRoll()
     settle(all, 2);
     row = rollRow(a);
     CHECK(row != nullptr && row->roll == Message::Roll::Done);
+}
+
+// A roll call by Hand call (Data2G PRs #506 and #521): every station's
+// host takes calls and its Hello says so, so the roll goes as a call with
+// WIDE Hands in a small net; one that can't hear calls, or a host that
+// refuses the call, sends it as a record instead.
+void testRollByCall()
+{
+    End a("W1AW", "FN31pr", 9.0);
+    End b("KC2G", "FN20", -6.0);
+    End c("G4XYZ", "IO91wm", 3.0, true);    // 500 Hz: 4 WIDE channels
+    std::vector<End*> all{&a, &b, &c};
+    for (End* e : all)
+    {
+        e->calls = true;
+        e->probeAnswer = "OK";
+    }
+    up(all);
+    CHECK(a.link.takesCalls() && b.link.hearsCalls());
+    CHECK_EQ(c.link.wideHandChannels(), 4);
+    // Nobody heard yet: a record.
+    CHECK(!a.chat.callsRoll(now));
+    // B and C chat, their Hellos saying their hosts hear calls.
+    CHECK(!b.chat.send("Evening all", "", now).empty());
+    settle(all);
+    CHECK(!c.chat.send("GE from London", "", now).empty());
+    settle(all);
+    CHECK(a.chat.callsRoll(now) && a.chat.rollCallWide(now));
+
+    a.lines.clear();
+    b.lines.clear();
+    size_t keyedBefore = keyed.size();
+    CHECK(a.chat.checkIn("", now));
+    const Message* row = rollRow(a);
+    CHECK(row != nullptr && row->rollByCall && row->rollWide && row->rollChannels == 20);
+    CHECK(row != nullptr && row->round != 0 && row->round <= 0xFFF);
+    settle(all);
+    row = rollRow(a);
+    CHECK(row != nullptr && row->roll == Message::Roll::Listening);
+    // One call keyed, no record: DUP with no S/N known.
+    CHECK(keyed.size() == keyedBefore + 1 && keyed.back().by == &a && keyed.back().frames == 0);
+    uint16_t round = row != nullptr ? row->round : 0;
+    char want[64];
+    std::snprintf(want, sizeof want, "HAND CALL 3.000 %d 20 %d DUP WIDE", protocol::rollCallTag("W1AW", round), round);
+    CHECK(std::find(a.lines.begin(), a.lines.end(), std::string(want)) != a.lines.end());
+    // B and C answered with WIDE Hands, each within its own width.
+    CHECK(b.hand && b.hand->wide && c.hand && c.hand->wide);
+    if (b.hand && c.hand)
+    {
+        CHECK_EQ(b.hand->channel, protocol::rollCallChannel("KC2G", round, 20));
+        CHECK_EQ(c.hand->channel, protocol::rollCallChannel("G4XYZ", round, 4));
+        CHECK_EQ(b.hand->tag, protocol::rollCallTag("W1AW", round));
+    }
+    CHECK(std::any_of(b.lines.begin(), b.lines.end(), [](const std::string& l) {
+        return l.rfind("HAND SEND", 0) == 0 && l.size() > 5 && l.compare(l.size() - 5, 5, " WIDE") == 0;
+    }));
+    // The call holds B's own bursts till its Hands are over.
+    CHECK(b.link.handsHold() > now);
+    const Message* theirs = theirRow(b);
+    CHECK(theirs != nullptr && theirs->from == "W1AW" && theirs->rollWide);
+    bool collide = b.hand && c.hand && b.hand->channel == c.hand->channel;
+    raiseHands(all);
+    settle(all, 2);
+    row = rollRow(a);
+    CHECK(row != nullptr && row->roll == Message::Roll::Done);
+    if (!collide) CHECK(hasHand(row, "KC2G") && hasHand(row, "G4XYZ"));
+
+    // A host that refuses the call: the same round goes as a record.
+    a.refuseCalls = true;
+    a.lines.clear();
+    CHECK(a.chat.checkIn("", now));
+    settle(all);
+    row = rollRow(a);
+    CHECK(row != nullptr && !row->rollByCall && row->roll == Message::Roll::Listening && row->rollChannels == 40);
+    CHECK(std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND CALL", 0) == 0; }));
+    CHECK(std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND LISTEN", 0) == 0; }));
+    CHECK(keyed.back().by == &a && keyed.back().has(protocol::RecordType::RollCall));
+    CHECK(b.hand && !b.hand->wide);
+    raiseHands(all);
+    settle(all, 2);
+    CHECK(!a.link.takesCalls());
+}
+
+// One station whose host can't hear calls keeps the roll a record.
+void testRollByRecordForOldHosts()
+{
+    End a("W1AW", "FN31pr", 9.0);
+    End b("KC2G", "FN20", -6.0);
+    End d("K1A", "FN42", 0.0);
+    std::vector<End*> all{&a, &b, &d};
+    for (End* e : all) e->probeAnswer = "OK";
+    a.calls = true;
+    b.calls = true;
+    up(all);
+    CHECK(!b.chat.send("Evening all", "", now).empty());
+    settle(all);
+    CHECK(a.chat.callsRoll(now));
+    CHECK(!d.chat.send("Hello from K1A", "", now).empty());
+    settle(all);
+    CHECK(!a.chat.callsRoll(now));
+    a.lines.clear();
+    CHECK(a.chat.checkIn("", now));
+    settle(all);
+    const Message* row = rollRow(a);
+    CHECK(row != nullptr && !row->rollByCall && row->roll == Message::Roll::Listening);
+    CHECK(std::none_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND CALL", 0) == 0; }));
+    CHECK(b.hand && d.hand);
+    raiseHands(all);
+    settle(all, 2);
+    // Half an hour on without D: calls again.
+    now += broadcast::CALL_NET_MS + 1000;
+    CHECK(!b.chat.send("Still here", "", now).empty());
+    settle(all);
+    CHECK(a.chat.callsRoll(now));
 }
 
 void testWhoStaysQuiet()
@@ -1026,7 +1200,7 @@ void testRepairsByHand()
     CHECK(!a.chat.send("Heard by both", "", now).empty());
     settle(all);
     // With nothing more of ours to ride in, the seal goes alone once we
-    // have been quiet RIDE_QUIET_MS, with a SealRound and a window.
+    // have been quiet RIDE_QUIET_MS, with its round and a window.
     for (int i = 0; i < (int)(Seals::RIDE_QUIET_MS / 1000) + 10 && !b.hand; i++)
     {
         now += 1000;
@@ -1057,9 +1231,70 @@ void testRepairsByHand()
     CHECK(a.seals.paritySent() >= 1);
 }
 
-// On the floor (an FSK mode, one frame a burst) the seal and its
-// SealRound go in one frame, so the seal still opens a Hand window and the
-// lost line comes back by parity with no request burst.
+// A seal's second round by Hand call (Data2G PR #506): the repair B
+// asked for by Hand is lost, and the round ends with a call in place of
+// the seal's copy; B asks again by WIDE Hand in its window, with no
+// request burst, and the line comes back.
+void testSecondRoundByCall()
+{
+    End a("W1AW", "FN31", 9.0);
+    End b("KC2G", "FN20", -6.0);
+    a.seals.setSealText(true);
+    std::vector<End*> all{&a, &b};
+    for (End* e : all)
+    {
+        e->calls = true;
+        e->probeAnswer = "OK";
+    }
+    up(all);
+    CHECK(!b.chat.send("Evening all", "", now).empty());
+    settle(all);
+    CHECK(a.chat.netHearsCalls(now));
+    CHECK(!a.chat.send("Heard by A only", "", now).empty());
+    b.deaf = true;
+    settle(all);
+    b.deaf = false;
+    CHECK(!a.chat.send("Heard by both", "", now).empty());
+    settle(all);
+    for (int i = 0; i < (int)(Seals::RIDE_QUIET_MS / 1000) + 10 && !b.hand; i++)
+    {
+        now += 1000;
+        step(all);
+    }
+    CHECK(b.hand.has_value() && !b.hand->wide);    // the seal's own round: a record's window
+    // B loses the first repair.
+    int lost = 0;
+    b.lose = [&lost](const protocol::Record& r) { return r.as<protocol::ItemParity>() != nullptr && lost++ == 0; };
+    raiseHands(all);
+    a.lines.clear();
+    for (int i = 0; i < 90 && !b.hand; i++)
+    {
+        now += 1000;
+        step(all);
+    }
+    CHECK(lost >= 1);
+    // The round ended with a call, WIDE, kind 1 and the seal's number.
+    bool called = std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) {
+        return l.rfind("HAND CALL 3.000 ", 0) == 0 && l.size() > 5 && l.compare(l.size() - 5, 5, " WIDE") == 0;
+    });
+    CHECK(called);
+    CHECK(b.hand.has_value() && b.hand && b.hand->wide);
+    raiseHands(all);
+    CHECK_EQ(a.seals.handsHeard(), (size_t)2);
+    for (int i = 0; i < 90; i++)
+    {
+        now += 1000;
+        step(all);
+    }
+    bool back = std::any_of(b.chat.messages().begin(), b.chat.messages().end(),
+                            [](const Message& m) { return m.text == "Heard by A only"; });
+    CHECK(back);
+    CHECK_EQ(b.seals.requestsSent(), (size_t)0);
+}
+
+// On the floor (an FSK mode, one frame a burst) the seal carries its round
+// in its own record, so the seal still opens a Hand window and the lost
+// line comes back by parity with no request burst.
 void testRepairsByHandOnTheFloor()
 {
     const std::string floor = "fsk16r25-r1/3";
@@ -1085,7 +1320,7 @@ void testRepairsByHandOnTheFloor()
     }
     CHECK(b.hand.has_value());
     CHECK(a.window.has_value());
-    // The seal's keying: one frame, the Seal and its SealRound.
+    // The seal's keying: one frame, the Seal with its round.
     const Keyed* sealKeying = nullptr;
     for (size_t i = keyedBefore; i < keyed.size(); i++)
     {
@@ -1095,8 +1330,8 @@ void testRepairsByHandOnTheFloor()
     if (sealKeying != nullptr)
     {
         CHECK_EQ(sealKeying->frames, (size_t)1);
-        CHECK(sealKeying->types
-              == (std::vector<protocol::RecordType>{protocol::RecordType::Seal, protocol::RecordType::SealRound}));
+        CHECK(sealKeying->types == (std::vector<protocol::RecordType>{protocol::RecordType::Seal}));
+        CHECK(sealKeying->round);
     }
     raiseHands(all);
     CHECK_EQ(a.seals.handsHeard(), (size_t)1);
@@ -1112,7 +1347,7 @@ void testRepairsByHandOnTheFloor()
 }
 
 // A seal over chat, due after a quiet minute, waits for our next line and
-// rides in its burst with its SealRound and window, listing only the
+// rides in its burst with its round and window, listing only the
 // lines before it; the line it rides with stays open to a fix until its
 // own seal.
 void testSealRidesNextLine()
@@ -1148,7 +1383,7 @@ void testSealRidesNextLine()
     {
         CHECK(keyed.back().has(protocol::RecordType::Text));
         CHECK(keyed.back().has(protocol::RecordType::Seal));
-        CHECK(keyed.back().has(protocol::RecordType::SealRound));
+        CHECK(keyed.back().round);
     }
     CHECK(a.window.has_value());
     CHECK(b.hand.has_value());
@@ -1242,7 +1477,8 @@ void testHandWindowOutlastsListening()
         for (const auto& h : b.heard)
         {
             if (h.second.header.callsign != "W1AW" || h.first != sealAt) continue;
-            round = round || h.second.as<protocol::SealRound>() != nullptr;
+            const protocol::Seal* seal = h.second.as<protocol::Seal>();
+            round = round || (seal != nullptr && seal->round && !seal->again);
             piece = piece || h.second.as<protocol::FilePiece>() != nullptr;
         }
         CHECK(sealAt != 0 && round && piece);
@@ -1408,20 +1644,22 @@ void testRepairHandPayload()
     for (uint16_t round = 1; round < 20; round++)
         differs = differs || protocol::repairTag("W1AW", round) != protocol::rollCallTag("W1AW", round);
     CHECK(differs);
-    // The record, both ways.
-    protocol::SealRound r;
-    r.seal = 77;
-    r.channels = 20;
+    // The round rides in the seal itself, both ways.
+    protocol::Seal seal;
+    seal.number = 77;
+    seal.firstItem = 3;
+    seal.items.push_back(protocol::Digest{1});
+    seal.round = protocol::SealHands{30, 20};
     protocol::Record record;
     record.header.callsign = "W1AW";
     record.header.seq = 5;
     record.header.time = 1792627200;
-    record.body = r;
+    record.body = seal;
     std::vector<protocol::Record> decoded;
     protocol::decodeFrame(protocol::encodeFrame({record}), decoded);
-    CHECK(decoded.size() == 1 && decoded[0].as<protocol::SealRound>() != nullptr);
-    if (decoded.size() == 1 && decoded[0].as<protocol::SealRound>() != nullptr)
-        CHECK(decoded[0].as<protocol::SealRound>()->seal == 77 && decoded[0].as<protocol::SealRound>()->channels == 20);
+    const protocol::Seal* got = decoded.size() == 1 ? decoded[0].as<protocol::Seal>() : nullptr;
+    CHECK(got != nullptr && got->number == 77 && got->round && got->round->channels == 20
+          && got->round->delayTenths == 30);
 }
 
 int main()
@@ -1448,5 +1686,8 @@ int main()
     testSealRidesNextLine();
     testHandWindowOutlastsListening();
     testRequestWaitsForHands();
+    testRollByCall();
+    testRollByRecordForOldHosts();
+    testSecondRoundByCall();
     return ragtime_test::finish();
 }

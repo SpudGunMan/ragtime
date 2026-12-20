@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <optional>
 #include <set>
@@ -118,12 +119,12 @@ size_t Seals::Lack::missingItems() const
 
 bool Seals::Lack::any() const
 {
-    return wantSeal || missingItems() != 0 || !files.empty();
+    return wantSeal || wantWide || missingItems() != 0 || !files.empty();
 }
 
 size_t Seals::Lack::size() const
 {
-    size_t n = wantSeal ? 1 : 0;
+    size_t n = wantSeal || wantWide ? 1 : 0;
     n += missingItems();
     for (const auto& file : files) n += file.second.need;
     return n;
@@ -172,6 +173,7 @@ void Seals::setChain(const std::string& callsign, const Chain& chain)
         ridesIn_.clear();
         settled_.clear();
         roundItems_.clear();
+        started_ = false;
         callsign_ = call;
     }
     if (seals_.empty())
@@ -612,7 +614,7 @@ bool Seals::reopen(uint32_t seq, uint64_t untilMs, uint64_t nowMs)
     for (auto it = refusedMs_.begin(); it != refusedMs_.end();)
         it = it->first.first == s->number ? refusedMs_.erase(it) : std::next(it);
     // The seal again: a station that heard us refuse asks once more.
-    uint64_t id = link_.broadcast({protocol::encodeFrame({s->record})}, s->mode, nowMs, "seal again");
+    uint64_t id = link_.broadcast({againFrame(*s)}, s->mode, nowMs, "seal again");
     if (id != 0 && resendLast_ == 0)
     {
         resendBursts_.insert(id);
@@ -828,18 +830,39 @@ Seals::Making Seals::makeSeals(size_t n, uint64_t nowMs) const
         {
             seal = protocol::Seal();
             seal.number = number;
-            seal.previous = m.lastDigest;
+            // Our first since we started: a listener that never heard the
+            // one before doesn't ask for it.
+            seal.start = !started_ && m.seals.empty();
             seal.firstItem = unsealed_[at].seq;
+            // Each item's digest (its tag goes on the air), zeros for one
+            // that never went; the root over their full hashes. A sealed
+            // App record is listed too, and its app's places and sub-root
+            // go on the end, so a Ragtime without that plugin passes it
+            // over and still checks the root.
+            std::vector<std::optional<protocol::Hash>> hashes;
+            std::map<uint16_t, std::pair<std::vector<uint8_t>, std::vector<protocol::Hash>>> apps;
             for (size_t i = at; i < at + k; i++)
             {
                 const OurItem& item = unsealed_[i];
-                bool went = item.fate != Fate::Unsent;
-                // A sealed App record: zeros in the list, so a Ragtime that
-                // doesn't know them never asks, and its digest on the end.
+                bool went = item.fate != Fate::Unsent && !zero(protocol::sealTag(item.digest));
+                seal.items.push_back(went ? item.digest : protocol::Digest{});
+                hashes.push_back(went ? std::optional<protocol::Hash>(protocol::recordHash(item.record))
+                                      : std::nullopt);
                 if (item.app != 0 && went)
-                    seal.apps.push_back({(uint8_t)(i - at), item.app, item.digest});
-                seal.items.push_back(went && item.app == 0 ? item.digest : protocol::Digest{});
+                {
+                    apps[item.app].first.push_back((uint8_t)(i - at));
+                    apps[item.app].second.push_back(*hashes.back());
+                }
             }
+            for (const auto& app : apps)
+            {
+                protocol::SealApp a;
+                a.app = app.first;
+                a.places = app.second.first;
+                a.subRoot = protocol::sealSubRoot(app.first, app.second.second);
+                seal.apps.push_back(std::move(a));
+            }
+            seal.root = protocol::sealRoot(hashes, seal.apps);
             record = chat_.record(seal, time);
             std::vector<uint8_t> frame = protocol::encodeFrame({record});
             if ((!frame.empty() && frame.size() <= protocol::MAX_BROADCAST_FRAME) || k == 1) break;
@@ -848,7 +871,7 @@ Seals::Making Seals::makeSeals(size_t n, uint64_t nowMs) const
         OurSeal s;
         s.number = number;
         s.record = record;
-        s.digest = protocol::recordDigest(record);
+        s.digest = protocol::sealDigest(record);
         s.first = seal.firstItem;
         s.count = k;
         for (size_t i = at; i < at + k; i++)
@@ -867,17 +890,17 @@ Seals::Making Seals::makeSeals(size_t n, uint64_t nowMs) const
 
 void Seals::commitSeals(Making& m)
 {
+    if (!m.seals.empty()) started_ = true;
     for (size_t i : m.sealed) sealedItems_[unsealed_[i].seq] = unsealed_[i];
     lastNumber_ = m.lastNumber;
     lastDigest_ = m.lastDigest;
     unsealed_.erase(unsealed_.begin(), unsealed_.begin() + (std::ptrdiff_t)m.n);
 }
 
-std::optional<protocol::Record> Seals::sealRoundRecord(const Making& m, uint64_t nowMs,
-                                                       link::HostLink::HandWindow& window) const
+std::optional<Seals::OurSeal> Seals::withHands(const Making& m, link::HostLink::HandWindow& window) const
 {
-    // One seal, and a host that does Hands: a SealRound beside it and a
-    // window after it, so stations lacking something say so by Hand
+    // One seal, and a host that does Hands: its round set, and a window
+    // after its burst, so stations lacking something say so by Hand
     // (docs/PROTOCOL.md, "Repairs by Hand").
     if (m.seals.size() != 1 || handRound_ || !link_.handsSeen() || link_.handChannels() <= 0) return std::nullopt;
     // Not from a ragchew: its bursts, ours and the partner's, don't stop
@@ -885,21 +908,32 @@ std::optional<protocol::Record> Seals::sealRoundRecord(const Making& m, uint64_t
     if (link_.sessionState() != link::HostLink::SessionState::None) return std::nullopt;
     // One window at a time: a plugin's may be open.
     if (chat_.pluginWindowOpen()) return std::nullopt;
-    protocol::SealRound round;
-    round.seal = m.seals.front().number;
-    round.channels = (uint8_t)link_.handChannels();
+    OurSeal s = m.seals.front();
+    protocol::Seal* seal = s.record.as<protocol::Seal>();
+    if (seal == nullptr) return std::nullopt;
+    protocol::SealHands round;
+    round.channels = (uint8_t)std::min(link_.handChannels(), 255);
+    seal->round = round;
+    std::vector<uint8_t> frame = protocol::encodeFrame({s.record});
+    if (frame.empty() || frame.size() > protocol::MAX_BROADCAST_FRAME) return std::nullopt;
+    s.digest = protocol::sealDigest(s.record);
     window = link::HostLink::HandWindow();
     window.delayS = round.delayTenths / 10.0;
-    window.tag = protocol::repairTag(callsign_, round.seal);
+    window.tag = protocol::repairTag(callsign_, s.number);
     for (int c = 0; c < round.channels; c++) window.channels.push_back(c);
-    return chat_.record(round, seconds(nowMs));
+    return s;
 }
 
-std::vector<std::vector<uint8_t>> Seals::withRound(const OurSeal& seal, const protocol::Record& round)
+std::vector<uint8_t> Seals::againFrame(const OurSeal& s, bool wide)
 {
-    std::vector<uint8_t> one = protocol::encodeFrame({seal.record, round});
-    if (!one.empty() && one.size() <= protocol::MAX_BROADCAST_FRAME) return {one};
-    return {protocol::encodeFrame({seal.record}), protocol::encodeFrame({round})};
+    protocol::Record copy = s.record;
+    protocol::Seal* seal = copy.as<protocol::Seal>();
+    if (seal == nullptr) return protocol::encodeFrame({copy});
+    seal->again = true;
+    seal->wide = wide;
+    std::vector<uint8_t> frame = protocol::encodeFrame({copy});
+    if (wide && (frame.empty() || frame.size() > protocol::MAX_BROADCAST_FRAME)) return againFrame(s, false);
+    return frame;
 }
 
 void Seals::sealsGoing(std::vector<OurSeal>& made, uint64_t id, const std::optional<link::HostLink::HandWindow>& window)
@@ -940,18 +974,15 @@ void Seals::sealIfDue(uint64_t nowMs)
     for (const OurSeal& s : made) frames.push_back(protocol::encodeFrame({s.record}));
 
     link::HostLink::HandWindow window;
-    if (std::optional<protocol::Record> round = sealRoundRecord(m, nowMs, window))
+    if (std::optional<OurSeal> hands = withHands(m, window))
     {
-        std::vector<std::vector<uint8_t>> both = withRound(made.front(), *round);
-        link::ModeInfo info = modeInfo(mode);
-        if (!info.valid() || packBursts(both, info).size() == 1)
+        uint64_t id = link_.broadcast({protocol::encodeFrame({hands->record})}, mode, nowMs, "seal, repairs by Hand",
+                                      window);
+        if (id != 0)
         {
-            uint64_t id = link_.broadcast(both, mode, nowMs, "seal, repairs by Hand", window);
-            if (id != 0)
-            {
-                sealsGoing(made, id, window);
-                return;
-            }
+            made.front() = std::move(*hands);
+            sealsGoing(made, id, window);
+            return;
         }
     }
 
@@ -1027,16 +1058,15 @@ uint64_t Seals::sendFileEnd(uint32_t fileSeq, const std::vector<std::vector<uint
     for (const OurSeal& s : m.seals) sealRecords.push_back(s.record);
 
     link::HostLink::HandWindow window;
-    if (std::optional<protocol::Record> round = sealRoundRecord(m, nowMs, window))
+    if (std::optional<OurSeal> hands = withHands(m, window))
     {
-        std::vector<protocol::Record> withRound = sealRecords;
-        withRound.push_back(*round);
-        if (std::optional<std::vector<std::vector<uint8_t>>> burst = addToBurst(frames, withRound, info))
+        if (std::optional<std::vector<std::vector<uint8_t>>> burst = addToBurst(frames, {hands->record}, info))
         {
             // A file's burst yields, its window or not.
             uint64_t id = link_.broadcast(*burst, mode, nowMs, label + ", sealed, repairs by Hand", window, true);
             if (id != 0)
             {
+                m.seals.front() = std::move(*hands);
                 commitSeals(m);
                 sealSoon_ = false;
                 ridesIn_.insert(id);
@@ -1104,27 +1134,27 @@ bool Seals::ride(std::vector<std::vector<uint8_t>>& frames, const std::string& m
     {
         if (s.mode != mode) return false;
     }
-    std::vector<protocol::Record> records;
-    for (const OurSeal& s : m.seals) records.push_back(s.record);
-    // With a SealRound and a window when it would have one alone. If the
+    // With its round and a window when it would have one alone. If the
     // host does Hands and the burst can't have the window, it doesn't
     // ride: alone it gets one, and Hands save every asker a burst.
     link::HostLink::HandWindow hand;
-    std::optional<protocol::Record> round;
+    std::optional<OurSeal> hands;
     if (!windowTaken)
     {
-        round = sealRoundRecord(m, nowMs, hand);
-        if (round && !link_.canListen(hand.delayS, hand.tag, hand.channels)) round.reset();
+        hands = withHands(m, hand);
+        if (hands && !link_.canListen(hand.delayS, hand.tag, hand.channels)) hands.reset();
     }
     bool handsHere = m.seals.size() == 1 && link_.handsSeen() && link_.handChannels() > 0;
-    if (handsHere && !round) return false;
-    if (round) records.push_back(*round);
+    if (handsHere && !hands) return false;
+    if (hands) m.seals.front() = std::move(*hands);
+    std::vector<protocol::Record> records;
+    for (const OurSeal& s : m.seals) records.push_back(s.record);
     std::optional<std::vector<std::vector<uint8_t>>> burst = addToBurst(frames, records, info);
     if (!burst) return false;
     if (free && burstSeconds(*burst, info) > burstSeconds(frames, info) + 1e-9) return false;
     frames = std::move(*burst);
     riding_ = std::move(m);
-    if (round)
+    if (handsHere)
     {
         ridingWindow_ = hand;
         window = hand;
@@ -1206,7 +1236,7 @@ void Seals::onRequest(const std::string& from, const protocol::RepairRequest& re
                        && i < request.missingItems.size();
          i++)
     {
-        if (zero(protocol::listedDigest(*listed, i))) continue;
+        if (protocol::listedNone(*listed, i)) continue;
         uint32_t seq = s->first + (uint32_t)i;
         bool missing = request.missingItems[i];
         auto served = s->servedTo.find(seq);
@@ -1245,11 +1275,14 @@ void Seals::onRequest(const std::string& from, const protocol::RepairRequest& re
     }
 
     Asked& a = asked_[request.seal];
-    if (request.wantSeal || zero(request.sealDigest))
+    // The seal again: asked for, or with its full digests, for a station
+    // whose items all match their tags but not the root.
+    if (request.wantSeal || request.wantWide || zero(request.sealDigest))
     {
         std::string mode = repairMode(request.snr, s->mode);
         a.sealMode = a.seal ? slower(a.sealMode, mode) : mode;
         a.seal = true;
+        if (request.wantWide) a.wide = true;
     }
     // Items, each in the slowest gear of those who asked for it; and what
     // this asker lacks and wants, to size the parity in each gear.
@@ -1351,7 +1384,7 @@ void Seals::resend(uint64_t nowMs)
     // then its files' parity pieces, each as many as the neediest asker
     // in that gear wants.
     std::map<std::string, std::vector<protocol::Record>> byMode;
-    std::vector<const OurSeal*> seals;
+    std::vector<std::pair<const OurSeal*, bool>> seals;     // and wide
     std::vector<std::string> sealModes;
     roundItems_.clear();
     fileRound_.clear();
@@ -1369,7 +1402,7 @@ void Seals::resend(uint64_t nowMs)
         OurSeal* s = findSeal(entry.first);
         if (s == nullptr) continue;
         const Asked& a = entry.second;
-        seals.push_back(s);
+        seals.push_back({s, a.wide});
         if (a.seal) sealModes.push_back(a.sealMode);
         std::map<std::string, std::vector<uint32_t>> gears;
         for (const auto& item : a.items)
@@ -1475,7 +1508,7 @@ void Seals::resend(uint64_t nowMs)
     }
     refusing_.clear();
     if (seals.empty() && refusals.empty()) return;
-    std::sort(seals.begin(), seals.end(), [](const OurSeal* a, const OurSeal* b) { return a->number < b->number; });
+    std::sort(seals.begin(), seals.end(), [](const auto& a, const auto& b) { return a.first->number < b.first->number; });
 
     // Fastest first, so the stations that hear us best are served soonest.
     std::vector<std::string> modes;
@@ -1485,7 +1518,7 @@ void Seals::resend(uint64_t nowMs)
 
     // Within this round's airtime, and its slow gears' share of it; the
     // rest is asked for again.
-    std::string own = !seals.empty() ? seals.back()->mode : mode_;
+    std::string own = !seals.empty() ? seals.back().first->mode : mode_;
     double ownSpeed = speedOf(own);
     double air = 0.0, slowAir = 0.0;
     std::string last;
@@ -1519,7 +1552,15 @@ void Seals::resend(uint64_t nowMs)
     for (const std::string& mode : sealModes) end = slower(end, mode);
     for (const std::string& mode : refusalModes) end = slower(end, mode);
     std::vector<std::vector<uint8_t>> closing;
-    for (const OurSeal* s : seals) closing.push_back(protocol::encodeFrame({s->record}));
+    // One seal, its tags alone: its second round may go by Hand call in
+    // place of its copy, after the repairs.
+    std::optional<uint16_t> calling;
+    if (seals.size() == 1 && !seals.front().second && !handRound_ && link_.takesCalls()
+        && chat_.netHearsCalls(nowMs) && link_.sessionState() == link::HostLink::SessionState::None
+        && !link_.windowQueued())
+        calling = seals.front().first->number;
+    for (const auto& s : seals)
+        if (!calling) closing.push_back(againFrame(*s.first, s.second));
     for (const auto& frame : packFrames(refusals)) closing.push_back(frame);
 
     size_t repairs = bursts.size();
@@ -1578,6 +1619,12 @@ void Seals::resend(uint64_t nowMs)
     for (auto it = fileRound_.begin(); it != fileRound_.end();)
         it = it->second.pieces == 0 ? fileRound_.erase(it) : std::next(it);
     lastRoundMode_ = end;
+    // Its second round, after the repairs: a call, or its copy after all.
+    if (calling)
+    {
+        const OurSeal* s = findSeal(*calling);
+        if (s != nullptr && !callRound(*s, nowMs)) sendCopyInstead(*calling, nowMs);
+    }
     version_++;
 }
 
@@ -1669,7 +1716,7 @@ void Seals::flush(uint64_t nowMs)
     std::vector<std::vector<uint8_t>> frames;
     for (OurSeal* s : again)
     {
-        frames.push_back(protocol::encodeFrame({s->record}));
+        frames.push_back(againFrame(*s));
         s->flushes++;
     }
     std::string mode = again.back()->mode;
@@ -1699,6 +1746,12 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
             break;
         case Event::Type::HandHeard:
             heardRepairHand(event, nowMs);
+            break;
+        case Event::Type::CallHeard:
+            // Another station's Hand call (Data2G PR #506): its window
+            // holds us as a record's does. The host holds its own bursts too.
+            heardHandWindow((uint8_t)std::lround(std::min(event.handCall.delayS, 25.0) * 10.0), nowMs);
+            if ((event.handCall.client >> 12) == protocol::CALL_KIND_SEAL) heardSealCall(event, nowMs);
             break;
         case Event::Type::HandEnd:
             handRoundOver(nowMs);
@@ -1754,7 +1807,12 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
     }
 
     std::vector<OurSeal*> again;
+    // A second round's call that didn't go (refused, or no gap in 30 s):
+    // its seal's copy goes, as it would have without it.
+    std::optional<uint16_t> copyFor;
+    if (!sent && handRound_ && handRound_->burst == event.id && handRound_->byCall) copyFor = handRound_->seal;
     if (!sent && handRound_ && handRound_->burst == event.id) handRound_.reset();
+    if (sent && handRound_ && handRound_->burst == event.id && handRound_->byCall) handRound_->sentMs = nowMs;
     for (OurSeal& s : seals_)
     {
         if (s.burst != event.id || s.sent) continue;
@@ -1790,7 +1848,7 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
     if (!again.empty())
     {
         std::vector<std::vector<uint8_t>> frames;
-        for (OurSeal* s : again) frames.push_back(protocol::encodeFrame({s->record}));
+        for (OurSeal* s : again) frames.push_back(againFrame(*s));
         uint64_t id = link_.broadcast(frames, again.back()->mode, nowMs, "seal again");
         for (OurSeal* s : again)
         {
@@ -1830,16 +1888,28 @@ void Seals::onEvent(const Event& event, uint64_t nowMs)
         }
         version_++;
     }
-    if (resendBursts_.erase(event.id) != 0 && event.id == resendLast_)
+    bool lastOfRound = resendBursts_.erase(event.id) != 0 && event.id == resendLast_;
+    if (lastOfRound && copyFor)
+    {
+        sendCopyInstead(*copyFor, nowMs);
+        lastOfRound = false;
+    }
+    if (lastOfRound)
     {
         resendLast_ = 0;
         roundItems_.clear();
         fileRound_.clear();
-        // The round's seals went again: listeners ask once more if they
-        // still lack anything.
+        // The round's seals went again (or its call): listeners ask once
+        // more if they still lack anything. With a call, by Hand first,
+        // and the window lasts until its Hands are over, then a window
+        // more for the requests by burst that waited for them; the call
+        // was Sent as it keyed, so its own length comes first.
         if (sent)
         {
-            windowEndsMs_ = nowMs + listeningWindowMs(modeInfo(lastRoundMode_));
+            uint64_t window = listeningWindowMs(modeInfo(lastRoundMode_));
+            if (handRound_ && handRound_->burst == event.id && handRound_->byCall)
+                window += handWindowMs(*handRound_) + (uint64_t)(link::HAND_CALL_MAX_S * 1000.0);
+            windowEndsMs_ = nowMs + window;
         }
         version_++;
     }
@@ -1872,11 +1942,6 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
     {
         heardRefusal(from, *refused, nowMs);
     }
-    else if (const protocol::SealRound* round = record.as<protocol::SealRound>())
-    {
-        heardHandWindow(round->delayTenths, nowMs);
-        answerSealRound(from, *round, nowMs);
-    }
     else if (const protocol::RollCall* roll = record.as<protocol::RollCall>())
     {
         heardHandWindow(roll->delayTenths, nowMs);
@@ -1893,10 +1958,12 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
     else if (protocol::isItem(record))
     {
         Station& station = stations_[from];
+        protocol::Hash hash = protocol::recordHash(record);
         protocol::Digest digest = protocol::recordDigest(record);
         HeardItem& item = station.items[record.header.seq];
         bool fresh = item.digest != digest || item.bytes.empty();
         item.digest = digest;
+        item.hash = hash;
         item.type = record.type();
         item.heardMs = nowMs;
         item.bytes = protocol::encodeRecord(record);
@@ -1905,7 +1972,7 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
         {
             const protocol::Seal& seal = entry.second.seal;
             if (!covers(seal, record.header.seq)) continue;
-            markTheirs(from, record.header.seq, item.digest, seal.items[record.header.seq - seal.firstItem], nowMs);
+            markTheirs(from, record.header.seq, seal, item.digest, nowMs);
             if (fresh) entry.second.came++;
         }
         // One parity symbol fewer needed for the lines it covers.
@@ -2074,7 +2141,7 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
             uint32_t seq = h.seal.firstItem + (uint32_t)i;
             auto held = station.items.find(seq);
             bool sameOver = held != station.items.end() && held->second.heardMs + OVER_MS >= h.heardMs;
-            following = (held != station.items.end() && (held->second.digest == h.seal.items[i] || sameOver))
+            following = (held != station.items.end() && (protocol::listedAs(h.seal, i, held->second.digest) || sameOver))
                         || station.piecesOf.count(seq) != 0;
         }
         for (const auto& other : station.seals)
@@ -2090,13 +2157,12 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
         size_t listedItems = 0;
         for (size_t i = 0; i < h.seal.items.size(); i++)
         {
-            const protocol::Digest& digest = h.seal.items[i];
-            if (zero(digest)) continue;
+            if (protocol::listedNone(h.seal, i)) continue;
             listedItems++;
             uint32_t seq = h.seal.firstItem + (uint32_t)i;
             if (refused != station.refused.end() && refused->second.files.count(seq) != 0) continue;
             auto held = station.items.find(seq);
-            if (held == station.items.end() || held->second.digest != digest)
+            if (held == station.items.end() || !protocol::listedAs(h.seal, i, held->second.digest))
             {
                 lack.items[i] = true;
                 continue;
@@ -2113,7 +2179,15 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
         if (missing != 0)
         {
             double loss = h.itemLoss >= 0.0 ? h.itemLoss : lostShare(listedItems - missing, listedItems);
-            lack.itemsWant = std::min<uint32_t>(255, files::parity::wantFor((uint32_t)missing, loss));
+            lack.itemsWant = std::min<uint32_t>(protocol::REPAIR_ITEMS_WANT_MAX,
+                                                files::parity::wantFor((uint32_t)missing, loss));
+        }
+        // Everything held as listed, and still the root fails: one of them
+        // matches its tag by chance. The seal with its full digests says
+        // which, once.
+        else if (!h.seal.wide && !h.wideAsked && rootFails(station, h))
+        {
+            lack.wantWide = true;
         }
         if (lack.any())
         {
@@ -2122,15 +2196,16 @@ std::vector<Seals::Lack> Seals::lacks(const std::string& call, const Station& st
         }
     }
 
-    // A seal missed: one heard names it, and we were hearing this station
-    // before it (items from before the later seal, or older seals).
+    // A seal missed: we hold one but not the one numbered before it, and
+    // the one we hold isn't its sender's first since it started, and we
+    // were hearing this station before it (items from before the later
+    // seal, or older seals).
     for (const auto& entry : station.seals)
     {
         const HeardSeal& h = entry.second;
-        if (zero(h.seal.previous) || nowMs >= h.heardMs + MAX_OPEN_MS) continue;
+        if (h.seal.start || nowMs >= h.heardMs + MAX_OPEN_MS) continue;
         uint16_t number = before(h.seal.number);
-        auto prev = station.seals.find(number);
-        if (prev != station.seals.end() && prev->second.digest == h.seal.previous) continue;
+        if (station.seals.count(number) != 0) continue;
         if (listed.count(number) != 0) continue;
         auto refused = station.refused.find(number);
         if (refused != station.refused.end() && refused->second.all) continue;
@@ -2209,21 +2284,27 @@ void Seals::heardSeal(const std::string& call, const protocol::Record& record, u
 {
     const protocol::Seal* seal = record.as<protocol::Seal>();
     Station& station = stations_[call];
-    protocol::Digest digest = protocol::recordDigest(record);
+    protocol::Digest digest = protocol::sealDigest(record);
     HeardSeal& h = station.seals[seal->number];
-    if (h.digest != digest)
+    bool same = h.digest == digest;
+    if (!same)
     {
         h = HeardSeal();
         h.digest = digest;
         station.sealAsks.erase(seal->number);
     }
-    // Its sealed App records count as listed only for the plugins running
-    // here; the rest stay zeros, passed over.
-    h.seal = *seal;
-    for (const protocol::SealedApp& a : seal->apps)
+    // A copy with only its tags doesn't take the place of the full
+    // digests heard already. Its sealed App records count as listed only
+    // for the plugins running here; the rest are passed over, as an item
+    // that never went is.
+    if (!same || seal->wide || !h.seal.wide)
     {
-        if (std::find(appsWanted_.begin(), appsWanted_.end(), a.app) != appsWanted_.end())
-            h.seal.items[a.index] = a.digest;
+        h.seal = *seal;
+        for (const protocol::SealApp& a : seal->apps)
+        {
+            if (std::find(appsWanted_.begin(), appsWanted_.end(), a.app) != appsWanted_.end()) continue;
+            for (uint8_t place : a.places) h.seal.items[place] = protocol::Digest{};
+        }
     }
     h.heardMs = nowMs;
     // Sent again after a refusal of all of it (the operator kept it open
@@ -2234,8 +2315,7 @@ void Seals::heardSeal(const std::string& call, const protocol::Record& record, u
     for (size_t i = 0; i < h.seal.items.size(); i++)
     {
         auto held = station.items.find(h.seal.firstItem + (uint32_t)i);
-        if (held != station.items.end())
-            markTheirs(call, held->first, held->second.digest, h.seal.items[i], nowMs);
+        if (held != station.items.end()) markTheirs(call, held->first, h.seal, held->second.digest, nowMs);
     }
 
     // Parity heard before its seal can be used now.
@@ -2248,10 +2328,47 @@ void Seals::heardSeal(const std::string& call, const protocol::Record& record, u
 
     // The window opens as the seal ends: ask at a random time within it,
     // leaving room for our request's own airtime and the turn round. With
-    // a SealRound beside the seal, the wait starts after its Hand window
-    // instead (tick).
+    // a Hand window after the seal, the wait starts after it instead
+    // (tick).
     armAsk(call, station, askSpreadMs(), nowMs);
+    // Its first copy, sent lately, opens a Hand window after its burst: a
+    // copy sent again, or one heard long after it went, opens none. Our
+    // Hand, once armed, holds back the request it stands for.
+    if (seal->round && !seal->again && !seal->wide
+        && std::llabs((long long)record.header.time - (long long)seconds(nowMs)) < (long long)SEAL_ROUND_FRESH_S)
+    {
+        heardHandWindow(seal->round->delayTenths, nowMs);
+        answerSealRound(call, seal->number, *seal->round, nowMs);
+    }
     version_++;
+}
+
+bool Seals::rootFails(const Station& station, const HeardSeal& h) const
+{
+    const protocol::Seal& seal = h.seal;
+    std::vector<std::optional<protocol::Hash>> hashes(seal.items.size());
+    for (size_t i = 0; i < seal.items.size(); i++)
+    {
+        if (protocol::listedNone(seal, i)) continue;
+        auto held = station.items.find(seal.firstItem + (uint32_t)i);
+        if (held == station.items.end() || !protocol::listedAs(seal, i, held->second.digest)) return false;
+        hashes[i] = held->second.hash;
+    }
+    // The root takes zeros for the App records' places, and their apps'
+    // sub-roots as listed; each wanted app's sub-root, from what we hold.
+    if (protocol::sealRoot(hashes, seal.apps) != seal.root) return true;
+    for (const protocol::SealApp& a : seal.apps)
+    {
+        if (std::find(appsWanted_.begin(), appsWanted_.end(), a.app) == appsWanted_.end()) continue;
+        std::vector<protocol::Hash> held;
+        for (uint8_t place : a.places)
+        {
+            if (!hashes[place]) return false;
+            held.push_back(*hashes[place]);
+        }
+        if (protocol::sealSubRoot(a.app, held) != a.subRoot) return true;
+    }
+    return false;
 }
 
 void Seals::heardRequest(const std::string& from, const protocol::RepairRequest& request, uint64_t nowMs)
@@ -2269,6 +2386,7 @@ void Seals::heardRequest(const std::string& from, const protocol::RepairRequest&
     c.seal = request.seal;
     c.sealDigest = request.sealDigest;
     c.wantSeal = request.wantSeal || zero(request.sealDigest);
+    c.wantWide = request.wantWide;
     c.items = request.missingItems;
     c.itemsWant = request.itemsWant;
     for (const auto& file : request.files) c.files[file.first].want = file.second;
@@ -2302,6 +2420,7 @@ void Seals::ask(const std::string& call, Station& station, uint64_t nowMs)
             {
                 if (other.sealDigest != lack.sealDigest && !zero(other.sealDigest)) continue;
                 if (other.wantSeal) lack.wantSeal = false;
+                if (other.wantWide) lack.wantWide = false;
                 bool all = lack.missingItems() != 0 && other.itemsWant >= lack.itemsWant;
                 for (size_t i = 0; i < lack.items.size() && all; i++)
                 {
@@ -2364,6 +2483,7 @@ void Seals::ask(const std::string& call, Station& station, uint64_t nowMs)
             h.asks++;
             h.lackWhenAsked = lack.size();
             if (lack.itemsWant != 0) h.itemsAsked = lack.itemsWant;
+            if (lack.wantWide) h.wideAsked = true;
         }
         else if (lack.seal != 0)
         {
@@ -2375,9 +2495,10 @@ void Seals::ask(const std::string& call, Station& station, uint64_t nowMs)
         request.seal = lack.seal;
         request.sealDigest = lack.sealDigest;
         request.wantSeal = lack.wantSeal;
+        request.wantWide = lack.wantWide;
         request.snr = snrOf(call, nowMs);
         request.missingItems = lack.items;
-        request.itemsWant = (uint8_t)std::min<uint32_t>(255, lack.itemsWant);
+        request.itemsWant = (uint8_t)std::min<uint32_t>(protocol::REPAIR_ITEMS_WANT_MAX, lack.itemsWant);
         for (const auto& file : lack.files)
             request.files.push_back({file.first, (uint16_t)std::min<uint32_t>(65535, file.second.want)});
         protocol::Record record = chat_.record(request, seconds(nowMs));
@@ -2405,25 +2526,26 @@ void Seals::ask(const std::string& call, Station& station, uint64_t nowMs)
     version_++;
 }
 
-void Seals::answerSealRound(const std::string& call, const protocol::SealRound& round, uint64_t nowMs)
+void Seals::answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs,
+                            bool wide)
 {
     // One Hand at a time, on the reference of the burst this came in, and
     // none from a station in a ragchew.
     if (!lastRef_ || ourHand_ || chat_.handWaiting() || callsign_.empty()) return;
     if (link_.sessionState() != link::HostLink::SessionState::None) return;
-    int width = std::min<int>(round.channels, link_.handChannels());
+    int width = std::min<int>(round.channels, wide ? link_.wideHandChannels() : link_.handChannels());
     if (width <= 0) return;
     auto found = stations_.find(call);
     if (found == stations_.end()) return;
     Station& station = found->second;
-    auto heard = station.seals.find(round.seal);
+    auto heard = station.seals.find(seal);
     if (heard == station.seals.end()) return;
     for (const Lack& lack : lacks(call, station, nowMs))
     {
-        if (lack.seal != round.seal || lack.sealDigest != heard->second.digest) continue;
+        if (lack.seal != seal || lack.sealDigest != heard->second.digest) continue;
         // What a Hand can't say goes in a request, as before: the seal
         // itself, pieces of two files, or more than its fields hold.
-        if (lack.wantSeal || lack.files.size() > 1) return;
+        if (lack.wantSeal || lack.wantWide || lack.files.size() > 1) return;
         protocol::RepairHand hand;
         hand.call = callsign_;
         hand.snr = snrOf(call, nowMs);
@@ -2438,17 +2560,97 @@ void Seals::answerSealRound(const std::string& call, const protocol::SealRound& 
         if (hand.itemsWant > protocol::REPAIR_ITEMS_MAX || hand.piecesWant > protocol::REPAIR_PIECES_MAX) return;
         if (hand.itemsWant == 0 && hand.piecesWant == 0) return;
         uint64_t payload = protocol::packRepairHand(hand);
-        int channel = protocol::repairChannel(callsign_, round.seal, width);
-        if (payload == 0 || !link_.handSend(lastRef_->id, protocol::repairTag(call, round.seal),
-                                            round.delayTenths / 10.0, channel, payload, nowMs))
+        int channel = protocol::repairChannel(callsign_, seal, width);
+        if (payload == 0 || !link_.handSend(lastRef_->id, protocol::repairTag(call, seal),
+                                            round.delayTenths / 10.0, channel, payload, nowMs, wide))
             return;
-        ourHand_ = OurHand{call, round.seal};
+        ourHand_ = OurHand{call, seal};
         // Asked for now: the request waiting for the window holds it back,
         // as if another station had asked for as much.
-        station.covered[round.seal].push_back(lack);
+        station.covered[seal].push_back(lack);
         version_++;
         return;
     }
+}
+
+bool Seals::callRound(const OurSeal& s, uint64_t nowMs)
+{
+    // WIDE Hands where they have their 20 channels: few answer a second
+    // round, and they ride fast fading.
+    bool wide = link_.wideHandChannels() >= link::HAND_WIDE_CHANNELS;
+    link::HostLink::CallRequest call;
+    call.delayS = SEAL_CALL_DELAY_S;
+    call.tag = protocol::repairTag(callsign_, s.number);
+    call.channels = wide ? link_.wideHandChannels() : link_.handChannels();
+    call.client = protocol::callClient(protocol::CALL_KIND_SEAL, s.number & protocol::CALL_ROUND_MASK);
+    call.form = chat_.callForm(nowMs);
+    call.wide = wide;
+    call.yields = true;     // after the repairs, which yield
+    if (call.channels <= 0) return false;
+    uint64_t id = link_.handCall(call, "seal round", nowMs);
+    if (id == 0) return false;
+    HandRound round;
+    round.seal = s.number;
+    round.channels = call.channels;
+    round.burst = id;
+    round.delayS = call.delayS;
+    round.byCall = true;
+    round.wide = wide;
+    handRound_ = round;
+    resendBursts_.insert(id);
+    resendLast_ = id;
+    return true;
+}
+
+void Seals::sendCopyInstead(uint16_t number, uint64_t nowMs)
+{
+    const OurSeal* s = findSeal(number);
+    uint64_t id = s == nullptr ? 0 : link_.broadcast({againFrame(*s)}, s->mode, nowMs, "seal again", true);
+    if (id == 0)
+    {
+        resendLast_ = 0;
+        return;
+    }
+    resendBursts_.insert(id);
+    resendLast_ = id;
+    lastRoundMode_ = s->mode;
+}
+
+void Seals::heardSealCall(const Event& event, uint64_t nowMs)
+{
+    const link::HandCall& c = event.handCall;
+    std::string call = c.call;
+    if (call.size() == 7 && call[0] == '#') call = chat_.findCall((uint32_t)std::strtoul(call.c_str() + 1, nullptr, 16));
+    if (call.empty() || call == callsign_) return;
+    auto found = stations_.find(call);
+    if (found == stations_.end()) return;
+    Station& station = found->second;
+    // The seal it names: the newest of that station's heard lately whose
+    // number ends in its 12 bits, and whose tag it carries.
+    int round = c.client & protocol::CALL_ROUND_MASK;
+    const HeardSeal* named = nullptr;
+    uint16_t number = 0;
+    for (const auto& entry : station.seals)
+    {
+        if ((entry.first & protocol::CALL_ROUND_MASK) != round || nowMs > entry.second.heardMs + SEAL_CALL_HEARD_MS)
+            continue;
+        if (protocol::repairTag(call, entry.first) != c.tag) continue;
+        if (named == nullptr || entry.second.heardMs > named->heardMs)
+        {
+            named = &entry.second;
+            number = entry.first;
+        }
+    }
+    if (named == nullptr) return;
+    // As hearing the seal again: what we still lack is asked for, by Hand
+    // here, in the window it opens, else by burst after it.
+    armAsk(call, station, askSpreadMs(), nowMs);
+    lastRef_ = event.handRef;
+    protocol::SealHands hands;
+    hands.delayTenths = (uint8_t)std::lround(std::min(c.delayS, 25.0) * 10.0);
+    hands.channels = (uint8_t)c.channels;
+    answerSealRound(call, number, hands, nowMs, c.wide);
+    version_++;
 }
 
 void Seals::handNotSent(uint64_t nowMs)
@@ -2473,7 +2675,8 @@ void Seals::heardRepairHand(const Event& event, uint64_t nowMs)
     if (call.empty() && hand->hash) call = chat_.findCall(*hand->hash);
     if (call.empty() || call == callsign_) return;
     // In the wrong channel: a false decode.
-    if (!protocol::repairChannelFits(call, handRound_->seal, event.number, handRound_->channels)) return;
+    if (!protocol::repairChannelFits(call, handRound_->seal, event.number, handRound_->channels, handRound_->wide))
+        return;
     OurSeal* s = findSeal(handRound_->seal);
     if (s == nullptr) return;
     // As a request would ask: every item, with the symbols wanted, and the
@@ -2486,7 +2689,7 @@ void Seals::heardRepairHand(const Event& event, uint64_t nowMs)
     if (hand->itemsWant != 0)
     {
         request.missingItems.assign(s->count, true);
-        request.itemsWant = (uint8_t)std::min<uint32_t>(255, hand->itemsWant);
+        request.itemsWant = (uint8_t)std::min<uint32_t>(protocol::REPAIR_ITEMS_WANT_MAX, hand->itemsWant);
     }
     if (hand->piecesWant != 0 && hand->file < s->count)
         request.files.push_back({s->first + hand->file, (uint16_t)hand->piecesWant});
@@ -2530,7 +2733,7 @@ void Seals::rebuildItems(const std::string& call, Station& station, const Parity
     {
         if (!covered[i]) continue;
         auto held = station.items.find(seal.firstItem + (uint32_t)i);
-        if (held != station.items.end() && held->second.digest == seal.items[i] && !held->second.bytes.empty())
+        if (held != station.items.end() && protocol::listedAs(seal, i, held->second.digest) && !held->second.bytes.empty())
         {
             // Coded otherwise than the sender coded it: no use.
             if (held->second.bytes.size() > length)
@@ -2573,9 +2776,10 @@ void Seals::rebuildItems(const std::string& call, Station& station, const Parity
         if (item.header.callsign != call || item.header.seq != seq || !protocol::isItem(item))
             continue;
         protocol::Digest digest = protocol::recordDigest(item);
-        if (digest != seal.items[missing[i]]) continue;
+        if (!protocol::listedAs(seal, missing[i], digest)) continue;
         HeardItem& held = station.items[seq];
         held.digest = digest;
+        held.hash = protocol::recordHash(item);
         held.type = item.type();
         held.heardMs = heardMs;
         held.bytes = protocol::encodeRecord(item);
@@ -2620,7 +2824,7 @@ Seals::ItemMark Seals::ourMark(uint32_t seq) const
     }
     const protocol::Seal* listed = s->record.as<protocol::Seal>();
     if (listed == nullptr || seq - s->first >= listed->items.size()
-        || zero(protocol::listedDigest(*listed, seq - s->first)))
+        || protocol::listedNone(*listed, seq - s->first))
         return m;
     if (!s->sent)
     {
@@ -2662,10 +2866,12 @@ void Seals::settle(const OurSeal& seal)
     while (settled_.size() > MAX_MARKS) settled_.erase(settled_.begin());
 }
 
-void Seals::markTheirs(const std::string& call, uint32_t seq, const protocol::Digest& held,
-                       const protocol::Digest& sealed, uint64_t nowMs)
+void Seals::markTheirs(const std::string& call, uint32_t seq, const protocol::Seal& seal, const protocol::Digest& held,
+                       uint64_t nowMs)
 {
-    if (zero(sealed)) return;
+    if (!covers(seal, seq)) return;
+    size_t index = seq - seal.firstItem;
+    if (protocol::listedNone(seal, index)) return;
     auto key = std::make_pair(call, seq);
     auto found = theirMarks_.find(key);
     if (found == theirMarks_.end())
@@ -2673,7 +2879,7 @@ void Seals::markTheirs(const std::string& call, uint32_t seq, const protocol::Di
         found = theirMarks_.emplace(key, ItemMark()).first;
         theirOrder_.push_back(key);
     }
-    found->second.mark = held == sealed ? Mark::Sealed : Mark::Mismatch;
+    found->second.mark = protocol::listedAs(seal, index, held) ? Mark::Sealed : Mark::Mismatch;
     found->second.sealedMs = nowMs;
     while (theirOrder_.size() > MAX_MARKS)
     {
@@ -2748,6 +2954,7 @@ void Seals::restoreHeard(const protocol::Record& announce, const std::vector<Kep
     // send us asking for its announce.
     HeardItem& item = station.items[announce.header.seq];
     item.digest = protocol::recordDigest(announce);
+    item.hash = protocol::recordHash(announce);
     item.type = announce.type();
     item.heardMs = nowMs;
     item.bytes = protocol::encodeRecord(announce);

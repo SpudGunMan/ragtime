@@ -272,7 +272,7 @@ into the APK, so rebuild it after changing them.
   still gets a row saying why (no command port or D2G group first), and
   the flight recorder notes each one with receive only and Pause. A window the host gives up on (30 s
   armed with the burst not gone) is armed again while the burst waits,
-  else the row says no window (`HostLink`'s `HandLost`, `Roll::Lost`). Since 2026-11-16 a seal goes with a SealRound (`0x45`) and a Hand window, and a station missing something under it asks by Hand (PROTOCOL.md "Repairs by Hand", an early version); since 2026-11-26 (#185) the seal's listening window stays open until the Hand window ends and a listening window after it, a file's seal goes again once when nobody asks, not twice, and a station keeps its request bursts until a Hand window it heard of (a SealRound or a roll call) is over (`Seals::handsQuietUntilMs_`); since 2026-11-28 a file's seal (with its SealRound) rides in the burst that ends its first pass when it fits (`Seals::sendFileEnd`), not in a keying of its own straight after. Since 2026-12-01 (Jeff, with Data2G's fronts making every keying dearer) a Seal and its SealRound share one frame, so the FSK floor modes get repairs by Hand too; a seal over chat, due after 60 s quiet, rides at the end of our next burst through `BroadcastChat::onSealRide` (alone after `Seals::RIDE_QUIET_MS`, 3 minutes); and a seal not yet due rides free in a burst's spare bytes (`broadcast::addToBurst`). Net control's traffic round is
+  else the row says no window (`HostLink`'s `HandLost`, `Roll::Lost`). Since 2026-11-16 a seal goes with a SealRound (`0x45`) and a Hand window, and a station missing something under it asks by Hand (PROTOCOL.md "Repairs by Hand", an early version); since 2026-11-26 (#185) the seal's listening window stays open until the Hand window ends and a listening window after it, a file's seal goes again once when nobody asks, not twice, and a station keeps its request bursts until a Hand window it heard of (a SealRound or a roll call) is over (`Seals::handsQuietUntilMs_`); since 2026-11-28 a file's seal (with its SealRound) rides in the burst that ends its first pass when it fits (`Seals::sendFileEnd`), not in a keying of its own straight after. Since 2026-12-01 (Jeff, with Data2G's fronts making every keying dearer) a Seal and its SealRound share one frame, so the FSK floor modes get repairs by Hand too; a seal over chat, due after 60 s quiet, rides at the end of our next burst through `BroadcastChat::onSealRide` (alone after `Seals::RIDE_QUIET_MS`, 3 minutes); and a seal not yet due rides free in a burst's spare bytes (`broadcast::addToBurst`). Since 2026-12-02 (Jeff, no compatibility kept; PROTOCOL.md "Seal") the Seal itself carries its round (flag bit 0; SealRound `0x45` is gone and skipped), lists each item by a 4-byte tag with a 16-byte root over the items' full hashes (`protocol::sealRoot`, apps by `sealSubRoot`), and is sent again wide (12-byte entries) when a listener holding everything finds the root fails (`Seals::rootFails`, RepairRequest's `wantWide`); seals no longer name the previous one, a gap in the numbers shows a missed seal and the start bit marks a station's first since it started; copies sent again carry the again bit and open no Hand window, and only a first copy within 10 minutes of the clock does (`SEAL_ROUND_FRESH_S`); places for Stage 2's vouches and Ed25519 signature (2-byte key id) are in the layout, unused. Net control's traffic round is
   Stage 2, still to build.
 - Data2G PR #186 (merged at d23a62b on 2026-11-14, in v0.5.1) puts
   mode_thresholds.json in the `MODES` answer (`CHANNELS`, then
@@ -292,6 +292,24 @@ into the APK, so rebuild it after changing them.
   last positional word), and NEWER counts the station heard and puts a
   note in the Broadcast tab once an hour a station
   (`BroadcastChat::noteNewer`; docs/DATA2G.md, "Commands Ragtime uses").
+- Data2G PRs #506 and #521 (Hand calls and WIDE Hands, both in
+  v1.0.0-beta4; docs/DATA2G.md, "Hand calls" and "WIDE Hands"):
+  `HostLink` asks `VERSION` once `DATA2G ON` is taken (`hostVersion`,
+  `hearsCalls`, `takesCalls`), queues a call as a burst with no frames
+  (`handCall`, `CallRequest`; `HandCalled`, and `CallHeard` from a
+  `CALL` line with its `REF`), and takes `WIDE` on its Hands. Our Hello
+  says the host hears calls (flags bit 2), and a roll call goes by call
+  when every Ragtime heard in 30 minutes says so (`BroadcastChat::callsRoll`,
+  `CALL_NET_MS`): the round in 12 bits of the call's 16 (kind 0), the form
+  by the weakest S/N, WIDE in a net of 10 or fewer with the 500 Hz
+  switch off (`rollCallWide`). A host that answers the call WRONG sends
+  the round as a RollCall record (`rollByRecord`). Heard, a call kind 0 is
+  answered as a RollCall is (`answerRoll`), and its window holds our
+  bursts (`Seals::heardHandWindow`). A resend round under one seal ends
+  with a call (kind 1, the seal's number in 12 bits, WIDE) in place of
+  the seal's copy (`Seals::callRound`, `heardSealCall`; the copy after
+  all if the call doesn't go, `sendCopyInstead`). The fake hosts are beta4's
+  (`--no-calls` for older ones). PROTOCOL.md "Roll calls".
 - Data2G PR #455 (RXMODE, read at e2e9275, merged unchanged on
   2026-12-08, in v1.0.0-beta2) tells a KISS client each heard burst's
   mode. Ragtime spoke it ahead of the merge (Jeff, 2026-12-07): `HostLink` sends `RXMODE ON` beside `REFS ON` and
@@ -579,6 +597,29 @@ into the APK, so rebuild it after changing them.
   Preview is a window of its own beside the main one, not modal (Jeff,
   2026-11-15). Kind `0x02`
   (`protocol::FILE_COOLCHIC`, told from JPEG 2000 by the bytes).
+- Sends (2026-12-20, Jeff, after Andrew's ask: Cool-chic is slow on
+  weak computers; and a user's ask to send pictures again): pictures
+  coded ahead of time and kept in `sendsDir()`, a folder each
+  (`picture::SendStore` in core `picture/Sends`: send.json, the picture
+  as coded and with no text, the stream, a thumbnail). `app/src/SendMaker`
+  makes the queued ones on a thread of its own, one at a time (JPEG 2000
+  at once, on the window's thread), and puts a Send left half made by a
+  closed Ragtime back in the queue. A Send is made for the most airtime
+  in a gear; a slower gear gets it cut short (`image::cutToFit` in
+  `image/Cut`: whole, or a prefix past the smallest cut that decodes,
+  for JPEG 2000 and Cool-chic alike), with Make it again for this gear
+  as a copy fitted anew. Its text (`{mycall}`, `{grid}`, `{date}`) is
+  painted in when made (`withSendText`); `{theircall}`, `{snr}`,
+  `{utc}` and `{band}` fill a caption (`picture::fillCaption`), sent as
+  a chat line after the picture. The picture button's arrow on both
+  tabs (`MainFrame::pictureMenu`, `MainFrameSends.cpp`), New Send
+  (`SendEditor`), Sends... (`SendsFrame`, Ctrl+Shift+S: Ready, Being
+  made, Sent) and the picture window's prepared mode
+  (`PreparedPicture`: no fit, only the cut and the caption). Our sent
+  pictures (`picture::sentPictures` over `sentPicturesDir()`) go again
+  the same way, from the menu, their cards' menus (Broadcast it
+  again..., Send it to..., Keep as a Send...) and the Files tab. No
+  protocol change: a cut picture is a smaller picture.
 - Voice messages (2026-10-31, Jeff's idea): clips coded with sotto, Jeff's
   2,400 bit/s vocoder, go as files of kind `0x03`
   (`protocol::FILE_VOICE`). `core/src/voice/` has the `.sot` file (a
@@ -793,6 +834,20 @@ into the APK, so rebuild it after changing them.
   unrestricted), sent again only when a spend comes or goes or the
   override ends, not as the clocks count; and a send waiting out the
   30 s gap is `queued` `throttle`, told apart from `budget`.
+  Since 2026-12-18 (Jeff: Snow Globus, for the Christmas release) a
+  Globus layer may be painted (PLUGINS.md "Painted layers"):
+  `globus.layer` with `paint` (`fps`, `above`) and no marks, and
+  `GlobusView` asks `globus.paint` (the window, radius, attitude, sun,
+  pointer, a steady clock) at the layer's fps and whenever the globe
+  moves, one frame out a layer, drawing the globe once the frames for
+  its new place are back; the ops replay through
+  `PluginTabs::replayOn`, under Ragtime's marks or `above` them, and
+  while one shows the earth is kept as a picture (`earthPicture`).
+  `PluginHost` reads plugins' output in chunks, no longer a byte (two
+  system calls) at a time. Snow Globus (`plugins/python/snow_globus/`,
+  app 5, sends nothing) is the first: a random string of lights and a
+  snow particle simulation swirled by the spin and stirred by the
+  pointer (its README has the physics).
 - KISS without extensions (2026-11-29, issue #171, Jeff's ask; the
   name in docs and the window, `PlainKiss` in code): a KISS modem that
   isn't Data2G (Mercury, read from its source) answers `BCAST OPEN` with
@@ -811,7 +866,9 @@ into the APK, so rebuild it after changing them.
   `StreamReader::takePlain`) and what the operator types sent as plain
   lines ending in LF, with no files, reactions, plugins' records, cuts
   or farewell; a binary one gets one row. A D2G frame that reads as
-  UTF-8 is a plain line in the Broadcast tab, its sender the call of a
+  UTF-8 is a plain line in the Broadcast tab, its sender the call the
+  host's RXFROM frame names (Data2G PR #512, `Event::rxFrom`; Ragtime's
+  own records keep their callsign), or from an older host the call of a
   BCAST HEARD within `PLAIN_CALL_MS`, else unknown. Our Hello still
   opens every session. The logs keep a line's plain mark.
 - Data2G PR #98 (merged 2026-10-23) gives SNRs: on `BCAST HEARD` and
@@ -945,7 +1002,7 @@ into the APK, so rebuild it after changing them.
 | `rig/` | `ragtime_rig`: `rig::HamlibRig`, the rig opened with Hamlib on a thread of its own, Hamlib's rig list and the serial ports. Kept out of core (no ports there); with `-DRAGTIME_HAMLIB=OFF` a stand-in that says Hamlib is missing |
 | `app/` | The wxWidgets app (`app/src/`). It draws and wires; logic goes in core. `MainFrame` is the one main window and owns the engines; `HostConnection` (data2g-host) and `RigConnection` (rigctld: questions, and the Ear's filter settings) and `SpotConnection` (PSKReporter's UDP and its MQTT feed) are the only code with sockets, and `RigControl` holds the rig as Settings > Rig has it; `Prefs` holds every wxConfig key, and `appDataDir()` is where Ragtime keeps its own files (never wx's `GetUserDataDir()`: on Linux that is `~/.Ragtime`, the settings file); `app/src/globus/` is the Globus pane (`GlobusPanel`, `GlobusView`, `GlobusToggle`) |
 | `android/` | The Android app, a Gradle project of its own (`android/README.md`): Kotlin and Compose in `app/src/main/java/org/ragtime/radio/` (`MainActivity` draws the four views, `RadioModel` owns the worker and the state, `Seat` is where the engines are (`LocalSeat`: in the app, over `HostTransport`'s sockets), `RadioService` the foreground service, `NativeCore` the JNI calls), the JNI library in `app/src/main/cpp/` (`Jni.cpp`, with a CMake of its own over core, `ragtime_image` and `platform/android/`), device tests in `app/src/androidTest/` and JVM tests in `app/src/test/`. The top-level CMake build never enters it |
-| `plugins/` | Code for plugins, which run outside Ragtime: `python/ragtime_plugin/` (the Python package, `Plugin` and `FakeRagtime`; standard library only, Python 3.8 or later), its tests in `python/tests/` (ctest `ragtime_python_plugin_sdk_test`) `python/examples/hello/` (the Hello template plugin, with its `plugin.json`), and `python/telautograph/` (Telautograph, the whiteboard: `telautograph/` its code, `tests/` ctest's `ragtime_telautograph_test`, README.md its bytes) |
+| `plugins/` | Code for plugins, which run outside Ragtime: `python/ragtime_plugin/` (the Python package, `Plugin` and `FakeRagtime`; standard library only, Python 3.8 or later), its tests in `python/tests/` (ctest `ragtime_python_plugin_sdk_test`) `python/examples/hello/` (the Hello template plugin, with its `plugin.json`), `python/telautograph/` (Telautograph, the whiteboard: `telautograph/` its code, `tests/` ctest's `ragtime_telautograph_test`, README.md its bytes), and `python/snow_globus/` (Snow Globus, Christmas lights and snow on Globus in painted layers: ctest's `ragtime_snow_globus_test`, README.md its physics) |
 | `tests/` | ctest unit tests for core, plain executables on `tests/Check.h` (`CHECK`, `CHECK_EQ`). Add one with `ragtime_test(<name> <source>)` in `tests/CMakeLists.txt`. `FakeHost.*` is a fake data2g-host on loopback sockets (POSIX, so its test and the bench build only `if(UNIX)`); `FakeAirMain.cpp` is the bench `ragtime_fake_air`, and `ReplayHost.*` its `--replay`; `VoiceSynth.h` makes synthetic voices for the voice tests, and `VoiceChainMain.cpp` is `ragtime_voice_chain` (a WAV through the voice chain); `ChatListTest.cpp`, `KeptRowsListTest.cpp`, `RecentWorkPaneTest.cpp` and `PictureReaderTest.cpp` are the wx tests, on real windows (`ragtime_widget_test` in `app/CMakeLists.txt`); `macos/` has the Mac's own tests (Core Audio, sotto in a bundle, the app quitting cleanly); `android/` has the Android adapter's tests (`ragtime_android_*_test`: the client, files, the gearshift, pictures and demo mode on fake hosts, with no phone; `Phone.h` is their pretend phone), built `if(UNIX)` |
 | `tools/` | Reference scripts: `icon/` (`make_leaf_svg.py` draws the icon, the Maple Leaf Rag's leaf going digital, as `app/res/ragtime.svg`; `make_icons.sh` renders its PNG and ICO; `make_android_icon.py` makes the Android app's vector icons from the same SVG), `globe/` (sunlit globe renderer, and the generators of the map tables in `core/src/globus/`: coasts and borders from Natural Earth, the big lakes from `ne_110m_lakes.geojson`, state and province lines from Natural Earth's 1:10m admin-1 lines, fetched for the run, for the countries in `gen_admin1_lines.py`), `gearbox/` (ladders), `ear/` (`pretend_radio.sh`, a pretend radio and data2g-host recorder in PipeWire for the Ear, and `make_radio_noise.py`, its audio), `ham_table/` (text table 0 generator and corpus: `gen_table.py --check`), `gcc16/check.py` (GCC 16 check), `android-smoke.sh` (builds the Android app and runs its device tests against a `ragtime_fake_air` you started), `codecs/` (the 2026-10-29 test of Ragtime's JPEG 2000 against JPEG XL, CompressAI and Cool-chic at 1.6 and 4 kB: scripts, bitstreams and results, its README says how to run them; not built) |
 | `cmake/` | CMake helpers. `ragtime_warnings(<target>)` gives every target `-Wall -Wextra` and, with `RAGTIME_WERROR` (on by default), `-Werror`; `Toolchain-mingw64.cmake` (the Windows cross build), `BuildWxWidgets.cmake` (wxWidgets 3.2.9, 3.2.11 on the Mac, cloned and built statically with `-DRAGTIME_BUILD_WX=ON`), `BuildHamlib.cmake` (Hamlib 4.7.2, as Data2G's packages carry, cloned and built statically with autotools, `-DRAGTIME_BUILD_HAMLIB=ON`, for the AppImage, Windows and the Mac; its poll thread, on by default since 4.6, is turned off when the rig opens), `BuildImageLibs.cmake` (OpenJPEG 2.5.3, libwebp 1.4.0, libde265 1.0.15 and libheif 1.18.2 cloned and built statically, `-DRAGTIME_BUILD_IMAGE_LIBS=ON`), `EmbedFile.cmake` (the window icon built in), `BuildSotto.cmake` (libsotto built when configuring, if missing), `FetchOpenJpeg.cmake` (OpenJPEG 2.5.3 alone, cloned and built in, `-DRAGTIME_FETCH_OPENJPEG=ON`: JPEG 2000 with no WebP or HEIF, as the Android app builds its pictures), `FetchSotto.cmake` (libsotto fetched at the pin and built as a library of its own, for the Android app) |

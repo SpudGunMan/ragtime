@@ -82,6 +82,7 @@ Result:
 | `tabs` | boolean | Whether this Ragtime shows plugins' tabs (Tabs, below). A Ragtime without them leaves it out |
 | `cards` | boolean | Whether this Ragtime shows cards in chat (`chat.card`, below). A Ragtime without them leaves it out |
 | `globus` | boolean | Whether this Ragtime takes layers, clicks, hover and menu items on Globus (Globus, below). A Ragtime without them leaves it out |
+| `globus_paint` | boolean | Whether this Ragtime takes painted layers on Globus (Painted layers, below). A Ragtime without them leaves it out |
 | `theme` | object | Light or dark, and the theme's colours (Light and dark, below) |
 
 An `api` Ragtime doesn't speak gets error `-32003`, and Ragtime says so
@@ -309,7 +310,8 @@ and the far end hears the mended message as a `message` with
 Ragtime from before sealed App records never asks either.
 
 Seals cost airtime, and never little: a seal is a burst of its own
-(about 12 bytes for each item it lists, more for a sealed message: 27),
+(4 bytes for each item it lists, and about 20 more for each plugin
+whose sealed messages it lists),
 and each repair round is more. So:
 
 - Only a plugin whose manifest says `"seals": true` may seal, and the
@@ -906,9 +908,12 @@ A plugin may draw on Globus, the globe in the pane at the right of
 Ragtime's window, hear where the operator clicks or points on it, and put items on
 the menu the globe gives on a right-click. Ragtime keeps the globe: it
 turns, zooms and lights it as ever, and draws what the plugin gives it
-in its place on the earth. The plugin never sees the screen, the spin
-or the zoom; everything it gives or hears is a place on the earth, in
-degrees of latitude and longitude or as a Maidenhead locator.
+in its place on the earth. A layer of marks never sees the screen, the
+spin or the zoom; everything it gives or hears is a place on the earth,
+in degrees of latitude and longitude or as a Maidenhead locator. A
+painted layer (below) is the one exception: the plugin paints it in
+the window's pixels, frame by frame, told how the globe lies and where
+the pointer is.
 
 Nothing here goes on the air. A plugin that wants other stations to see
 its marks sends what they mean in its own App records, and the plugin at
@@ -978,6 +983,54 @@ the pointer.
 layer with its plugin's name and a tick, so the operator decides what
 shows. The operator's tick wins over the plugin's `visible`, and lasts
 across restarts.
+
+### Painted layers: `globus.paint`
+
+A painted layer holds no marks: the plugin paints it itself, frame by
+frame, with the drawing ops tabs use (Drawing, above), in the globe
+pane's pixels. It is for what moves on its own or must follow the globe
+as it turns: weather, aurora, lights, snow. Snow Globus
+(`plugins/python/snow_globus/`) is one.
+
+It is drawn with `globus.layer`, with `paint` in place of `marks`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `paint` | object | `fps`: frames a second, a whole number from 1 to 30, default 20. `above`: `true` to draw it over Ragtime's own marks (the station dots, the picked path, the Recent work blink), as a sky; else, the default, it goes where marks go, over the land and the sunlight and under them |
+
+`marks` is then left out, or empty. The rest (`layer`, `title`,
+`visible`, `clicks`) is as for marks, and a painted layer counts among
+the plugin's 4. It is in the layer list with the others, and while the
+operator has it unticked, or the Globus pane is hidden, or the window is
+down in the task bar, no frames are asked for.
+
+While it shows, Ragtime asks `globus.paint` (request) `fps` times a
+second, and again whenever the globe has moved since the last frame (a
+drag, a roll, a zoom or a resize, at up to 50 frames a second), so a
+frame always fits the globe it is drawn on. Only one frame of a layer is
+asked at a time: while one is out, the next waits, and one not answered
+in 5 s is asked again. When the globe has moved, Ragtime draws it once
+the frames asked for its new place are back. The params:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `layer` | string | Which layer |
+| `width`, `height` | number | The pane's size in pixels. The globe is centred in it |
+| `scale` | number | Screen pixels a pixel, more than 1 on a HiDPI screen |
+| `radius` | number | The globe's radius in pixels |
+| `right`, `up`, `out` | array | Each 3 numbers: the earth directions that point right, up and out of the screen. An earth direction is x towards 0 N 0 E, y towards 0 N 90 E, z towards the North Pole; a place at (x, y, z) is drawn at `width/2 + radius * (right . p)`, `height/2 - radius * (up . p)`, on the near side when `out . p` is positive |
+| `sun` | object | `lat`, `lon`: where the sun is overhead, as Ragtime lights the globe |
+| `pointer` | object, optional | `x`, `y`: the pointer, in pixels, while it is over the pane |
+| `held` | boolean | The globe is held by the mouse, being dragged round |
+| `ms` | number | When, in milliseconds by a clock that only goes forward: the time between two frames is the difference |
+| `theme` | object | As `tab.paint` has it |
+
+The plugin answers `{"ops": [...]}`, at most 20,000 ops. Ragtime keeps
+it and replays it whenever the globe is drawn, until the next. A plugin
+works out how the globe spins from one frame's `right`, `up` and `out`
+to the next, and how the pointer moves from its `pointer`. An error
+answer, or ops Ragtime won't take, leaves the layer empty for that frame
+and says why in Settings > Plugins.
 
 ### Clicks: `globus.listen`, `globus.clicked`
 
@@ -1061,21 +1114,32 @@ right-click sends no `globus.clicked`.
 ### In the Python package
 
 `globus_layer(layer, title, marks, visible=True, clicks=False)`,
+`globus_painted_layer(layer, title, fps=20, above=False, visible=True)`,
 `globus_remove(layer)`, `globus_listen(on=True, hover=False)` and
 `set_globus_menu(items)`; `on_globus_click(click)` gets a `GlobusClick`
 (`lat`, `lon`, `locator`, `shift`, `ctrl`, `alt`, `mark`, `station`),
 `on_globus_hover(hover)` a `GlobusHover` (the same but the keys, and
-`off`), and `on_globus_menu(item, click)` a pick on the globe's menu
+`off`), `on_globus_paint(sky)` a painted layer's frame on a
+`globus.GlobusCanvas` (a `Canvas` with the frame's fields and `cx`,
+`cy`; `to_view(v)` and `to_earth(w)` between earth directions and the
+screen's axes, `project(v, alt)` an earth direction alt radii from the
+earth's middle in pixels, `on_screen(w)` a point in the screen's axes in
+pixels, and `shows(x, y, z)`: whether such a point is in sight, in front
+of the globe or out past its rim), and `on_globus_menu(item, click)` a pick on the globe's menu
 with where it was opened (with no such handler, `on_menu` hears it,
 its `source` `"globus"`). `ragtime_plugin.globus` makes the marks
 (`point(at, label)`, `path(a, b)`, `line(points)`, `area(points)`,
 `ring(at, km)`, `square(locator)`, each with `id`, `colour`, `fill`,
 `width`, `dash` and `tip`) and the places (`place("CN85pm")`,
 `place(45.5, -122.6)`, or a locator or a (lat, lon) pair wherever a
-place goes); `locator_of(lat, lon)` is Ragtime's square for a place. `FakeRagtime` keeps the layers as Ragtime would
+place goes); `locator_of(lat, lon)` is Ragtime's square for a place,
+and `vector(lat, lon)` and `latlon(v)` go between a place and its
+earth direction. `FakeRagtime` keeps the layers as Ragtime would
 (`globus_layers`), checks them as Ragtime does, and plays the operator
 with `globus_click(lat, lon)`, `globus_hover(lat, lon)`,
-`globus_hover_off()` and `globus_menu(item, lat, lon)`.
+`globus_hover_off()` and `globus_menu(item, lat, lon)`, and asks for a
+painted layer's frame with `globus_paint(layer, width, height, radius,
+right, up, out, sun, pointer, held, ms)`, answering its ops checked.
 
 ## Keeping in touch and stopping
 

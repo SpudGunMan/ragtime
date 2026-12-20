@@ -45,6 +45,8 @@ bool readAll(const std::string& path, std::vector<uint8_t>& out)
     return !in.bad();
 }
 
+} // namespace
+
 // A wxImage as an Image: RGB, any alpha laid over white.
 Image fromWxImage(const wxImage& image)
 {
@@ -63,8 +65,6 @@ Image fromWxImage(const wxImage& image)
     }
     return out;
 }
-
-} // namespace
 
 void addPictureReadHandlers()
 {
