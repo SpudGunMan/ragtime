@@ -1231,6 +1231,25 @@ Hand, 10.56 s at -19 dB, in place of a RepairRequest burst.
   the round would wait a window more, while each station that asked by
   Hand, hearing the seal again, asked by burst as well (ragtime #185).
 
+- **A second round by Hand call.** A resend round under one seal ends
+  with that seal sent again, so a station still lacking something asks
+  once more; a copy opens no Hand window, so it asks by burst. Where the
+  net hears Hand calls (Roll calls, "By Hand call": our host takes them
+  and every Ragtime heard in 30 minutes says so) the round ends instead
+  with a Hand call (Data2G PR #506) after its repairs: kind 1 in the top
+  4 bits of its 16, the seal's number in the low 12, the seal's repair
+  tag, a 3 s delay, all our WIDE channels (20; WIDE Hands, Data2G PR
+  #521) or, with the 500 Hz setting, all 8 of the others. A station that
+  heard that sender's seal in the last hour with those 12 bits and that
+  tag takes the call as the seal heard again: it answers by repair Hand
+  as above (WIDE when the call says so), or asks by burst after the
+  window for what a Hand can't say. The stations that asked hold the seal
+  already, and the call costs 3.24 to 6.44 s where the copy rode at the
+  end of the round. A round over two seals or more, or one sent wide,
+  ends with the copies as before, and a call the host refuses or can't
+  send in 30 s is followed by the copy. The call's window and its
+  answers never change what the seal says.
+
 **What a repair Hand says.** 63 bits, most significant first:
 
 | Field | Bits | Meaning |

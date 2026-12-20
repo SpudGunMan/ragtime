@@ -1302,7 +1302,8 @@ uint64_t HostLink::handCall(const CallRequest& request, const std::string& label
     Burst& burst = bursts_.emplace_back();
     burst.id = nextId_++;
     burst.label = label;
-    burst.yields = false;
+    burst.yields = request.yields;
+    if (request.yields) burst.spreadMs = drawSpread(nowMs);
     burst.call = request;
     // The host sends the delay to the nearest 0.5 s.
     burst.call->delayS = std::round(request.delayS * 2.0) / 2.0;

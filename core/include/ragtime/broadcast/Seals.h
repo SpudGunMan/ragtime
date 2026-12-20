@@ -198,6 +198,15 @@ public:
     // when its time is within this of our clock: a copy recorded and sent
     // again later opens none.
     static constexpr uint32_t SEAL_ROUND_FRESH_S = 10 * 60;
+    // A seal's second round, after a resend round that sent it again,
+    // goes as a Hand call (Data2G PR #506) in place of the seal's copy
+    // where the net hears calls: those who asked hold the seal already,
+    // and the call opens a window for repair Hands, which a copy doesn't
+    // (docs/PROTOCOL.md, "Repairs by Hand"). A call heard names the seal
+    // by the low 12 bits of its number, among that station's seals heard
+    // this lately.
+    static constexpr uint64_t SEAL_CALL_HEARD_MS = 60 * 60 * 1000;
+    static constexpr double SEAL_CALL_DELAY_S = 3.0;
 
     // It rides along in chat's bursts (BroadcastChat::onSealRide) from
     // now until it goes.
@@ -776,6 +785,8 @@ private:
         uint64_t burst = 0;
         double delayS = 0.0;
         uint64_t sentMs = 0;        // its burst went then; 0: not yet
+        bool byCall = false;        // a second round, opened by Hand call (burst is the call)
+        bool wide = false;          // WIDE Hands
     };
     std::optional<HandRound> handRound_;
     // The Hand window's span after its burst: the delay, the Hand and the
@@ -808,7 +819,15 @@ private:
         uint16_t seal = 0;
     };
     std::optional<OurHand> ourHand_;
-    void answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs);
+    void answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs,
+                         bool wide = false);
+    // Our seal's second round by Hand call, when the net and our host
+    // take one: false to send its copy instead.
+    bool callRound(const OurSeal& seal, uint64_t nowMs);
+    // The copy in its place, when the call isn't sent.
+    void sendCopyInstead(uint16_t seal, uint64_t nowMs);
+    // A seal's second round heard (CALL_KIND_SEAL).
+    void heardSealCall(const link::HostLink::Event& event, uint64_t nowMs);
     void heardRepairHand(const link::HostLink::Event& event, uint64_t nowMs);
     void handNotSent(uint64_t nowMs);
     std::map<uint16_t, Asked> asked_;

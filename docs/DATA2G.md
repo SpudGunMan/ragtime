@@ -565,9 +565,11 @@ only.
   `HAND SEND` still go. Ragtime holds its queue the same way
   (`Seals::heardHandWindow`). A host before calls holds `BUSY` by the
   call's energy and prints nothing.
-- **What Ragtime uses it for.** Roll calls, where every Ragtime heard
-  lately says in its Hello that its host hears calls (PROTOCOL.md,
-  "Roll calls"). Ragtime's 16 bits are a kind (4) and a round (12).
+- **What Ragtime uses it for.** Roll calls, and a seal's second round
+  after its repairs, where every Ragtime heard lately says in its Hello
+  that its host hears calls (PROTOCOL.md, "Roll calls" and "Repairs by
+  Hand"). Ragtime's 16 bits are a kind (4: 0 a roll call, 1 a seal) and
+  a round (12: the roll call's, or the seal's number).
 
 ## WIDE Hands
 
@@ -586,8 +588,10 @@ on ordinary fading, about -15 dB at 10 Hz Doppler spread and -7.7 dB at
 `WIDE` as the last word of `HAND SEND`, `HAND LISTEN`, `HAND OVERHEAR`
 and `HAND CALL` picks it. Every station of a round uses the same form: a
 Hand of the other form isn't decoded. `WRONG` on FM and from a host
-before it. Ragtime asks for WIDE Hands only on a roll call by call
-(PROTOCOL.md, "Roll calls"), and answers WIDE when a call asks.
+before it. Ragtime asks for WIDE Hands only on a call: a roll call in a
+small net and a seal's second round, both with the 500 Hz setting off
+(PROTOCOL.md, "Roll calls" and "Repairs by Hand"), and answers WIDE when
+a call asks.
 
 ## Not in Data2G yet (asks)
 

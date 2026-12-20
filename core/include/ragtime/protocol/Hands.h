@@ -98,6 +98,7 @@ int rollCallTag(const std::string& netControl, uint16_t round);
 // what the window is for in the top 4 and its round in the low 12
 // (docs/PROTOCOL.md, "Roll calls").
 constexpr int CALL_KIND_ROLL = 0;       // a roll call; round: its round, 1 to 4095
+constexpr int CALL_KIND_SEAL = 1;       // a seal's second round; round: the seal's number, low 12 bits
 constexpr int CALL_ROUND_MASK = 0xFFF;
 constexpr int callClient(int kind, int round)
 {
@@ -129,7 +130,7 @@ std::optional<RepairHand> unpackRepairHand(uint64_t payload);
 // The channel, and the tag, as for a roll call, with the seal's number
 // for the round and a seed byte of 1 in place of 0.
 int repairChannel(const std::string& call, uint16_t seal, int channels);
-bool repairChannelFits(const std::string& call, uint16_t seal, int channel, int channels);
+bool repairChannelFits(const std::string& call, uint16_t seal, int channel, int channels, bool wide = false);
 int repairTag(const std::string& sender, uint16_t seal);
 
 // A plugin's Hand (docs/PROTOCOL.md, "Plugins' Hands"): after an App

@@ -305,7 +305,10 @@ into the APK, so rebuild it after changing them.
   switch off (`rollCallWide`). A host that answers the call WRONG sends
   the round as a RollCall record (`rollByRecord`). Heard, a call kind 0 is
   answered as a RollCall is (`answerRoll`), and its window holds our
-  bursts (`Seals::heardHandWindow`). The fake hosts are beta4's
+  bursts (`Seals::heardHandWindow`). A resend round under one seal ends
+  with a call (kind 1, the seal's number in 12 bits, WIDE) in place of
+  the seal's copy (`Seals::callRound`, `heardSealCall`; the copy after
+  all if the call doesn't go, `sendCopyInstead`). The fake hosts are beta4's
   (`--no-calls` for older ones). PROTOCOL.md "Roll calls".
 - Data2G PR #455 (RXMODE, read at e2e9275, merged unchanged on
   2026-12-08, in v1.0.0-beta2) tells a KISS client each heard burst's

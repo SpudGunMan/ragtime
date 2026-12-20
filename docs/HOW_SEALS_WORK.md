@@ -187,7 +187,11 @@ works out how many pieces it lacks.
 4. **The sender answers once, with parity.** At the window's end it
    sends as many repair pieces as the neediest listener asked for, each
    in a gear the stations that asked for it can copy, then the seal
-   again. That opens another window.
+   again. That opens another window. On a net where every station's
+   host can hear Data2G's Hand calls, the sender sends a short Hand call
+   in place of that second copy of the seal: it names the seal, opens
+   the same window, and costs a few seconds instead of the seal's
+   length. Listeners already hold the seal, so they need only the call.
 5. **A quiet window ends it.** A seal over a file goes up to twice
    more after a quiet window, in case the seal itself or a request was
    lost.

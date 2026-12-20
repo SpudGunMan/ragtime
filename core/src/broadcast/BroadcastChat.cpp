@@ -639,7 +639,11 @@ void BroadcastChat::rollByRecord(Message& row, uint64_t nowMs)
 
 bool BroadcastChat::callsRoll(uint64_t nowMs) const
 {
-    if (!link_.takesCalls()) return false;
+    return link_.takesCalls() && netHearsCalls(nowMs);
+}
+
+bool BroadcastChat::netHearsCalls(uint64_t nowMs) const
+{
     // Every Ragtime heard lately hears calls, and one has been: a station
     // whose host can't would miss the round, and one whose Hello hasn't
     // come yet may be such a one.
