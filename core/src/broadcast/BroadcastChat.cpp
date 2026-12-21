@@ -657,6 +657,32 @@ bool BroadcastChat::netHearsCalls(uint64_t nowMs) const
     return any;
 }
 
+std::string BroadcastChat::whyNotByCall(uint64_t nowMs) const
+{
+    // The rules of callsRoll, in the order they are met.
+    const std::string& version = link_.hostVersion();
+    if (!link_.handsSeen()) return "the host hasn't shown it does Hands";
+    if (version.empty()) return "the host didn't answer VERSION";
+    if (!link::versionTakesCalls(version)) return "the host says \"" + version + "\", older than Data2G 1.0.0-beta4";
+    if (!link_.hearsCalls()) return "the host can't take Hand calls";
+    if (link_.callsRefused()) return "the host answered a HAND CALL with WRONG";
+    std::string noHello, noBit;
+    bool any = false;
+    for (const auto& peer : peers_)
+    {
+        if (nowMs > peer.second.lastMs + CALL_NET_MS) continue;
+        any = true;
+        if (peer.second.hearsCalls) continue;
+        std::string& list = peer.second.helloHeard ? noBit : noHello;
+        list += (list.empty() ? "" : " ") + peer.first;
+    }
+    if (!any) return "no Ragtime heard in the last 30 minutes";
+    std::string why;
+    if (!noBit.empty()) why = "Hello without \"hears calls\" from " + noBit;
+    if (!noHello.empty()) why += (why.empty() ? "" : "; ") + std::string("no Hello heard yet from ") + noHello;
+    return why;
+}
+
 bool BroadcastChat::rollCallWide(uint64_t nowMs) const
 {
     if (link_.wideHandChannels() < link::HAND_WIDE_CHANNELS) return false;
@@ -1721,7 +1747,11 @@ void BroadcastChat::onRecord(const protocol::Record& record, uint64_t nowMs)
     calls_.insert(from);
     Peer& peer = peers_[from];
     peer.lastMs = std::max(peer.lastMs, nowMs);
-    if (const protocol::Hello* hello = record.as<protocol::Hello>()) peer.hearsCalls = hello->hearsCalls;
+    if (const protocol::Hello* hello = record.as<protocol::Hello>())
+    {
+        peer.helloHeard = true;
+        peer.hearsCalls = hello->hearsCalls;
+    }
 
     // A station closing down or moving says so in the tab as well as in
     // the station list.

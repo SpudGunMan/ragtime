@@ -700,12 +700,14 @@ void testRollByCall()
     CHECK_EQ(c.link.wideHandChannels(), 4);
     // Nobody heard yet: a record.
     CHECK(!a.chat.callsRoll(now));
+    CHECK_EQ(a.chat.whyNotByCall(now), std::string("no Ragtime heard in the last 30 minutes"));
     // B and C chat, their Hellos saying their hosts hear calls.
     CHECK(!b.chat.send("Evening all", "", now).empty());
     settle(all);
     CHECK(!c.chat.send("GE from London", "", now).empty());
     settle(all);
     CHECK(a.chat.callsRoll(now) && a.chat.rollCallWide(now));
+    CHECK(a.chat.whyNotByCall(now).empty());
 
     a.lines.clear();
     b.lines.clear();
@@ -759,6 +761,7 @@ void testRollByCall()
     raiseHands(all);
     settle(all, 2);
     CHECK(!a.link.takesCalls());
+    CHECK_EQ(a.chat.whyNotByCall(now), std::string("the host answered a HAND CALL with WRONG"));
 }
 
 // One station whose host can't hear calls keeps the roll a record.
@@ -778,6 +781,10 @@ void testRollByRecordForOldHosts()
     CHECK(!d.chat.send("Hello from K1A", "", now).empty());
     settle(all);
     CHECK(!a.chat.callsRoll(now));
+    CHECK_EQ(a.chat.whyNotByCall(now), std::string("Hello without \"hears calls\" from K1A"));
+    // D's host is too old to take calls, as its version says.
+    CHECK_EQ(d.chat.whyNotByCall(now),
+             std::string("the host says \"Data2G 1.0.0-beta3\", older than Data2G 1.0.0-beta4"));
     a.lines.clear();
     CHECK(a.chat.checkIn("", now));
     settle(all);
