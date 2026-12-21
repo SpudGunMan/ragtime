@@ -284,19 +284,22 @@ void Spelling::addMenu(wxFrame* frame, wxMenu* settings)
         size_t i = (size_t)(e.GetId() - ID_SPELL_LANGUAGE);
         if (i < languages_.size()) setLanguage(languages_[i]);
     }, ID_SPELL_LANGUAGE, ID_SPELL_LANGUAGE_LAST);
+    // Two handlers, not one over ID_SPELL_AUTO..ID_SPELL_LANGUAGE_LAST: that range
+    // holds ID_SPELL_WORDS, a plain item, and wxWidgets 3.3 asserts on Check() for
+    // an item that can't be ticked.
     frame->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) {
         e.Enable(enabled_);
         const bool picked = std::find(languages_.begin(), languages_.end(), chosen_) != languages_.end();
-        if (e.GetId() == ID_SPELL_AUTO)
-        {
-            e.Check(!picked);
-            e.SetText(picked || languageInUse().empty() ? wxString(_("The system's &language"))
-                                                        : wxString::Format(_("The system's &language (%s)"), utf8(languageInUse())));
-            return;
-        }
+        e.Check(!picked);
+        e.SetText(picked || languageInUse().empty() ? wxString(_("The system's &language"))
+                                                    : wxString::Format(_("The system's &language (%s)"), utf8(languageInUse())));
+    }, ID_SPELL_AUTO);
+    frame->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) {
+        e.Enable(enabled_);
+        const bool picked = std::find(languages_.begin(), languages_.end(), chosen_) != languages_.end();
         size_t i = (size_t)(e.GetId() - ID_SPELL_LANGUAGE);
         e.Check(picked && i < languages_.size() && languages_[i] == chosen_);
-    }, ID_SPELL_AUTO, ID_SPELL_LANGUAGE_LAST);
+    }, ID_SPELL_LANGUAGE, ID_SPELL_LANGUAGE_LAST);
     frame->Bind(wxEVT_MENU, [this](wxCommandEvent&) {
         wxLaunchDefaultApplication(utf8(wordsFile()));
     }, ID_SPELL_WORDS);
