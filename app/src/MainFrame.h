@@ -626,6 +626,7 @@ private:
     uint64_t stripShownMs_ = 0;         // the strip_ Globus has, by when it was drawn
     uint64_t trimmedMs_ = 0;    // the path log's memory last cut back
     uint64_t notedBursts_ = 0;  // transmit bursts written to the flight recorder
+    std::string txProblem_;     // the last burst's trouble, as the status bar has it (radio::burstProblem)
     // The Ear's filter change and what the rig had (kept here, so quitting
     // puts the rig back after the Ear has closed).
     ragtime::ear::FilterEdit filterEdit_;

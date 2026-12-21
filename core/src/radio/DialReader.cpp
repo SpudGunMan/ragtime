@@ -22,8 +22,14 @@ namespace
 const char* const LEVELS[DialReader::METERS] = {"ALC",      "SWR",    "RFPOWER_METER_WATTS", "RFPOWER_METER",
                                                  "STRENGTH", "PBT_IN", "PBT_OUT",             "MN",
                                                  "NOTCHF_RAW", "NOTCHF",   "IF",
-                                                 NOTCH_WIDTH_PARM};
+                                                 NOTCH_WIDTH_PARM, "PTT"};
 constexpr int FILTER_STEPS = 8;
+// What the probe asks on connecting, in order. Power's place is where the
+// probe goes back to when the rig turns out to know no watts.
+const DialReader::Meter PROBE_ORDER[DialReader::PROBED] = {
+    DialReader::Meter::Alc,      DialReader::Meter::Swr, DialReader::Meter::Watts, DialReader::Meter::Power,
+    DialReader::Meter::Strength, DialReader::Meter::Ptt};
+constexpr int PROBE_POWER = 3;
 
 // A number on a line of its own: digits, perhaps signed, perhaps with a
 // decimal part ("14074000", "14074000.000000", "0.593750").
@@ -181,8 +187,11 @@ void DialReader::askMeter(int meter, uint64_t nowMs)
 {
     // Questions only: "l" gets a level, "u" a function, and nothing here
     // sets the radio.
-    // "p" a parameter, which names no VFO.
-    if (meter == (int)Meter::NotchWidth)
+    // "p" a parameter, which names no VFO; "t" whether the rig is
+    // transmitting.
+    if (meter == (int)Meter::Ptt)
+        out_ += std::string("+t") + (vfo_ == Vfo::Yes ? " currVFO" : "") + "\n";
+    else if (meter == (int)Meter::NotchWidth)
         out_ += std::string("+p ") + LEVELS[meter] + "\n";
     else
         out_ += std::string(meter == (int)Meter::NotchOn ? "+u " : "+l ") + (vfo_ == Vfo::Yes ? "currVFO " : "") +
@@ -206,7 +215,7 @@ void DialReader::askNext(uint64_t nowMs)
     // Which meters the rig reports, once, before the dial.
     while (probe_ < PROBED)
     {
-        int meter = probe_++;
+        int meter = (int)PROBE_ORDER[probe_++];
         if (askable(meter) && state_[meter] == State::Unknown)
         {
             askMeter(meter, nowMs);
@@ -563,7 +572,7 @@ void DialReader::answered(uint64_t nowMs)
     if (asking_ == Ask::Meter) meterDueMs_ = nowMs + METER_MS;
     // The filter's last answer: the whole reading at once, never the mode
     // of one with the knobs of the last.
-    const bool filterAnswer = asking_ == Ask::Mode || (asking_ == Ask::Meter && askedMeter_ >= (int)Meter::PbtIn);
+    const bool filterAnswer = asking_ == Ask::Mode || (asking_ == Ask::Meter && askedMeter_ >= (int)Meter::PbtIn && askedMeter_ != (int)Meter::Ptt);
     if (filterAnswer && !filterQuestionsLeft()) publishFilter();
     asking_ = Ask::None;
     askNext(nowMs);
@@ -578,9 +587,12 @@ void DialReader::meterValue(int meter, double value)
     bool ifShift = meter == (int)Meter::IfShift;
     bool notchWidth = meter == (int)Meter::NotchWidth;
     bool notch = meter == (int)Meter::NotchOn || meter == (int)Meter::NotchRaw || notchHz || notchWidth;
+    // Hamlib's ptt_t: off, on, on by the mic, on by data.
+    bool ptt = meter == (int)Meter::Ptt;
     // IF SHIFT past +-5 kHz is no reading: a rigctld whose Hamlib couldn't
     // parse the rig's answer prints whatever it had.
-    if (ifShift ? std::fabs(value) > 5000
+    if (ptt ? (value < 0 || value > 3)
+        : ifShift ? std::fabs(value) > 5000
         : notchHz ? (value <= 0 || value > 10000)
         : notchWidth ? (value < 0 || value >= NOTCH_WIDTH_PARM_STEPS)
         : notch ? (value < 0 || value > 1)
@@ -624,6 +636,7 @@ void DialReader::meterValue(int meter, double value)
     case Meter::Swr: reading.swr = value; break;
     case Meter::Watts: reading.watts = value; break;
     case Meter::Power: reading.power = value; break;
+    case Meter::Ptt: reading.ptt = value != 0; break;
     case Meter::Strength:
     case Meter::PbtIn:
     case Meter::PbtOut:
@@ -644,7 +657,7 @@ void DialReader::meterFailed(int meter, int code)
     // The S-meter is asked between bursts, so its failures count then.
     // So are the PBT and the notch.
     bool unknown = unknownCode(code);
-    bool counts = keyed_ || meter >= (int)Meter::Strength;
+    bool counts = keyed_ || (meter >= (int)Meter::Strength && meter != (int)Meter::Ptt);
     if ((!keyed_ && unknown) || (counts && ++failures_[meter] >= 2))
     {
         if (state_[meter] != State::Dropped)
@@ -653,7 +666,7 @@ void DialReader::meterFailed(int meter, int code)
             version_++;
         }
         // No watts: the share of full power instead, probed afresh.
-        if (meter == (int)Meter::Watts && probe_ > (int)Meter::Power) probe_ = (int)Meter::Power;
+        if (meter == (int)Meter::Watts && probe_ > PROBE_POWER) probe_ = PROBE_POWER;
     }
 }
 
@@ -672,7 +685,8 @@ void DialReader::onLine(const std::string& line, uint64_t nowMs)
         return;
     }
     if (inMode_ || (asking_ == Ask::Mode && answering_ < 0 && line.compare(0, 11, "get_level: ") != 0 &&
-                    line.compare(0, 10, "get_func: ") != 0 && line.compare(0, 10, "get_parm: ") != 0))
+                    line.compare(0, 10, "get_func: ") != 0 && line.compare(0, 10, "get_parm: ") != 0 &&
+                    line.compare(0, 8, "get_ptt:") != 0))
     {
         modeLine(line, nowMs);
         return;
@@ -681,6 +695,12 @@ void DialReader::onLine(const std::string& line, uint64_t nowMs)
     // A long answer: "get_level: SWR" (or "get_level: currVFO SWR"), the
     // value, then RPRT; "get_func: MN" and "get_parm: DSP_IF_NOTCH_W" the
     // same.
+    // "get_ptt:" (or "get_ptt: currVFO") names no level: then "PTT: 1".
+    if (line.compare(0, 8, "get_ptt:") == 0)
+    {
+        answering_ = (int)Meter::Ptt;
+        return;
+    }
     if (line.compare(0, 11, "get_level: ") == 0 || line.compare(0, 10, "get_func: ") == 0 ||
         line.compare(0, 10, "get_parm: ") == 0)
     {
@@ -702,7 +722,7 @@ void DialReader::onLine(const std::string& line, uint64_t nowMs)
             answering_ = -1;
             if (ours) answered(nowMs);
         }
-        else if (numberLine(line, value))
+        else if (numberLine(line.compare(0, 5, "PTT: ") == 0 ? line.substr(5) : line, value))
         {
             meterValue(answering_, value);
         }

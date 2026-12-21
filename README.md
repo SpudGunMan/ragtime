@@ -295,6 +295,14 @@ through rigctld. This setup suits a station where other programs
 (a logger, fldigi) share the radio too, and Data2G keeps working
 with Ragtime closed. The cost is one more program to start first.
 
+If you restart rigctld, restart Data2G too, or check that it has
+connected again: a Data2G that lost its rigctld still says `PTT ON`
+and plays its audio, but the radio never keys. While Data2G
+transmits, Ragtime asks the radio whether it really is transmitting
+(rigctld's `t`). When it says no, burst after burst, or it keys with
+no ALC and no power out, Ragtime says so in the status bar and the
+flight recorder, and Auto ALC leaves the TX level alone.
+
 Either way, give Ragtime's Hamlib or rigctld the same radio that
 Data2G's sound card belongs to.
 

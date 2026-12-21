@@ -185,6 +185,8 @@ public:
     // The idle timeout and output volume as the client last set them.
     double idleTimeoutS() const { return idleTimeoutS_; }
     double txPowerDb() const { return txPowerDb_; }
+    // The last PTT this host reported: ON until its PTT OFF.
+    bool pttOn() const { return pttOn_; }
     // Session bytes cuts have dropped.
     size_t cutBytes() const { return cutBytes_; }
     // How strong the other hosts hear this one's bursts, dB, each burst
@@ -342,6 +344,7 @@ private:
     static constexpr double DEFAULT_IDLE_TIMEOUT_S = 300.0;
     double idleTimeoutS_ = DEFAULT_IDLE_TIMEOUT_S;
     double txPowerDb_ = 0.0;
+    bool pttOn_ = false;
     uint64_t sessionRead_ = 0;  // host offsets: session bytes read since CONNECTED
     size_t cutBytes_ = 0;
 

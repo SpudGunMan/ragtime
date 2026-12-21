@@ -5490,8 +5490,20 @@ void MainFrame::onMeters()
         else if (burst.tooShortToRaise)
             line += "; too short to raise the TX level (" + std::to_string(burst.alcCounted) + " ALC reading"
                     + (burst.alcCounted == 1 ? "" : "s") + " with the audio on)";
+        // A burst that never left, or left with nothing in it: said here
+        // and in the status bar till a burst goes out well.
+        std::string problem = radio::burstProblemNote(burst);
+        if (!problem.empty()) line += "; " + problem + (autoAlc_.enabled() ? ", so Auto ALC takes no step" : "");
         host_->recorder().note(line, HostConnection::nowMs());
         if (next) sendTxLevel(*next, "Auto ALC");
+        std::string said = radio::burstProblem(burst);
+        if (!said.empty() || (!txProblem_.empty() && note_ == txProblem_))
+        {
+            if (said.empty()) note_.clear();
+            else note_ = said;
+            txProblem_ = said;
+            showStatus();
+        }
     }
     showMeters();
 }
@@ -5620,6 +5632,7 @@ void MainFrame::showMeters()
     if (last)
     {
         tip += "\n\n" + subst(tr("Last burst, {0}."), {radio::burstText(*last)});
+        if (!radio::burstProblem(*last).empty()) tip += " " + radio::burstProblem(*last) + ".";
         if (!meters.transmitting() && last->alcPeak) tip += " " + tr("The number beside the meter is its ALC peak.");
         const std::string low = std::to_string((int)std::lround(radio::TxMeters::ALC_BAND_LOW * 100));
         const std::string high = std::to_string((int)std::lround(radio::TxMeters::ALC_BAND_HIGH * 100));

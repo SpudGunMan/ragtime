@@ -128,6 +128,7 @@ public:
         uint64_t alcReadings = 0;
         uint64_t swrReadings = 0;
         uint64_t powerReadings = 0;
+        uint64_t pttReadings = 0;       // the rig's own PTT, where it says
         uint64_t meterReadings = 0;     // any of them
 
         // The S-meter, in dB over S9, read between bursts.

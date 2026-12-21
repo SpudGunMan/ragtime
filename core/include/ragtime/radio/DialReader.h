@@ -20,7 +20,12 @@
 // watts). The + asks for rigctld's long answer, which names the level
 // before its value and ends with an RPRT line, so an answer that comes
 // late is never taken for another meter's. With a VFO named they are
-// "f currVFO" and "+l currVFO ALC".
+// "f currVFO" and "+l currVFO ALC". With them, in turn, "+t" (get_ptt):
+// whether the rig itself says it is transmitting, answered "get_ptt:",
+// "PTT: 1", RPRT; a rig that keyed when data2g-host said it did says 1
+// (Jeff, 2026-12-21, after a day of bursts that never left: data2g-host
+// had lost its rigctld). A rigctld with no PTT to read answers RPRT -11
+// to the probe and isn't asked again.
 //
 // Between bursts it also asks "+l STRENGTH", the S-meter in dB over S9,
 // every STRENGTH_MS but not in the first SETTLE_MS after a burst (the
@@ -113,10 +118,11 @@ public:
         NotchHz,    // NOTCHF, its centre in Hz, from a rig with no NOTCHF_RAW
         IfShift,    // IF, IF SHIFT in Hz, from a rig with no PBT (a Yaesu)
         NotchWidth, // the notch's width step, an extra parameter ("+p")
+        Ptt,        // the rig's own PTT ("+t"), asked with the meters
     };
-    static constexpr int METERS = 12;
-    // Probed on connecting: all but the filter's.
-    static constexpr int PROBED = 5;
+    static constexpr int METERS = 13;
+    // Probed on connecting: all but the filter's (PROBE_ORDER).
+    static constexpr int PROBED = 6;
 
     // The socket to rigctld has connected or closed.
     void connected(uint64_t nowMs);
@@ -225,7 +231,10 @@ private:
     void askNext(uint64_t nowMs);
     void askMeter(int meter, uint64_t nowMs);
     bool askable(int meter) const;
-    bool transmitMeter(int meter) const { return meter < (int)Meter::Strength && askable(meter); }
+    bool transmitMeter(int meter) const
+    {
+        return (meter < (int)Meter::Strength || meter == (int)Meter::Ptt) && askable(meter);
+    }
     bool askFilter(uint64_t nowMs);
     void queueFilter();
     bool writeFilter(uint64_t nowMs);
@@ -256,7 +265,7 @@ private:
     std::optional<uint64_t> hz_;
     State state_[METERS] = {};
     int failures_[METERS] = {};
-    int probe_ = 0;                 // the next meter to probe; METERS once done
+    int probe_ = 0;                 // the next in PROBE_ORDER to probe; PROBED once done
     int askedMeter_ = -1;
     int answering_ = -1;            // the meter whose long answer is coming in
     int turn_ = 0;

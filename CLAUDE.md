@@ -102,6 +102,12 @@ what and why.
   `app/src/RigControl`. The host's `TXPOWER` is the truth for the TX
   level, never kept in Ragtime's settings; Auto ALC moves it and puts it
   back. The SWR trip sends ABORT and holds sending until cleared.
+- While the host transmits, the rig's own PTT is read too (`+t`, or
+  `rig_get_ptt` where Hamlib's PTT type is the rig's): a burst the rig
+  never keyed for, or keyed for with no ALC and no power, is said in the
+  status bar and the flight recorder, and Auto ALC takes no step from it
+  (Jeff, 2026-12-21, after a data2g-gui that lost its rigctld;
+  `TxMeters::Burst::notKeyed` and `silent`).
 - Outside the US data segments Ragtime only receives (`radio::Bands`;
   60 m by channel).
 - The Ear (`core/src/ear/`, `app/src/EarFrame`) puts the filter back as
@@ -278,7 +284,7 @@ system's own checker, found at run time and never linked.
   Custom..., or Ctrl or Shift with the wheel), through rigctld (`F`) or
   Hamlib, never while transmitting. Ragtime reads the dial and the
   transmit meters from
-  rigctld (`\chk_vfo`, `f`, `G ?`, `+m`, `+l` levels, `+u MN` and
+  rigctld (`\chk_vfo`, `f`, `G ?`, `+t`, `+m`, `+l` levels, `+u MN` and
   `+p DSP_IF_NOTCH_W` only: the operator's
   rigctld is shared), or from the rig it
   opens with Hamlib, where PTT is the only thing it sets unasked, the SWR
@@ -424,6 +430,8 @@ TCP port, a bot hearing each subscriber now and then
 (docs/PSKREPORTER.md, "On the bench"). `--rig PORT` plays a rigctld for the dial (14.105 MHz, or
 `--dial HZ`; `--dial-hop` moves it outside the data segments one minute
 in three; `--rig-vfo` plays a rigctld started with `--vfo`;
+`--rig-unkeyed` plays a rig that never keys when host A says it does,
+its `+t` 0 and its ALC and watts 0;
 `--rig-yaesu` plays a Yaesu, with no PBT and the notch in Hz (`+l
 NOTCHF`, `L NOTCHF`) instead of NOTCHF_RAW, IF SHIFT (`+l IF`, `L IF`)
 and an FT-891's widths, and an FTX-1's notch width (`+p DSP_IF_NOTCH_W`,

@@ -589,6 +589,61 @@ void autoAlc()
     CHECK(near(high.level(), AutoAlc::LEVEL_MAX_DB));
 }
 
+// A burst the rig never keyed for (data2g-host had lost its rigctld, Jeff
+// 2026-12-21), and one it keyed for with no audio: each is said, and Auto
+// ALC takes no step from either.
+void deadBursts()
+{
+    auto burst = [](std::optional<bool> ptt, double alc, double watts, uint64_t ms) {
+        TxMeters m;
+        m.transmitting(true, 1000);
+        for (uint64_t t = 1250; t < 1000 + ms; t += 250)
+        {
+            MeterReading r;
+            switch (t / 250 % 3)
+            {
+            case 0: r.alc = alc; break;
+            case 1: r.watts = watts; break;
+            default:
+                if (ptt) r.ptt = *ptt;
+                else r.swr = 1.0;
+            }
+            m.reading(r, t);
+        }
+        m.transmitting(false, 1000 + ms);
+        return *m.last();
+    };
+    // The rig says it isn't transmitting, and the meters agree.
+    TxMeters::Burst b = burst(false, 0.0, 0.0, 20000);
+    CHECK(b.notKeyed && !b.silent && b.pttReadings > 10 && b.pttOnReadings == 0);
+    CHECK_EQ(b.alcStepDb, 0.0);
+    CHECK(!b.tooShortToRaise);
+    CHECK(burstProblem(b).find("the rig said it wasn't transmitting") != std::string::npos);
+    CHECK(burstProblemNote(b).find("PTT off in ") == 0 || burstProblemNote(b).find("the rig said") == 0);
+    // Keyed, with nothing in it.
+    b = burst(true, 0.0, 0.0, 20000);
+    CHECK(!b.notKeyed && b.silent && b.pttOnReadings == b.pttReadings);
+    CHECK_EQ(b.alcStepDb, 0.0);
+    CHECK(burstProblem(b).find("audio reaching the rig") != std::string::npos);
+    // With no PTT reading, the meters alone say silent.
+    b = burst(std::nullopt, 0.0, 0.0, 20000);
+    CHECK(!b.notKeyed && b.silent);
+    // A rig whose PTT reads 0 but which put out power did transmit (a
+    // Hamlib that gives the PTT it set itself): no warning, and the ALC's
+    // step as ever.
+    b = burst(false, 0.1, 30.0, 20000);
+    CHECK(!b.notKeyed && !b.silent && b.alcStepDb > 0);
+    CHECK(burstProblem(b).empty() && burstProblemNote(b).empty());
+    // At RF power 0 (Jeff's bench tests) the ALC still moves: not silent.
+    b = burst(true, 0.5, 0.0, 20000);
+    CHECK(!b.notKeyed && !b.silent);
+    // Too short to tell.
+    b = burst(true, 0.0, 0.0, 1500);
+    CHECK(!b.silent);
+    b = burst(false, 0.0, 0.0, 400);
+    CHECK(!b.notKeyed);
+}
+
 int main()
 {
     backendConf();
@@ -601,5 +656,6 @@ int main()
     swr();
     autoAlc();
     autoAlcLongAndShort();
+    deadBursts();
     return ragtime_test::finish();
 }

@@ -97,12 +97,23 @@ void bands()
 std::string probe(DialReader& dial, uint64_t t, const std::string& reports = "", const std::string& ops = "")
 {
     std::string out = dial.takeOutput();
-    while (out.compare(0, 3, "+l ") == 0)
+    while (out.compare(0, 3, "+l ") == 0 || out.compare(0, 2, "+t") == 0)
     {
-        std::string level = out.substr(out.rfind(' ') + 1);
-        level.pop_back();
-        bool known = ("," + reports + ",").find("," + level + ",") != std::string::npos;
-        std::string answer = "get_level: " + level + "\n" + (known ? "0.000000\nRPRT 0\n" : "RPRT -11\n");
+        std::string answer;
+        if (out.compare(0, 2, "+t") == 0)
+        {
+            // The rig's PTT, named PTT in reports.
+            bool known = ("," + reports + ",").find(",PTT,") != std::string::npos;
+            answer = std::string(out.size() > 3 ? "get_ptt: currVFO\n" : "get_ptt:\n") +
+                     (known ? "PTT: 0\nRPRT 0\n" : "RPRT -11\n");
+        }
+        else
+        {
+            std::string level = out.substr(out.rfind(' ') + 1);
+            level.pop_back();
+            bool known = ("," + reports + ",").find("," + level + ",") != std::string::npos;
+            answer = "get_level: " + level + "\n" + (known ? "0.000000\nRPRT 0\n" : "RPRT -11\n");
+        }
         dial.bytes(answer.data(), answer.size(), t);
         out = dial.takeOutput();
     }
@@ -1134,10 +1145,10 @@ void tuner()
     old.takeOutput();
     old.bytes("0\n", 2, t);
     std::string out = old.takeOutput();
-    while (out.compare(0, 3, "+l ") == 0)
+    while (out.compare(0, 3, "+l ") == 0 || out == "+t\n")
     {
         std::string level = out.substr(3, out.size() - 4);
-        say(old, "get_level: " + level + "\nRPRT -11\n", t);
+        say(old, out == "+t\n" ? std::string("get_ptt:\nRPRT -11\n") : "get_level: " + level + "\nRPRT -11\n", t);
         out = old.takeOutput();
     }
     CHECK_EQ(out, std::string("G ?\n"));
@@ -1149,10 +1160,10 @@ void tuner()
     mute.takeOutput();
     mute.bytes("0\n", 2, t);
     out = mute.takeOutput();
-    while (out.compare(0, 3, "+l ") == 0)
+    while (out.compare(0, 3, "+l ") == 0 || out == "+t\n")
     {
         std::string level = out.substr(3, out.size() - 4);
-        say(mute, "get_level: " + level + "\nRPRT -11\n", t);
+        say(mute, out == "+t\n" ? std::string("get_ptt:\nRPRT -11\n") : "get_level: " + level + "\nRPRT -11\n", t);
         out = mute.takeOutput();
     }
     CHECK_EQ(out, std::string("G ?\n"));
@@ -1161,9 +1172,78 @@ void tuner()
     CHECK_EQ(mute.takeOutput(), std::string("f\n"));
 }
 
+// The rig's own PTT, asked with the meters while keyed: "+t", answered
+// "get_ptt:", "PTT: 1", RPRT (Jeff, 2026-12-21).
+void ptt()
+{
+    uint64_t t = T0;
+    DialReader dial;
+    dial.connected(t);
+    dial.takeOutput();
+    dial.bytes("0\n", 2, t);
+    CHECK_EQ(probe(dial, t, "ALC,PTT"), std::string("f\n"));
+    CHECK(dial.reads(DialReader::Meter::Ptt));
+    CHECK(dial.takeReadings().empty());     // the probe's, not keyed
+    say(dial, "7065000\n", t + 10);
+    t += 2000;
+    dial.setKeyed(true, t);
+    CHECK_EQ(dial.takeOutput(), std::string("+l ALC\n"));
+    say(dial, "get_level: ALC\n0.000000\nRPRT 0\n", t + 10);
+    dial.tick(t + 10 + DialReader::METER_MS);
+    CHECK_EQ(dial.takeOutput(), std::string("+t\n"));
+    say(dial, "get_ptt:\nPTT: 0\nRPRT 0\n", t + 300);
+    dial.tick(t + 300 + DialReader::METER_MS);
+    CHECK_EQ(dial.takeOutput(), std::string("+l ALC\n"));
+    say(dial, "get_level: ALC\n0.000000\nRPRT 0\n", t + 600);
+    dial.tick(t + 600 + DialReader::METER_MS);
+    CHECK_EQ(dial.takeOutput(), std::string("+t\n"));
+    // Hamlib's "on by data" is on.
+    say(dial, "get_ptt:\nPTT: 3\nRPRT 0\n", t + 900);
+    std::vector<MeterReading> got = dial.takeReadings();
+    CHECK_EQ(got.size(), (size_t)4);
+    if (got.size() == 4)
+    {
+        CHECK(got[1].ptt && !*got[1].ptt && !got[1].alc);
+        CHECK(got[3].ptt && *got[3].ptt);
+    }
+
+    // With --vfo: "+t currVFO", answered "get_ptt: currVFO".
+    DialReader vfo;
+    vfo.connected(t);
+    vfo.takeOutput();
+    vfo.bytes("1\n", 2, t);
+    CHECK_EQ(probe(vfo, t, "PTT"), std::string("f currVFO\n"));
+    vfo.setKeyed(true, t + 100);
+    CHECK_EQ(vfo.takeOutput(), std::string(""));    // the dial's answer first
+    say(vfo, "7065000\n", t + 110);
+    CHECK_EQ(vfo.takeOutput(), std::string("+t currVFO\n"));
+    say(vfo, "get_ptt: currVFO\nPTT: 1\nRPRT 0\n", t + 120);
+    got = vfo.takeReadings();
+    CHECK(got.size() == 1 && got[0].ptt && *got[0].ptt);
+
+    // A rigctld with no PTT to read (RPRT -11 to the probe) is never asked.
+    DialReader none;
+    none.connected(t);
+    none.takeOutput();
+    none.bytes("0\n", 2, t);
+    CHECK_EQ(probe(none, t, "ALC"), std::string("f\n"));
+    CHECK(!none.reads(DialReader::Meter::Ptt));
+    say(none, "7065000\n", t + 10);
+    none.setKeyed(true, t + 100);
+    std::string asked;
+    for (uint64_t at = t + 100; at < t + 3000; at += 50)
+    {
+        none.tick(at);
+        std::string out = none.takeOutput();
+        asked += out;
+        if (!out.empty()) say(none, "get_level: ALC\n0.1\nRPRT 0\n", at);
+    }
+    CHECK(asked.find("+t") == std::string::npos && asked.find("+l ALC") != std::string::npos);
+}
+
 void onlyAsks()
 {
-    const std::vector<std::string> allowed = {"\\chk_vfo", "f", "G ?", "+l ALC", "+l SWR", "+l RFPOWER_METER_WATTS",
+    const std::vector<std::string> allowed = {"\\chk_vfo", "f", "G ?", "+t", "+l ALC", "+l SWR", "+l RFPOWER_METER_WATTS",
                                               "+l RFPOWER_METER", "+l STRENGTH", "+m", "+l PBT_IN", "+l PBT_OUT",
                                               "+u MN", "+l NOTCHF_RAW", "+l NOTCHF", "+l IF"};
     DialReader dial;
@@ -1420,6 +1500,7 @@ int main()
     filterSetTwice();
     tune();
     tuner();
+    ptt();
     onlyAsks();
     lines();
     strip();
