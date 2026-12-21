@@ -336,7 +336,9 @@ system's own checker, found at run time and never linked.
 | `po/` | The translations: `LINGUAS` (the languages), `de.po`, `es.po`, `fr.po` and `ru.po` (German, Spanish, French, Russian), `ragtime.pot` (the template, from `ragtime_pot`) and `Translations.cmake` (compiling them, and the `ragtime_pot` and `ragtime_po_update` targets) |
 
 The version is `project(ragtime VERSION ...)` in the top-level
-`CMakeLists.txt`; core gets it from the generated `ragtime/Version.h`.
+`CMakeLists.txt`, with `RAGTIME_PRERELEASE` under it for what a
+pre-release says after it (`pre` for 1.0.0-pre, empty for a release); core
+gets both from the generated `ragtime/Version.h`.
 
 ## Build and test
 
@@ -496,8 +498,9 @@ back. Never point them at a modem that is on a radio.
 
 ## Releases
 
-1. A PR sets the version, `project(ragtime VERSION ...)`, and gets a full
-   CI run, started by hand on its branch (no `[skip ci]`).
+1. A PR sets the version, `project(ragtime VERSION ...)` and
+   `RAGTIME_PRERELEASE`, and gets a full CI run, started by hand on its
+   branch (no `[skip ci]`).
 2. After Jeff merges it, build from the merge commit:
    `packaging/linux/make-appimage.sh` and `packaging/windows/make-zip.sh`
    (and `packaging/macos/make-zip.sh`, which needs a Mac).
@@ -517,7 +520,8 @@ back. Never point them at a modem that is on a radio.
    (MIT, with KISS FFT, BSD-3) and the CC BY 4.0
    datasets its codebook was trained on, as the README's "Credits" does.
 5. Jeff tags `v<version>` on the merge commit and publishes. From 1.0.0 on
-   versions have no "beta", and a release isn't marked pre-release.
+   versions have no "beta", and only a version with a `RAGTIME_PRERELEASE`
+   (`v1.0.0-pre`) is marked pre-release.
 
 ## Code
 

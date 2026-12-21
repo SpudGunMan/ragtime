@@ -20,6 +20,14 @@ if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 project(ragtime VERSION 1.0.0 LANGUAGES CXX)
+# What a pre-release says after its version ("pre" for 1.0.0-pre), which
+# CMake's own version can't hold. Empty for a release. The window, --version
+# and packaging/release-name.sh take it from here.
+set(RAGTIME_PRERELEASE "pre")
+set(RAGTIME_FULL_VERSION "${PROJECT_VERSION}")
+if(RAGTIME_PRERELEASE)
+    string(APPEND RAGTIME_FULL_VERSION "-${RAGTIME_PRERELEASE}")
+endif()
 
 if(APPLE)
     enable_language(OBJCXX)

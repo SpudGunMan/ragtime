@@ -147,7 +147,7 @@ if(RAGTIME_TESTS AND NOT WIN32)
     # Runs without a display: --version answers before the toolkit starts.
     add_test(NAME ragtime_app_version COMMAND ragtime --version)
     set_tests_properties(ragtime_app_version PROPERTIES
-        PASS_REGULAR_EXPRESSION "^Ragtime ${PROJECT_VERSION}")
+        PASS_REGULAR_EXPRESSION "^Ragtime ${RAGTIME_FULL_VERSION}\n")
 endif()
 
 # The system's spell checker, when it has an English dictionary: skipped
