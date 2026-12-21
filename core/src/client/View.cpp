@@ -6,10 +6,12 @@
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "ragtime/files/FileRows.h"
 #include "ragtime/radio/Bands.h"
+#include "ragtime/radio/HotFrequencies.h"
 
 namespace ragtime::client
 {
@@ -98,7 +100,51 @@ std::string snapshot(const Engines& e, uint64_t now)
             << ",\"snr\":" << json::quoted(e.stations.cell(*s, broadcast::Column::Snr, now)) << '}';
     }
     return out.str() + "],\"files\":" + fileSnapshot(e, now) + ",\"gear\":" + gearSnapshot(e.gearshift, e.autoWaiting)
-           + (e.rig != nullptr ? ",\"rig\":" + rigSnapshot(*e.rig) : std::string()) + "}";
+           + (e.rig != nullptr ? ",\"rig\":" + rigSnapshot(*e.rig) : std::string())
+           + (e.hot != nullptr ? ",\"hot\":" + hotSnapshot(*e.hot) : std::string()) + "}";
+}
+
+std::string hotSnapshot(const std::string& text)
+{
+    const radio::HotFrequencyList list = radio::parseHotFrequencies(text);
+    std::ostringstream out;
+    out << "{\"entries\":[";
+    bool first = true;
+    for (const radio::HotFrequency& f : list.entries)
+    {
+        if (!first) out << ',';
+        first = false;
+        out << "{\"hz\":" << f.hz << ",\"band\":" << json::quoted(radio::bandOf(f.hz))
+            << ",\"width\":" << json::quoted(radio::hotWidthLabel(f.width)) << ",\"note\":" << json::quoted(f.note) << '}';
+    }
+    out << "],\"problems\":[";
+    first = true;
+    for (const std::string& problem : list.problems)
+    {
+        if (!first) out << ',';
+        first = false;
+        out << json::quoted(problem);
+    }
+    out << "],\"text\":" << json::quoted(text) << '}';
+    return out.str();
+}
+
+std::optional<QsyAsk> qsyAsk(const std::string& value)
+{
+    const size_t space = value.find(' ');
+    const std::string digits = value.substr(0, space);
+    if (digits.empty() || digits.size() > 9 || digits.find_first_not_of("0123456789") != std::string::npos)
+        return std::nullopt;
+    QsyAsk ask;
+    ask.hz = std::stoull(digits);
+    if (ask.hz < 100000 || ask.hz > 500000000) return std::nullopt;
+    if (space != std::string::npos)
+    {
+        const std::optional<radio::HotWidth> width = radio::parseHotWidth(value.substr(space + 1));
+        if (!width) return std::nullopt;
+        ask.narrow = *width == radio::HotWidth::Narrow;
+    }
+    return ask;
 }
 
 std::string rigSnapshot(const Rig& rig)

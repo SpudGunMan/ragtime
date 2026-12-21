@@ -119,6 +119,14 @@ void summarize(const std::string& snapshot)
                     rig->boolAt("receiveOnly").value_or(false) ? "yes" : "no",
                     rig->boolAt("swrTripped").value_or(false) ? "yes" : "no",
                     rig->boolAt("autoAlc").value_or(false) ? "on" : "off");
+    // Its hot frequencies, which --act hot-list=TEXT replaces.
+    if (const json::Value* hot = v.objectAt("hot"))
+    {
+        const json::Value* entries = hot->arrayAt("entries");
+        const json::Value* problems = hot->arrayAt("problems");
+        std::printf("  hot frequencies: %zu, lines skipped %zu\n", entries ? entries->items.size() : (size_t)0,
+                    problems ? problems->items.size() : (size_t)0);
+    }
 }
 } // namespace
 

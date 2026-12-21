@@ -61,6 +61,12 @@ public:
     // skipped.
     std::string tip() const;
     const std::vector<ragtime::radio::HotFrequency>& entries() const { return list_.entries; }
+    // The list's text, for a seated phone to show and edit: the file's, or
+    // the seed's until there is one. None when the file can't be read, isn't
+    // UTF-8 or is longer than a phone is given.
+    std::optional<std::string> text() const;
+    // The file, edited on a phone: replaced whole, and read again.
+    bool save(const std::string& text, std::string& why);
 
 private:
     void onClick(wxCommandEvent& event);
@@ -84,6 +90,7 @@ private:
     std::string path_;
     Rig rig_;
     ragtime::radio::HotFrequencyList list_;
+    std::string text_;   // what list_ was read from
     bool fromFile_ = false;
     wxDateTime seenTime_;
     wxULongLong seenSize_ = 0;
