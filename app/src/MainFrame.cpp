@@ -777,7 +777,9 @@ void MainFrame::buildMenus()
         wxAboutDialogInfo info;
         info.SetName("Ragtime");
         info.SetVersion(versionString());
-        info.SetDescription(_("A plain chat and file-transfer client for Data2G.\n"
+        info.SetDescription(_("A plain chat client for Data2G. With file transfers. And images. And voice messages. "
+                              "And plugins. Okay, well, maybe it's not that plain after all.\n"
+                              "Blame Jeff Baitis AG7EW.\n\n"
                               "Welcome to the D2G net. Sometimes we ragchew.\n\n"
                               "Ragtime talks to a data2g-host you run; it never starts one.\n\n"
                               "Spotting: data from PSK Reporter by Philip Gladstone. Live spots from "
