@@ -197,6 +197,12 @@ if(RAGTIME_TESTS AND NOT WIN32)
     ragtime_widget_test(ragtime_picture_reader_test ${PROJECT_SOURCE_DIR}/tests/PictureReaderTest.cpp src/Pictures.cpp)
     target_link_libraries(ragtime_picture_reader_test PRIVATE ragtime_image)
     target_compile_definitions(ragtime_picture_reader_test PRIVATE RAGTIME_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    if(GTK3_FOUND)
+        ragtime_widget_test(ragtime_picture_preview_test ${PROJECT_SOURCE_DIR}/tests/PicturePreviewTest.cpp
+            src/PicturePreview.cpp src/Pictures.cpp)
+        target_link_libraries(ragtime_picture_preview_test PRIVATE ragtime_image)
+        set_tests_properties(ragtime_picture_preview_test PROPERTIES TIMEOUT 30 RESOURCE_LOCK desktop)
+    endif()
     # One window test at a time: on the Mac two wx apps started together
     # (ctest -j) left the second one stuck before its first window drew.
     set_tests_properties(ragtime_chat_list_test ragtime_kept_rows_list_test ragtime_recent_work_pane_test

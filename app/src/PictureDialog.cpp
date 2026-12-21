@@ -397,7 +397,7 @@ PictureDialog::~PictureDialog()
 void PictureDialog::choose()
 {
     wxFileDialog pick(this, _("Pick a picture"), wxFileName(utf8(path_)).GetPath(), "", pictureWildcard(),
-                      wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+                      PICK_PICTURE_STYLE);
     PicturePreview preview(pick);
     if (pick.ShowModal() != wxID_OK) return;
     if (load(std::string(pick.GetPath().utf8_str()))) remake();

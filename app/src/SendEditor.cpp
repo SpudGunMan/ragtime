@@ -242,7 +242,7 @@ bool SendEditor::pick()
 {
     wxFileDialog dialog(this, _("Pick a picture"),
                         path_.empty() ? utf8(loadString(keys::PICTURE_FOLDER, "")) : wxFileName(utf8(path_)).GetPath(),
-                        "", pictureWildcard(), wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+                        "", pictureWildcard(), PICK_PICTURE_STYLE);
     PicturePreview preview(dialog);
     if (dialog.ShowModal() != wxID_OK) return false;
     saveString(keys::PICTURE_FOLDER, std::string(dialog.GetDirectory().utf8_str()));
