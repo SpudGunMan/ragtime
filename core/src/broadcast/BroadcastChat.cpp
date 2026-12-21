@@ -519,47 +519,8 @@ bool BroadcastChat::checkIn(const std::string& mode, uint64_t nowMs)
     // A round number of our own, never 0, never the last one.
     rollRound_ = (uint16_t)(rollRound_ * 40503u + (uint16_t)(nowMs ^ (nowMs >> 16)) + 1u);
     if (rollRound_ == 0) rollRound_ = 1;
-    // By Hand call where the net hears them: a few seconds of air in
-    // place of a record's burst.
-    if (callsRoll(nowMs) && callRoll(mode, time, nowMs)) return true;
-    protocol::RollCall roll;
-    roll.round = rollRound_;
-    roll.delayTenths = (uint8_t)(ROLL_CALL_DELAY_S * 10.0 + 0.5);
-    int channels = link_.handChannels();
-    roll.channels = (uint8_t)channels;
-    // Everyone answers every round (Jeff, 2026-11-15): the in list goes
-    // empty. The RollCall goes alone, its header naming us (Jeff,
-    // 2026-12-01): 19 bytes, one codeword, where with the Hello it took
-    // three in the FSK modes. The Hello rides in our next burst when due.
-    std::vector<uint8_t> frame = protocol::encodeFrame({numbering_.record(roll, time)});
-    if (frame.empty()) return false;
-
-    link::HostLink::HandWindow window;
-    window.delayS = ROLL_CALL_DELAY_S;
-    window.tag = protocol::rollCallTag(settings_.callsign, roll.round);
-    for (int c = 0; c < channels; c++) window.channels.push_back(c);
-    uint64_t burst = broadcast({frame}, mode, nowMs, "roll call", &window);
-    if (burst == 0) return false;
-
-    Message m;
-    m.id = nextId_++;
-    m.kind = Message::Kind::RollCall;
-    m.ours = true;
-    m.from = settings_.callsign;
-    m.atMs = nowMs;
-    m.time = time;
-    m.state = State::Queued;
-    m.burst = burst;
-    m.mode = mode;
-    m.roll = Message::Roll::Calling;
-    m.round = roll.round;
-    m.rollTag = window.tag;
-    m.rollChannels = channels;
-    m.dialHz = dialHz_;
-    messages_.push_back(m);
-    trim();
-    version_++;
-    return true;
+    // By Hand call, a few seconds of air: the only way since 1.0.
+    return callRoll(mode, time, nowMs);
 }
 
 bool BroadcastChat::callRoll(const std::string& mode, uint32_t time, uint64_t nowMs)
@@ -592,7 +553,6 @@ bool BroadcastChat::callRoll(const std::string& mode, uint32_t time, uint64_t no
     m.round = round;
     m.rollTag = call.tag;
     m.rollChannels = call.channels;
-    m.rollByCall = true;
     m.rollWide = wide;
     m.dialHz = dialHz_;
     messages_.push_back(m);
@@ -601,45 +561,12 @@ bool BroadcastChat::callRoll(const std::string& mode, uint32_t time, uint64_t no
     return true;
 }
 
-void BroadcastChat::rollByRecord(Message& row, uint64_t nowMs)
+void BroadcastChat::rollRefused(Message& m)
 {
-    // The same round, as a RollCall record under HAND LISTEN, as a host
-    // before calls takes it.
-    uint64_t id = row.id;
-    protocol::RollCall roll;
-    roll.round = row.round;
-    roll.delayTenths = (uint8_t)(ROLL_CALL_DELAY_S * 10.0 + 0.5);
-    int channels = link_.handChannels();
-    roll.channels = (uint8_t)channels;
-    std::vector<uint8_t> frame = protocol::encodeFrame({numbering_.record(roll, seconds(nowMs))});
-    link::HostLink::HandWindow window;
-    window.delayS = ROLL_CALL_DELAY_S;
-    window.tag = protocol::rollCallTag(settings_.callsign, roll.round);
-    for (int c = 0; c < channels; c++) window.channels.push_back(c);
-    std::string mode = row.mode;
-    uint64_t burst = frame.empty() ? 0 : broadcast({frame}, mode, nowMs, "roll call", &window);
-    Message* m = findMessage(id);
-    if (m == nullptr) return;
-    m->rollByCall = false;
-    m->rollWide = false;
-    m->rollTag = window.tag;
-    m->rollChannels = channels;
-    if (burst == 0)
-    {
-        m->state = State::NotSent;
-        m->roll = Message::Roll::Done;
-    }
-    else
-    {
-        m->burst = burst;
-        m->state = State::Queued;
-    }
+    m.state = State::NotSent;
+    m.roll = Message::Roll::Done;
+    m.answerWhy = tr("data2g-host refused the Hand call");
     version_++;
-}
-
-bool BroadcastChat::callsRoll(uint64_t nowMs) const
-{
-    return link_.takesCalls() && netHearsCalls(nowMs);
 }
 
 bool BroadcastChat::netHearsCalls(uint64_t nowMs) const
@@ -655,32 +582,6 @@ bool BroadcastChat::netHearsCalls(uint64_t nowMs) const
         any = true;
     }
     return any;
-}
-
-std::string BroadcastChat::whyNotByCall(uint64_t nowMs) const
-{
-    // The rules of callsRoll, in the order they are met.
-    const std::string& version = link_.hostVersion();
-    if (!link_.handsSeen()) return "the host hasn't shown it does Hands";
-    if (version.empty()) return "the host didn't answer VERSION";
-    if (!link::versionTakesCalls(version)) return "the host says \"" + version + "\", older than Data2G 1.0.0-beta4";
-    if (!link_.hearsCalls()) return "the host can't take Hand calls";
-    if (link_.callsRefused()) return "the host answered a HAND CALL with WRONG";
-    std::string noHello, noBit;
-    bool any = false;
-    for (const auto& peer : peers_)
-    {
-        if (nowMs > peer.second.lastMs + CALL_NET_MS) continue;
-        any = true;
-        if (peer.second.hearsCalls) continue;
-        std::string& list = peer.second.helloHeard ? noBit : noHello;
-        list += (list.empty() ? "" : " ") + peer.first;
-    }
-    if (!any) return "no Ragtime heard in the last 30 minutes";
-    std::string why;
-    if (!noBit.empty()) why = "Hello without \"hears calls\" from " + noBit;
-    if (!noHello.empty()) why += (why.empty() ? "" : "; ") + std::string("no Hello heard yet from ") + noHello;
-    return why;
 }
 
 bool BroadcastChat::rollCallWide(uint64_t nowMs) const
@@ -733,6 +634,11 @@ std::string BroadcastChat::whyNoRollCall() const
     if (!link_.groupOpen()) return tr("data2g-host hasn't opened the D2G group yet");
     if (link_.handsMissing()) return tr("this data2g-host does no Hands: it is older than Data2G PR #146");
     if (!link_.handsSeen()) return tr("data2g-host hasn't said yet whether it does Hands (Data2G PR #146)");
+    // A roll call is a Hand call, and nothing else since 1.0.
+    if (link_.hostVersion().empty()) return tr("data2g-host hasn't said its version yet");
+    if (!link_.hearsCalls())
+        return subst(tr("data2g-host {0} makes no Hand calls: roll calls need Data2G 1.0.0-beta4 or later"),
+                     {link_.hostVersion()});
     if (link_.handChannels() <= 0) return tr("no Hand channels");
     if (pluginWindowOpen()) return tr("a plugin's Hand window is open");
     // Data2G keeps a ragchew's bursts going through a Hand window, ours
@@ -784,20 +690,6 @@ std::string BroadcastChat::findCall(uint32_t hash) const
     }
     if (callFinder_) return callFinder_(hash);
     return std::string();
-}
-
-void BroadcastChat::answerRollCall(const protocol::Record& record, const protocol::RollCall& roll,
-                                   const std::optional<link::HandRef>& ref, uint64_t nowMs)
-{
-    HeardRoll heard;
-    heard.from = record.header.callsign;
-    heard.seq = record.header.seq;
-    heard.time = record.header.time;
-    heard.round = roll.round;
-    heard.delayS = roll.delayTenths / 10.0;
-    heard.channels = roll.channels;
-    heard.tag = protocol::rollCallTag(heard.from, roll.round);
-    answerRoll(heard, ref, nowMs);
 }
 
 void BroadcastChat::callHeard(const Event& event, uint64_t nowMs)
@@ -916,7 +808,7 @@ void BroadcastChat::handSettled(Message::Answer answer, const std::string& why)
     handRow_ = 0;
 }
 
-void BroadcastChat::onHandEvent(const Event& event, uint64_t nowMs)
+void BroadcastChat::onHandEvent(const Event& event)
 {
     switch (event.type)
     {
@@ -937,10 +829,10 @@ void BroadcastChat::onHandEvent(const Event& event, uint64_t nowMs)
             }
             else if (event.text.rfind("HAND CALL", 0) == 0)
             {
-                // A host before calls, or one that won't: the round goes
-                // as a record.
+                // The host wouldn't make the call (its one window busy,
+                // say): the round didn't go. The next may.
                 Message* m = activeRoll();
-                if (m != nullptr && m->rollByCall && m->roll == Message::Roll::Calling) rollByRecord(*m, nowMs);
+                if (m != nullptr && m->roll == Message::Roll::Calling) rollRefused(*m);
             }
             else if (event.text.rfind("HAND LISTEN", 0) == 0)
             {
@@ -1648,8 +1540,7 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
                         // A call is Sent as it keys: its own length comes first.
                         m.windowEndMs = nowMs
                                         + (uint64_t)((ROLL_CALL_DELAY_S + link::HAND_SECONDS + link::HAND_SEARCH_S
-                                                      + link::HAND_DELAY_MAX_S
-                                                      + (m.rollByCall ? link::HAND_CALL_MAX_S : 0.0))
+                                                      + link::HAND_DELAY_MAX_S + link::HAND_CALL_MAX_S)
                                                      * 1000.0);
                     }
                     else if (state == State::Sent)
@@ -1713,12 +1604,7 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
             // The rows it makes carry the gear it came in, when the host
             // says (Data2G PR #455).
             heardMode_ = event.rxMode;
-            for (const protocol::Record& r : heard)
-            {
-                onRecord(r, nowMs);
-                if (const protocol::RollCall* roll = r.as<protocol::RollCall>())
-                    answerRollCall(r, *roll, event.handRef, nowMs);
-            }
+            for (const protocol::Record& r : heard) onRecord(r, nowMs);
             heardMode_.clear();
             flushAcks(std::string(), nowMs);
             break;
@@ -1736,7 +1622,7 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
         case Event::Type::HandEnd:
         case Event::Type::HandLost:
         case Event::Type::Refused:
-            onHandEvent(event, nowMs);
+            onHandEvent(event);
             break;
         default:
             break;
@@ -1757,11 +1643,7 @@ void BroadcastChat::onRecord(const protocol::Record& record, uint64_t nowMs)
     calls_.insert(from);
     Peer& peer = peers_[from];
     peer.lastMs = std::max(peer.lastMs, nowMs);
-    if (const protocol::Hello* hello = record.as<protocol::Hello>())
-    {
-        peer.helloHeard = true;
-        peer.hearsCalls = hello->hearsCalls;
-    }
+    if (const protocol::Hello* hello = record.as<protocol::Hello>()) peer.hearsCalls = hello->hearsCalls;
 
     // A station closing down or moving says so in the tab as well as in
     // the station list.

@@ -23,12 +23,13 @@
 //   one lone burst every REACTION_LONE_GAP_MS. One per station per line, a
 //   later one replacing it. A reaction from the station an @message went
 //   to counts as its Ack.
-// - Check in calls the roll (docs/PROTOCOL.md, "Roll calls"): our Hello
-//   goes with a RollCall record and a Hand window after it, once the host
-//   has shown it does Hands, and every Ragtime that hears it checks in
+// - Check in calls the roll (docs/PROTOCOL.md, "Roll calls"): a Hand
+//   call (Data2G PR #506) opens a window, once the host takes calls
+//   (Data2G 1.0.0-beta4 on), and every Ragtime that hears it checks in
 //   back by Hand. The window's row lists who did. A roll call heard from
 //   another station is answered by Hand the same way, by itself, unless
-//   we are in a ragchew or answering is turned off.
+//   we are in a ragchew or answering is turned off. Since 1.0 there is no
+//   RollCall record: a host that can't make calls calls no roll.
 // - A Hello rides along in the first frame after the group opens, after
 //   the station's settings change, and at most every 10 minutes after
 //   that, so the station list learns locators without a burst of its own.
@@ -194,7 +195,6 @@ struct Message
     uint16_t round = 0;
     int rollTag = 0;
     int rollChannels = 0;
-    bool rollByCall = false;        // called by Hand call (Data2G PR #506), not a RollCall record
     bool rollWide = false;          // WIDE Hands (Data2G PR #521)
     std::vector<Hand> hands;        // in the order heard
     bool windowShort = false;       // the window's head was missed (our own burst ran into it)
@@ -442,12 +442,10 @@ public:
     // Check in: a Hello of its own, calling the roll when it can
     // (canCallRoll), with a roll call row. False with no callsign set.
     bool checkIn(const std::string& mode, uint64_t nowMs);
-    // Whether a check-in now would call the roll: the host has shown it
-    // does Hands, and no roll call of ours is still under way.
+    // Whether a check-in now would call the roll: the host makes Hand
+    // calls, and no roll call of ours is still under way.
     bool canCallRoll() const;
-    // Whether it would go by Hand call (with WIDE Hands, rollCallWide):
-    // our host takes calls, and the net hears them (CALL_NET_MS).
-    bool callsRoll(uint64_t nowMs) const;
+    // Whether a roll call asks for WIDE Hands: a small net, 2400 Hz.
     bool rollCallWide(uint64_t nowMs) const;
     // Every Ragtime heard in CALL_NET_MS says its host hears Hand calls,
     // and one has been: a window of ours may open by call (a roll call, a
@@ -455,10 +453,6 @@ public:
     bool netHearsCalls(uint64_t nowMs) const;
     // A call's form, by the weakest S/N heard in CALL_NET_MS.
     link::CallForm callForm(uint64_t nowMs) const;
-    // Why a roll call now would go as a RollCall record, not by Hand call
-    // (callsRoll): which of its rules fails, in English for the flight
-    // recorder, never translated. Empty when it would go by call.
-    std::string whyNotByCall(uint64_t nowMs) const;
     // Why not, in words for a tooltip; empty when it can.
     std::string whyNoRollCall() const;
     // The stations that checked in by Hand since last asked, with a call
@@ -638,10 +632,8 @@ private:
     uint64_t broadcast(std::vector<std::vector<uint8_t>> frames, const std::string& mode, uint64_t nowMs,
                        const std::string& label, const link::HostLink::HandWindow* window = nullptr,
                        bool yields = false);
-    // Roll calls (docs/PROTOCOL.md, "Roll calls").
-    void answerRollCall(const protocol::Record& record, const protocol::RollCall& roll,
-                        const std::optional<link::HandRef>& ref, uint64_t nowMs);
-    // A roll call heard, by record or by Hand call, as answered.
+    // Roll calls (docs/PROTOCOL.md, "Roll calls"): a Hand call heard, as
+    // answered.
     struct HeardRoll
     {
         std::string from;           // net control: "#" and six hex digits from a call the host couldn't name
@@ -657,9 +649,9 @@ private:
     void callHeard(const link::HostLink::Event& event, uint64_t nowMs);
     // Our roll call by Hand call: false if the host wouldn't queue it.
     bool callRoll(const std::string& mode, uint32_t time, uint64_t nowMs);
-    // Our roll call m, refused as a call, goes as a RollCall record.
-    void rollByRecord(Message& m, uint64_t nowMs);
-    void onHandEvent(const link::HostLink::Event& event, uint64_t nowMs);
+    // Our roll call m, refused by the host: it didn't go.
+    void rollRefused(Message& m);
+    void onHandEvent(const link::HostLink::Event& event);
     Message* activeRoll();
     // Our Hand for handTo_'s roll call is settled: its row says how.
     void handSettled(Message::Answer answer, const std::string& why = std::string());
@@ -754,7 +746,6 @@ private:
     struct Peer
     {
         uint64_t lastMs = 0;
-        bool helloHeard = false;    // a Hello of theirs since we started
         bool hearsCalls = false;
     };
     std::map<std::string, Peer> peers_;

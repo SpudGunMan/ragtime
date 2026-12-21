@@ -39,7 +39,9 @@ enum class RecordType : uint8_t
 {
     Hello = 0x01,
     Status = 0x02,
-    RollCall = 0x03,
+    // 0x03 was the RollCall of Ragtime 0.4 to 0.6, a roll call by record;
+    // since 1.0 a roll call is a Hand call alone, and 0x03 is skipped as a
+    // type unknown.
     Text = 0x10,
     Ack = 0x11,
     Ping = 0x12,
@@ -104,20 +106,6 @@ struct Hello
 };
 
 constexpr size_t MAX_HELLO_APPS = 16;
-
-// A check-in that calls the roll (docs/PROTOCOL.md, "Roll calls"): it
-// rides beside its sender's Hello, and every Ragtime that hears it
-// checks in back by Hand (protocol/Hands.h) in the window after it.
-struct RollCall
-{
-    uint16_t round = 0;             // the sender's own number for it, never 0
-    uint8_t delayTenths = 30;       // the Hands go this long after the burst ends, in 0.1 s
-    uint8_t channels = 40;          // the window's channels, the first so many (8, 20 or 40)
-    std::vector<uint16_t> in;       // rollCallHash of each station already in: they stay quiet
-};
-
-// The most stations a roll call lists as in.
-constexpr size_t MAX_ROLL_CALL_IN = 64;
 
 struct Status
 {
@@ -497,7 +485,7 @@ struct Unknown
 
 using Body = std::variant<Unknown, Hello, Status, Text, Ack, FileOffer, FileAnswer, FileData, FileSaved,
                           FileCancel, FileAnnounce, FilePiece, Seal, RepairRequest, RepairRefused, ItemParity,
-                          Ping, Pong, Reaction, RollCall, App>;
+                          Ping, Pong, Reaction, App>;
 
 struct Record
 {
