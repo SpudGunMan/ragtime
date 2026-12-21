@@ -59,6 +59,14 @@ class MainActivity : ComponentActivity() {
     // In sight, the screen says it all: the alerts are for when it is not.
     override fun onStart() { super.onStart();radioModel.shown(true) }
     override fun onStop() { radioModel.shown(false);super.onStop() }
+    // Back from the text editor the hot frequencies were handed to, or, side by
+    // side with it on a split screen, touched again.
+    override fun onResume() { super.onResume();radioModel.hotReturned() }
+    @androidx.annotation.RequiresApi(29)
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if(isTopResumedActivity)radioModel.hotReturned()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
@@ -102,6 +110,7 @@ private fun RadioApp(model: RadioModel) {
     // The camera (Camera.kt): open while this holds where its still goes ("" for D2G).
     var camera by remember { mutableStateOf<String?>(null) }
     var gears by rememberSaveable { mutableStateOf(false) }
+    var dial by rememberSaveable { mutableStateOf(false) }
     val saver=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri:Uri?->
         if(uri!=null)model.exportFile(exportPath,exportName,uri)
     }
@@ -242,7 +251,7 @@ private fun RadioApp(model: RadioModel) {
                     }
                 }
             } else if(chat) {
-                if(view=="Field desk") FieldStatus(state) { gears=true }
+                if(view=="Field desk") FieldStatus(state,onGear={ gears=true },onDial={ dial=true })
                 Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected=thread=="Broadcast",onClick={thread="Broadcast"},label={Text("Broadcast")})
                     FilterChip(selected=thread=="Ragchew",onClick={thread="Ragchew"},label={Text(if(state.active)state.peer else "Ragchew")})
@@ -318,6 +327,8 @@ private fun RadioApp(model: RadioModel) {
     model.pictureDraft?.let { PictureSheet(model,it) }
     model.voiceDraft?.let { VoiceSheet(model,it) }
     if(gears) GearSheet(model) { gears=false }
+    if(dial&&state.rig!=null) DialSheet(model) { dial=false }
+    model.hotDraft?.let { HotEditor(model,it) }
     if(about) AboutRagtime(onNotice={notice=it}) { about=false }
     notice?.let { NoticeSheet(it) { notice=null } }
     if(picked!=null) {
@@ -340,7 +351,7 @@ private fun RadioApp(model: RadioModel) {
 }
 
 @Composable
-private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit) {
+private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () -> Unit) {
     Surface(color=MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text(state.mode.ifEmpty { if(state.ready)"Listening" else "Waiting for the modem" },style=MaterialTheme.typography.titleLarge)
@@ -348,7 +359,10 @@ private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit) {
             Text("${if(state.narrow)"500 Hz modes" else "2.3 kHz modes"} · ${if(state.paused)"Sending paused" else "Sending enabled"}",style=MaterialTheme.typography.labelMedium)
             // The gear broadcasts go in, always in sight here; a tap opens the gearshift.
             GearButton(state.gear,state.ready,onGear)
-            Text("Dial frequency is not available from this host connection.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            // The rig is the desktop's: a Data2G modem neither tells the dial nor changes it.
+            val rig=state.rig
+            if(rig!=null)DialButton(rig,onDial)
+            else Text("Dial frequency is not available from this host connection.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

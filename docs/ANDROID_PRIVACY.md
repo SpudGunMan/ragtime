@@ -22,7 +22,7 @@ Other stations may store what they hear. Another operator's Ragtime keeps a log 
 
 ## Sitting at a desktop Ragtime
 
-If you choose "A Ragtime on a computer" in Settings, the phone talks to that computer's Ragtime over your own network, and it is that station that transmits, with its callsign. The phone sends it what you type and do, and the files, pictures and voice clips you choose to send, which the computer keeps in its own folders; it sends the phone what its screen shows, and the pictures, clips and files you open. To find computers, the phone asks the network who runs Ragtime (mDNS); its name for itself (the phone's model) goes to the computer when you pair. Nothing between the phone and the computer is encrypted, so use it only on a network you trust. Pairing leaves a token for that computer in the app's private storage, never the code; Forget in Settings removes it.
+If you choose "A Ragtime on a computer" in Settings, the phone talks to that computer's Ragtime over your own network, and it is that station that transmits, with its callsign. The phone sends it what you type and do, and the files, pictures and voice clips you choose to send, which the computer keeps in its own folders, and your changes to its list of frequencies; it sends the phone what its screen shows, and the pictures, clips and files you open. To find computers, the phone asks the network who runs Ragtime (mDNS); its name for itself (the phone's model) goes to the computer when you pair. Nothing between the phone and the computer is encrypted, so use it only on a network you trust. Pairing leaves a token for that computer in the app's private storage, never the code; Forget in Settings removes it.
 
 ## What stays on this phone
 

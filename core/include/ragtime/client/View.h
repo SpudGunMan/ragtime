@@ -6,6 +6,7 @@
 #ifndef RAGTIME_CLIENT_VIEW_H
 #define RAGTIME_CLIENT_VIEW_H
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -58,6 +59,9 @@ struct Engines
     const std::vector<session::Message>& sessionFileLines;
     bool autoWaiting = false;
     const Rig* rig = nullptr;
+    // The hot frequencies' file as it stands (radio::parseHotFrequencies),
+    // where there is a rig to take to one: the snapshot's "hot" member.
+    const std::string* hot = nullptr;
 };
 
 // The whole snapshot, one JSON object (docs/ANDROID.md): the link, both
@@ -65,8 +69,25 @@ struct Engines
 // there is one.
 std::string snapshot(const Engines& e, uint64_t now);
 std::string rigSnapshot(const Rig& rig);
+// "hot": the list read (entries, and the lines skipped), and the file's own
+// text, for the phone to edit and send back whole (hot-list).
+std::string hotSnapshot(const std::string& text);
 std::string fileSnapshot(const Engines& e, uint64_t now);
 std::string gearSnapshot(const gearbox::Gearshift& gearshift, bool autoWaiting);
+
+// The longest hot frequency list a phone is given or may send back.
+constexpr size_t MAX_HOT_LIST_BYTES = 32 * 1024;
+
+// What qsy asks for: the dial in Hz ("7110000"), and after it, if the pick
+// names one, the bandwidth as the hot frequencies' file has it ("7110000
+// 500", "7110000 wide"), which sets the 500 Hz switch. Nothing when it is
+// neither, or outside 100 kHz to 500 MHz.
+struct QsyAsk
+{
+    uint64_t hz = 0;
+    std::optional<bool> narrow;
+};
+std::optional<QsyAsk> qsyAsk(const std::string& value);
 
 // A live picture's bytes as they stand: "s:ID" one in the ragchew, "b:ID"
 // one on D2G. Empty for any other key.

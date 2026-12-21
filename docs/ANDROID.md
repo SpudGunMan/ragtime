@@ -29,11 +29,12 @@ Building and testing are in [android/README.md](../android/README.md).
 - Voice messages, recorded, sent and played, coded with sotto.
 - Demo mode: simulated stations, to try it with no modem.
 - The desktop seat: a second screen for a desktop Ragtime at the shack,
-  over the LAN.
+  over the LAN, with its rig's dial and its hot frequencies to pick from.
 
 Not yet: a voice clip playing while it arrives (it plays once whole),
 reactions, editing a
-line already sent, refusing a call, the dial and rig control, the Ear,
+line already sent, refusing a call, a dial and rig control of its own
+(only a desktop's, from its seat), the Ear,
 Globus and Recent work. The app's Hello says what it takes (text,
 status, seals, pings and files), so other stations send it nothing it
 cannot show.
@@ -49,7 +50,8 @@ What each build brought is in
 - **Conversations:** Broadcast and the active ragchew, with their history,
   the entry line, pictures and files, and Leave.
 - **Field desk:** the same conversation in a denser layout, with the
-  mode, the channel's state, the gear and the bandwidth always in sight.
+  mode, the channel's state, the gear, the bandwidth and, at a desktop's
+  seat, the dial always in sight.
 - **Files:** transfers under way, repairs, kept parts and finished files.
 
 The views share one connection, one ragchew, the same history and
@@ -129,23 +131,44 @@ uploads go to. Its actions are Raggety's (`broadcast`, `session`, `call`,
 `leave`, `abort`, `pause`, `narrow`, `checkin`, the `gear` ones, the file
 ones and the uploads' sends), done as the window's own buttons do them
 but with no box asking: whoever acts is at the desk. A desktop has a rig,
-so it adds four: `qsy` (the dial in Hz, set as a hot frequency is,
-never while transmitting; with Settings > Station's QSY offer on, a QSY
+so it adds five: `qsy` (the dial in Hz, set as a hot frequency is,
+never while transmitting, and after it, if the pick names a bandwidth,
+`500` or `wide` for the 500 Hz switch: `7110000 500`; with Settings >
+Station's QSY offer on, a QSY
 goes on the old frequency first and the rig changes once it has gone, as
-PROTOCOL.md's "Status" has it), `atu-tune` (the rig's antenna tuner, as the
+PROTOCOL.md's "Status" has it), `hot-list` (the hot frequencies' file,
+whole, at most 32 KB), `atu-tune` (the rig's antenna tuner, as the
 Tune button by the Ear starts it), `auto-alc` (`true` or `false`, as the
 connection bar's box) and `clear-trip` (Settings > Clear the SWR trip,
 with no question). Its snapshot adds `rig`: `dial` (Hz, 0 when not read)
 and `band`, `canTune`, `hasTuner` and `tunerRefusal` (why `atu-tune`
 won't go now, or ""), `receiveOnly` and `receiveOnlyWhy`, `swrTripped`
 and `swrTrip`, `swr` (the last burst's peak, or null), `autoAlc` and
-`txLevel` (data2g-host's TXPOWER in dB, or null). Raggety on its own has
-no `rig`. A `checkin` while receive only waits Queued, as Request roll
+`txLevel` (data2g-host's TXPOWER in dB, or null), and `hot`: `entries`
+(each `hz`, `band`, `width`: `500 Hz`, `wide` or "", and `note`),
+`problems` (the lines skipped) and `text`, the file as it stands. A list
+the desktop can't read, over 32 KB or not UTF-8 gives no `hot`. Raggety
+on its own has neither. A `checkin` while receive only waits Queued, as Request roll
 call does. Seated at a desktop whose rig has a tuner, the Field desk shows
 Antenna tuner with Tune (`atu-tune`), greyed with the reason while the
 desktop won't start it, and while the desktop's SWR trip holds sending,
 SWR trip with the reason and Clear (`clear-trip`), which asks first on the
 phone, as the desktop's menu does (`Rig.kt` reads the member).
+
+**Changing frequency.** Seated, the Field desk shows the desktop's dial
+(`Dial.kt`). A tap opens the desktop's own hot frequencies, the list its
+dial drops down: a tap on one goes there, with its bandwidth. Another
+frequency can be typed, in MHz, or in kHz or Hz where the number is too
+big to be MHz. Add puts the frequency the rig is on at the end of the
+list, with the bandwidth in use. Edit in text editor hands a copy of the
+file to whichever editor on the phone takes plain text (`ACTION_EDIT`,
+through a `FileProvider` that lends that one file and nothing else); save
+it there and come back, and it goes to the desktop. Edit here is a plain
+editor of Raggety's own, which also opens when the phone has no text
+editor, when the list changed on the desktop meanwhile, or when an edit
+couldn't be saved, so an edit is never lost without a word. A Data2G
+modem has no command to change frequency, so Raggety on its own has no
+list.
 
 **The wire** (`client::Wire` in core, `SeatWire.kt` on the phone). TCP,
 one JSON object a line, UTF-8:

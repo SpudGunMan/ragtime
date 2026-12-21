@@ -3,14 +3,17 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <wx/button.h>
 #include <wx/ffile.h>
+#include <wx/file.h>
 #include <wx/filefn.h>
 #include <wx/filename.h>
+#include <wx/log.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/process.h>
@@ -20,6 +23,7 @@
 
 #include "DropMenu.h"
 #include "HostConnection.h"
+#include "ragtime/client/View.h"
 #include "ragtime/radio/Bands.h"
 #include "Language.h"
 
@@ -87,7 +91,8 @@ DialMenu::DialMenu(wxButton* button, std::string path, Rig rig)
     , path_(std::move(path))
     , rig_(std::move(rig))
 {
-    list_ = radio::parseHotFrequencies(radio::HOT_FREQUENCIES_SEED);
+    text_ = radio::HOT_FREQUENCIES_SEED;
+    list_ = radio::parseHotFrequencies(text_);
     load(true);
     button_->Bind(wxEVT_BUTTON, &DialMenu::onClick, this);
     button_->Bind(wxEVT_CONTEXT_MENU, &DialMenu::onContext, this);
@@ -110,7 +115,8 @@ void DialMenu::load(bool force)
         // Never written, or taken away: the seed list.
         if (fromFile_ || force)
         {
-            list_ = radio::parseHotFrequencies(radio::HOT_FREQUENCIES_SEED);
+            text_ = radio::HOT_FREQUENCIES_SEED;
+            list_ = radio::parseHotFrequencies(text_);
             fromFile_ = false;
             readProblem_.clear();
         }
@@ -135,6 +141,38 @@ void DialMenu::load(bool force)
     fromFile_ = true;
     readProblem_.clear();
     list_ = radio::parseHotFrequencies(text);
+    text_ = std::move(text);
+}
+
+std::optional<std::string> DialMenu::text() const
+{
+    if (!readProblem_.empty() || text_.size() > client::MAX_HOT_LIST_BYTES) return std::nullopt;
+    // Sent as JSON, and to come back whole: a file in another encoding
+    // would come back damaged.
+    if (!text_.empty() && utf8(text_).empty()) return std::nullopt;
+    return text_;
+}
+
+bool DialMenu::save(const std::string& text, std::string& why)
+{
+    if (text.size() > client::MAX_HOT_LIST_BYTES || text.find('\0') != std::string::npos)
+    {
+        why = "That is too long for a list of frequencies, or isn't text";
+        return false;
+    }
+    // Written beside the file and put in its place, so a failure leaves
+    // the old list whole; quietly, for the operator is at the phone.
+    wxLogNull quiet;
+    wxFileName file(utf8(path_));
+    file.Mkdir(wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+    wxTempFile out(file.GetFullPath());
+    if (!out.IsOpened() || !out.Write(text.data(), text.size()) || !out.Commit())
+    {
+        why = "Ragtime couldn't write " + path_;
+        return false;
+    }
+    load(true);
+    return true;
 }
 
 void DialMenu::poll()

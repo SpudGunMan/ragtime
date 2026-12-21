@@ -58,7 +58,9 @@ internal data class RadioSnapshot(
     val broadcast: List<ChatRow> = emptyList(), val session: List<ChatRow> = emptyList(), val stations: List<StationRow> = emptyList(),
     val files:List<TransferRow> = emptyList(),
     val gear: GearState = GearState(),
-    val rig: RigState? = null
+    val rig: RigState? = null,
+    /** The computer's hot frequencies, when Raggety sits at one that gives them. */
+    val hot: HotList? = null
 ) {
     companion object {
         fun parse(text: String): RadioSnapshot {
@@ -79,13 +81,14 @@ internal data class RadioSnapshot(
                         it.getBoolean("receive"),it.getBoolean("decline"),it.getBoolean("cancel"),it.getBoolean("resume"),it.getBoolean("forget"),it.getString("error"),
                         it.optBoolean("picture"),it.optBoolean("voice"))
                 } },
-                gear=GearState.parse(j.optJSONObject("gear")),rig=RigState.parse(j.optJSONObject("rig")))
+                gear=GearState.parse(j.optJSONObject("gear")),rig=RigState.parse(j.optJSONObject("rig")),hot=HotList.parse(j.optJSONObject("hot")))
         }
     }
 }
 
 internal class RadioModel(application: Application) : AndroidViewModel(application) {
-    companion object { private const val MAX_PICTURES=24; const val DRAFT_VOICE="\u0000draft"; private const val FIT_POLL_MS=500L }
+    companion object { private const val MAX_PICTURES=24; const val DRAFT_VOICE="\u0000draft"; private const val FIT_POLL_MS=500L
+        private const val HOT_LOOK_MS=400L; private const val HOT_LOOKS=10 }
     private val preferences = application.getSharedPreferences("radio", 0)
     var settings by mutableStateOf(HostSettings(preferences.getString("host", "")!!, preferences.getString("call", "")!!, preferences.getString("locator", "")!!, preferences.getInt("kiss",8100),preferences.getInt("command",8300),preferences.getBoolean("demo",false),
         preferences.getBoolean("desk",false),preferences.getString("deskHost","")!!,preferences.getInt("deskPort",SeatWire.DEFAULT_PORT)))
@@ -648,6 +651,68 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
         recorder?.stop();recorder=null
         if(playingVoice==DRAFT_VOICE)stopVoice()
         voiceSerial++;voiceDraft=null;voicePcm=null;voiceCoded=null
+    }
+    // The hot frequencies' list, edited here or in the phone's own text editor
+    // (Dial.kt), and sent back whole: it is the computer's file.
+    /** The list open in Raggety's own editor, or none. */
+    var hotDraft by mutableStateOf<HotDraft?>(null)
+        private set
+    // The text an editor outside was given, or gave last, and whose list it is.
+    private var hotGiven:String?=null
+    private var hotDesk=""
+    private var hotLooks=0
+    private fun deskNow()="${settings.deskHost}:${settings.deskPort}"
+    /** Hands a copy of the list to the phone's text editor; with none to open it, Raggety's own. */
+    fun editHotOutside(context:android.content.Context) {
+        val text=snapshot.hot?.text ?: return
+        try {
+            val file=HotFile.of(getApplication())
+            file.parentFile?.mkdirs()
+            file.writeText(text)
+            context.startActivity(HotFile.edit(context,file))
+            hotGiven=text;hotDesk=deskNow()
+        } catch(e:Exception) {
+            hotGiven=null
+            hotDraft=HotDraft(text,if(e is android.content.ActivityNotFoundException)"This phone has no app that edits text files. Edit the list here." else "The text editor could not be opened. Edit the list here.")
+        }
+    }
+    fun editHotHere() { hotDraft=HotDraft(snapshot.hot?.text ?: return) }
+    fun typeHot(text:String) { hotDraft=hotDraft?.copy(text=text) }
+    fun closeHot() { hotDraft=null }
+    /** Raggety is in front again: if the editor saved the list, it goes to the computer. */
+    fun hotReturned() {
+        if(hotGiven==null)return
+        main.removeCallbacks(hotLook)
+        hotLooks=0;hotSeen=null
+        main.post(hotLook)
+    }
+    private var hotSeen:String?=null
+    // An editor may still be writing as it goes out of sight, so the file is
+    // taken once two looks running find it the same; an empty one never is.
+    private val hotLook=object:Runnable { override fun run() {
+        val given=hotGiven ?: return
+        val text=runCatching { HotFile.of(getApplication()).readText() }.getOrNull() ?: return
+        val settled=text==hotSeen
+        hotSeen=text
+        if(settled&&text!=given&&text.isNotBlank()) { hotEdited(given,text);return }
+        if(++hotLooks<HOT_LOOKS)main.postDelayed(this,HOT_LOOK_MS)
+    } }
+    private fun hotEdited(given:String,text:String) {
+        hotGiven=text
+        val there=snapshot.hot?.text
+        when {
+            there==null -> hotDraft=HotDraft(text,"Your edit is here, but there is no computer to save it to. Connect, then Save.")
+            hotDesk!=deskNow() -> hotDraft=HotDraft(text,"You edited another computer's list. Save puts it in place of this one's.")
+            there!=given&&there!=text -> hotDraft=HotDraft(text,"The list changed on the computer while you were editing. Save puts yours in its place.")
+            else -> saveHot(text)
+        }
+    }
+    /** Puts text in place of the computer's list; if it can't go, it stays in Raggety's editor to try again. */
+    fun saveHot(text:String) {
+        hotDraft=hotDraft?.copy(text=text,saving=true)
+        action("hot-list",text) { ok->
+            hotDraft=if(ok)null else HotDraft(text,"The computer did not take the list. "+snapshot.error)
+        }
     }
     private fun step() {
         val current=seat ?: return

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 
 #include "Check.h"
@@ -94,6 +95,25 @@ int main()
         CHECK(json.find("\"dial\":14105000,\"band\":\"20 m\"") != std::string::npos);
         CHECK(json.find("\"swrTripped\":true,\"swrTrip\":\"SWR 3.4:1\",\"swr\":3.4,") != std::string::npos);
         CHECK(json.find("\"autoAlc\":true,\"txLevel\":-6.3}") != std::string::npos || json.find("\"txLevel\":-6.2}") != std::string::npos);
+    }
+    {
+        // The desktop's hot frequencies, read, and the text to edit.
+        CHECK_EQ(client::hotSnapshot("# mine\n7.110 500 # \"home\"\n14.110\n7 066\n"),
+                 std::string("{\"entries\":[{\"hz\":7110000,\"band\":\"40 m\",\"width\":\"500 Hz\",\"note\":\"\\\"home\\\"\"},"
+                             "{\"hz\":14110000,\"band\":\"20 m\",\"width\":\"\",\"note\":\"\"}],"
+                             "\"problems\":[\"line 4: \\\"7 066\\\": \\\"066\\\" is no bandwidth (500 or wide)\"],"
+                             "\"text\":\"# mine\\u000a7.110 500 # \\\"home\\\"\\u000a14.110\\u000a7 066\\u000a\"}"));
+        CHECK_EQ(client::hotSnapshot(""), std::string("{\"entries\":[],\"problems\":[],\"text\":\"\"}"));
+
+        // A pick from it: the dial in Hz, and its bandwidth if it names one.
+        const auto plain = client::qsyAsk("7110000");
+        CHECK(plain && plain->hz == 7110000 && !plain->narrow);
+        const auto narrow = client::qsyAsk("7110000 500 Hz");
+        CHECK(narrow && narrow->hz == 7110000 && narrow->narrow == std::optional<bool>(true));
+        const auto wide = client::qsyAsk("5346500 wide");
+        CHECK(wide && wide->hz == 5346500 && wide->narrow == std::optional<bool>(false));
+        for (const char* bad : {"", " ", "7.110", "-7110000", "7110000 ", "7110000 250", "7110000x", "99999", "500000001", "99999999999999999999"})
+            CHECK(!client::qsyAsk(bad));
     }
     {
         client::Station client("TESTA", "CN87", directory.string(), now + 1000, {"Ragtime test", true});

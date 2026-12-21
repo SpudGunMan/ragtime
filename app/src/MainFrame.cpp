@@ -5176,8 +5176,9 @@ std::string MainFrame::deskSnapshot(uint64_t now)
     if (const auto& last = rig_->meters().last()) rig.swr = last->swrPeak;
     rig.autoAlc = autoAlc_.enabled();
     rig.txLevelDb = link_.txPower();
+    const std::optional<std::string> hot = dialMenu_->text();
     return client::snapshot({link_, chat_, session_, stations_, sessionFiles_, broadcastFiles_, fileTraffic_, history_,
-                             gearshift_, sessionFileLines_, false, &rig},
+                             gearshift_, sessionFileLines_, false, &rig, hot ? &*hot : nullptr},
                             now);
 }
 
@@ -5261,20 +5262,11 @@ bool MainFrame::deskAction(const std::string& name, const std::string& value, ui
     }
     if (name == "qsy")
     {
-        // The dial in Hz, as the hot frequencies pick it: the radio stays
-        // the source of truth, and the snapshot's dial is what it reads back.
-        uint64_t hz = 0;
-        try
-        {
-            size_t used = 0;
-            hz = std::stoull(value, &used);
-            if (used != value.size()) hz = 0;
-        }
-        catch (const std::exception&)
-        {
-            hz = 0;
-        }
-        if (hz < 100000 || hz > 500000000) throw std::invalid_argument("qsy takes the dial in Hz, as 7110000");
+        // The dial in Hz, as the hot frequencies pick it, with the
+        // bandwidth of the one picked: the radio stays the source of
+        // truth, and the snapshot's dial is what it reads back.
+        const std::optional<client::QsyAsk> ask = client::qsyAsk(value);
+        if (!ask) throw std::invalid_argument("qsy takes the dial in Hz, as 7110000, and 500 or wide after it");
         if (!rig_->canTune())
         {
             error = "Ragtime can't change the rig's frequency now";
@@ -5284,7 +5276,14 @@ bool MainFrame::deskAction(const std::string& name, const std::string& value, ui
         // Settings > Station's QSY offer on, the QSY goes on this
         // frequency first and the rig tunes once it has gone. The phone
         // has no question to put, so the setting is its answer.
-        qsyTo(hz, std::nullopt, "desk", prefs_.askQsy);
+        qsyTo(ask->hz, ask->narrow, "desk", prefs_.askQsy);
+        return true;
+    }
+    if (name == "hot-list")
+    {
+        // The hot frequencies' file, edited on the phone and sent back whole.
+        if (!dialMenu_->save(value, error)) return false;
+        host_->recorder().note("Hot frequencies edited (desk)", now);
         return true;
     }
     if (name == "auto-alc")

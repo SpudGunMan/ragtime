@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What FileProvider can lend another app: only the copy of the hot frequencies given to a text editor (Dial.kt). -->
+<paths>
+    <files-path name="hot" path="hot/" />
+</paths>
