@@ -167,39 +167,6 @@ void testChannels()
     CHECK(protocol::rollCallTag("W1AW", 7) == protocol::rollCallTag("w1aw", 7));
 }
 
-void testRecord()
-{
-    protocol::Record r;
-    r.header.callsign = "W1AW";
-    r.header.seq = 5;
-    r.header.time = 1792627200;
-    protocol::RollCall roll;
-    roll.round = 0xBEEF;
-    roll.delayTenths = 30;
-    roll.channels = 40;
-    roll.in = {0x1234, protocol::rollCallHash("KC2G")};
-    r.body = roll;
-    std::vector<uint8_t> frame = protocol::encodeFrame({r});
-    CHECK(!frame.empty());
-    std::vector<protocol::Record> back;
-    CHECK(protocol::decodeFrame(frame, back));
-    CHECK_EQ(back.size(), (size_t)1);
-    const protocol::RollCall* got = back.empty() ? nullptr : back[0].as<protocol::RollCall>();
-    CHECK(got != nullptr);
-    if (got != nullptr)
-    {
-        CHECK_EQ(got->round, (uint16_t)0xBEEF);
-        CHECK_EQ(got->delayTenths, (uint8_t)30);
-        CHECK_EQ(got->channels, (uint8_t)40);
-        CHECK(got->in == roll.in);
-    }
-    CHECK_EQ(back[0].type(), (uint8_t)protocol::RecordType::RollCall);
-    // Round 0 is never sent.
-    roll.round = 0;
-    r.body = roll;
-    CHECK(protocol::encodeFrame({r}).empty());
-}
-
 //-------------------------------------------------------------------------
 // A roll call on the air
 //-------------------------------------------------------------------------
@@ -301,8 +268,9 @@ struct End
     // Ragtime asked; a test that wants a host saying so at once sets OK.
     std::string probeAnswer = "WRONG";
     // A host with Hand calls and WIDE Hands (Data2G 1.0.0-beta4), as its
-    // VERSION says; refuseCalls: it answers HAND CALL WRONG all the same.
-    bool calls = false;
+    // VERSION says (false: beta3's); refuseCalls: it answers HAND CALL
+    // WRONG all the same.
+    bool calls = true;
     bool refuseCalls = false;
 };
 
@@ -622,33 +590,28 @@ void testCheckInCallsTheRoll()
     CHECK(a.link.handsSeen());
     CHECK(a.chat.canCallRoll());
 
-    // A checks in again: a RollCall alone, one record in one frame, and a
-    // window over all 40.
+    // A checks in again: a Hand call, a burst with no frames, opening a
+    // window of 20 WIDE channels (a net of two).
     b.lines.clear();
     c.lines.clear();
     size_t keyedBefore = keyed.size();
     CHECK(a.chat.checkIn("", now));
     const Message* row = rollRow(a);
-    CHECK(row != nullptr && row->ours && row->rollChannels == 40);
+    CHECK(row != nullptr && row->ours && row->rollChannels == 20 && row->rollWide);
     CHECK(!a.chat.canCallRoll());   // one at a time
     settle(all);
     row = rollRow(a);
     CHECK(row != nullptr && row->roll == Message::Roll::Listening);
     CHECK(keyed.size() == keyedBefore + 1 && keyed.back().by == &a);
-    if (keyed.size() == keyedBefore + 1)
-    {
-        CHECK_EQ(keyed.back().frames, (size_t)1);
-        CHECK(keyed.back().types == std::vector<protocol::RecordType>{protocol::RecordType::RollCall});
-    }
-    bool listened = std::any_of(a.lines.begin(), a.lines.end(),
-                                [](const std::string& l) { return l.compare(0, 14, "HAND LISTEN 3.") == 0; });
-    CHECK(listened);
+    if (keyed.size() == keyedBefore + 1) CHECK_EQ(keyed.back().frames, (size_t)0);
+    CHECK(std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND CALL 3.", 0) == 0; }));
+    CHECK(std::none_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND LISTEN", 0) == 0; }));
     // B and C answered by themselves, each in its round's channel.
     CHECK(b.hand.has_value() && c.hand.has_value());
     if (b.hand && c.hand && row != nullptr)
     {
-        CHECK_EQ(b.hand->channel, protocol::rollCallChannel("KC2G", row->round, 40));
-        CHECK_EQ(c.hand->channel, protocol::rollCallChannel("G4XYZ", row->round, 8));
+        CHECK_EQ(b.hand->channel, protocol::rollCallChannel("KC2G", row->round, 20));
+        CHECK_EQ(c.hand->channel, protocol::rollCallChannel("G4XYZ", row->round, 4));
         CHECK_EQ(b.hand->tag, protocol::rollCallTag("W1AW", row->round));
     }
     bool collide = b.hand && c.hand && b.hand->channel == c.hand->channel;
@@ -696,10 +659,9 @@ void testCheckInCallsTheRoll()
     CHECK(row != nullptr && row->roll == Message::Roll::Done);
 }
 
-// A roll call by Hand call (Data2G PRs #506 and #521): every station's
-// host takes calls and its Hello says so, so the roll goes as a call with
-// WIDE Hands in a small net; one that can't hear calls, or a host that
-// refuses the call, sends it as a record instead.
+// A roll call by Hand call (Data2G PRs #506 and #521), with WIDE Hands in
+// a small net. A host that refuses the call: that round doesn't go, and
+// the next may. A host that makes no calls calls no roll.
 void testRollByCall()
 {
     End a("W1AW", "FN31pr", 9.0);
@@ -714,23 +676,21 @@ void testRollByCall()
     up(all);
     CHECK(a.link.takesCalls() && b.link.hearsCalls());
     CHECK_EQ(c.link.wideHandChannels(), 4);
-    // Nobody heard yet: a record.
-    CHECK(!a.chat.callsRoll(now));
-    CHECK_EQ(a.chat.whyNotByCall(now), std::string("no Ragtime heard in the last 30 minutes"));
+    // Nobody heard yet: a call all the same.
+    CHECK(a.chat.canCallRoll());
     // B and C chat, their Hellos saying their hosts hear calls.
     CHECK(!b.chat.send("Evening all", "", now).empty());
     settle(all);
     CHECK(!c.chat.send("GE from London", "", now).empty());
     settle(all);
-    CHECK(a.chat.callsRoll(now) && a.chat.rollCallWide(now));
-    CHECK(a.chat.whyNotByCall(now).empty());
+    CHECK(a.chat.canCallRoll() && a.chat.rollCallWide(now));
 
     a.lines.clear();
     b.lines.clear();
     size_t keyedBefore = keyed.size();
     CHECK(a.chat.checkIn("", now));
     const Message* row = rollRow(a);
-    CHECK(row != nullptr && row->rollByCall && row->rollWide && row->rollChannels == 20);
+    CHECK(row != nullptr && row->rollWide && row->rollChannels == 20);
     CHECK(row != nullptr && row->round != 0 && row->round <= 0xFFF);
     settle(all);
     row = rollRow(a);
@@ -763,58 +723,50 @@ void testRollByCall()
     CHECK(row != nullptr && row->roll == Message::Roll::Done);
     if (!collide) CHECK(hasHand(row, "KC2G") && hasHand(row, "G4XYZ"));
 
-    // A host that refuses the call: the same round goes as a record.
+    // A host that refuses the call: that round doesn't go, and nothing
+    // else does in its place.
     a.refuseCalls = true;
     a.lines.clear();
+    size_t keyedNow = keyed.size();
     CHECK(a.chat.checkIn("", now));
     settle(all);
     row = rollRow(a);
-    CHECK(row != nullptr && !row->rollByCall && row->roll == Message::Roll::Listening && row->rollChannels == 40);
+    CHECK(row != nullptr && row->state == Message::State::NotSent && row->roll == Message::Roll::Done);
+    if (row != nullptr) CHECK(row->answerWhy == "data2g-host refused the Hand call");
     CHECK(std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND CALL", 0) == 0; }));
-    CHECK(std::any_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND LISTEN", 0) == 0; }));
-    CHECK(keyed.back().by == &a && keyed.back().has(protocol::RecordType::RollCall));
-    CHECK(b.hand && !b.hand->wide);
-    raiseHands(all);
-    settle(all, 2);
-    CHECK(!a.link.takesCalls());
-    CHECK_EQ(a.chat.whyNotByCall(now), std::string("the host answered a HAND CALL with WRONG"));
+    CHECK(std::none_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND LISTEN", 0) == 0; }));
+    CHECK_EQ(keyed.size(), keyedNow);
+    // The next round tries again.
+    a.refuseCalls = false;
+    CHECK(a.chat.canCallRoll());
 }
 
-// One station whose host can't hear calls keeps the roll a record.
-void testRollByRecordForOldHosts()
+// A host before Data2G 1.0.0-beta4 makes no Hand calls, so it calls no
+// roll: a plain check-in with a row that says why.
+void testNoCallsNoRoll()
 {
     End a("W1AW", "FN31pr", 9.0);
-    End b("KC2G", "FN20", -6.0);
     End d("K1A", "FN42", 0.0);
-    std::vector<End*> all{&a, &b, &d};
+    std::vector<End*> all{&a, &d};
     for (End* e : all) e->probeAnswer = "OK";
-    a.calls = true;
-    b.calls = true;
+    d.calls = false;
     up(all);
-    CHECK(!b.chat.send("Evening all", "", now).empty());
+    CHECK(!d.chat.canCallRoll());
+    CHECK(d.chat.whyNoRollCall().find("makes no Hand calls: roll calls need Data2G 1.0.0-beta4") != std::string::npos);
+    CHECK(d.chat.checkIn("", now));
     settle(all);
-    CHECK(a.chat.callsRoll(now));
-    CHECK(!d.chat.send("Hello from K1A", "", now).empty());
-    settle(all);
-    CHECK(!a.chat.callsRoll(now));
-    CHECK_EQ(a.chat.whyNotByCall(now), std::string("Hello without \"hears calls\" from K1A"));
-    // D's host is too old to take calls, as its version says.
-    CHECK_EQ(d.chat.whyNotByCall(now),
-             std::string("the host says \"Data2G 1.0.0-beta3\", older than Data2G 1.0.0-beta4"));
-    a.lines.clear();
+    const Message* row = rollRow(d);
+    CHECK(row != nullptr && row->roll == Message::Roll::NoWindow);
+    CHECK(std::none_of(d.lines.begin(), d.lines.end(), [](const std::string& l) { return l.rfind("HAND", 0) == 0 && l != "HAND CANCEL"; }));
+    // Nor does its host hear A's call (no compatibility kept): D raises
+    // no Hand, and A's round ends empty.
     CHECK(a.chat.checkIn("", now));
     settle(all);
-    const Message* row = rollRow(a);
-    CHECK(row != nullptr && !row->rollByCall && row->roll == Message::Roll::Listening);
-    CHECK(std::none_of(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND CALL", 0) == 0; }));
-    CHECK(b.hand && d.hand);
+    CHECK(!d.hand.has_value());
     raiseHands(all);
     settle(all, 2);
-    // Half an hour on without D: calls again.
-    now += broadcast::CALL_NET_MS + 1000;
-    CHECK(!b.chat.send("Still here", "", now).empty());
-    settle(all);
-    CHECK(a.chat.callsRoll(now));
+    row = rollRow(a);
+    CHECK(row != nullptr && row->roll == Message::Roll::Done && row->hands.empty());
 }
 
 void testWhoStaysQuiet()
@@ -1010,7 +962,7 @@ void testRollCallBeforeAnyBurst()
     CHECK(a.chat.checkIn("", now));
     settle(all);
     const Message* row = rollRow(a);
-    CHECK(row != nullptr && row->rollChannels == 40 && row->roll == Message::Roll::Listening);
+    CHECK(row != nullptr && row->rollChannels == 20 && row->roll == Message::Roll::Listening);
     CHECK(b.hand.has_value());
     raiseHands(all);
     settle(all, 2);
@@ -1085,41 +1037,37 @@ void testNoRollCallFromARagchew()
     CHECK(row != nullptr && row->roll == Message::Roll::NoWindow && row->answerWhy.find("ragchew") != std::string::npos);
 }
 
-// The host gives an armed window up after 30 s while the check-in waits
-// (data2g-host v0.5.1): Ragtime arms it again, and the round goes on.
-void testWindowArmedAgain()
+// A Hand call the host couldn't send in 30 s (the channel busy) never
+// went: HAND END EXPIRED, and the row says it didn't go. The next goes.
+void testCallThatNeverWent()
 {
     End a("W1AW", "FN31", 9.0);
     End b("KC2G", "FN20", -6.0);
     std::vector<End*> all{&a, &b};
     up(all);
-    b.chat.checkIn("", now);
-    settle(all);
-    a.chat.send("Evening all", "", now);
+    b.chat.send("Evening all", "", now);
     settle(all);
 
     a.holdBursts = true;
     a.lines.clear();
     CHECK(a.chat.checkIn("", now));
     settle(all);
-    auto listens = [&]() {
-        return std::count_if(a.lines.begin(), a.lines.end(),
-                             [](const std::string& l) { return l.compare(0, 12, "HAND LISTEN ") == 0; });
-    };
-    CHECK_EQ(listens(), 1);
+    CHECK(std::count_if(a.lines.begin(), a.lines.end(), [](const std::string& l) { return l.rfind("HAND CALL ", 0) == 0; })
+          == 1);
     const Message* row = rollRow(a);
     CHECK(row != nullptr && row->roll == Message::Roll::Calling);
+    CHECK(!b.hand.has_value());
     now += 30500;
     a.window.reset();
-    a.say("HAND END\r");
+    a.say("HAND END EXPIRED\r");
     settle(all);
-    // Armed again, with the same frame named; the row still waits.
-    CHECK_EQ(listens(), 2);
-    CHECK(a.window.has_value());
     row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Calling);
+    CHECK(row != nullptr && row->state == Message::State::NotSent && row->roll == Message::Roll::Done);
+    if (row != nullptr) CHECK_EQ(rollCallLine(*row), std::string("Your check-in and roll call didn't go"));
+    CHECK(a.chat.canCallRoll());
 
     a.holdBursts = false;
+    CHECK(a.chat.checkIn("", now));
     settle(all);
     row = rollRow(a);
     CHECK(row != nullptr && row->roll == Message::Roll::Listening);
@@ -1128,78 +1076,6 @@ void testWindowArmedAgain()
     settle(all, 2);
     row = rollRow(a);
     CHECK(row != nullptr && row->roll == Message::Roll::Done && hasHand(row, "KC2G"));
-}
-
-// A HAND END too soon after the check-in went, with nothing heard, is the
-// armed window giving up, not a round with no Hands: the row says so.
-void testWindowThatNeverOpened()
-{
-    End a("W1AW", "FN31", 9.0);
-    End b("KC2G", "FN20", -6.0);
-    std::vector<End*> all{&a, &b};
-    up(all);
-    b.chat.checkIn("", now);
-    settle(all);
-    a.chat.send("Evening all", "", now);
-    settle(all);
-
-    CHECK(a.chat.checkIn("", now));
-    settle(all);
-    const Message* row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Listening);
-    now += 1100;
-    a.window.reset();
-    a.say("HAND END\r");
-    settle(all, 2);
-    row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Lost);
-    if (row != nullptr)
-    {
-        CHECK(rollCallLine(*row).find("no window") != std::string::npos);
-    }
-    // Not still under way: the next one can go.
-    CHECK(a.chat.canCallRoll());
-
-    // A window armed again but refused: lost too.
-    a.holdBursts = true;
-    CHECK(a.chat.checkIn("", now));
-    settle(all);
-    now += 30500;
-    a.say("HAND END\r");
-    a.link.takeCommandOutput();     // the HAND LISTEN again, answered here
-    a.say("WRONG\r");
-    a.events();
-    row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Lost);
-    a.holdBursts = false;
-    settle(all);
-    row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Lost);
-
-    // A host with HAND END EXPIRED (Data2G #200) says so: armed again
-    // while the burst waits, and lost after it went, whenever it comes.
-    a.holdBursts = true;
-    a.lines.clear();
-    CHECK(a.chat.checkIn("", now));
-    settle(all);
-    now += 30500;
-    a.say("HAND END EXPIRED\r");
-    settle(all);
-    CHECK_EQ(std::count_if(a.lines.begin(), a.lines.end(),
-                           [](const std::string& l) { return l.compare(0, 12, "HAND LISTEN ") == 0; }),
-             2);
-    row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Calling);
-    a.holdBursts = false;
-    settle(all);
-    row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Listening);
-    now += 20000;
-    a.window.reset();
-    a.say("HAND END EXPIRED\r");
-    settle(all, 2);
-    row = rollRow(a);
-    CHECK(row != nullptr && row->roll == Message::Roll::Lost);
 }
 
 } // namespace
@@ -1735,7 +1611,6 @@ int main()
     testSquares();
     testHandPayload();
     testChannels();
-    testRecord();
     testCheckInCallsTheRoll();
     testWhoStaysQuiet();
     testDialOnTheLine();
@@ -1745,8 +1620,7 @@ int main()
     testRollCallBeforeAnyBurst();
     testChatWaitsForHands();
     testNoRollCallFromARagchew();
-    testWindowArmedAgain();
-    testWindowThatNeverOpened();
+    testCallThatNeverWent();
     testRepairHandPayload();
     testRepairsByHand();
     testRepairsByHandOnTheFloor();
@@ -1755,7 +1629,7 @@ int main()
     testHandWindowOutlastsListening();
     testRequestWaitsForHands();
     testRollByCall();
-    testRollByRecordForOldHosts();
+    testNoCallsNoRoll();
     testSecondRoundByCall();
     return ragtime_test::finish();
 }

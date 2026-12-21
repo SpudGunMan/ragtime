@@ -515,6 +515,10 @@ void testChatWindow()
     host.takeCommandOutput();
     host.takeEvents();
     CHECK(host.handsSeen());
+    // A host that makes Hand calls, as a roll call needs.
+    std::string version = "VERSION Data2G 1.0.0-beta4\r";
+    host.commandBytes(version.data(), version.size(), now);
+    host.takeEvents();
     broadcast::BroadcastChat chat(host);
     broadcast::BroadcastChat::Settings s;
     s.callsign = "AG7EW";

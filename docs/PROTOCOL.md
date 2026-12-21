@@ -157,7 +157,7 @@ length.
 | --- | --- | --- | --- |
 | `0x01` | Hello | version, flags, takes, [locator, [software, [apps]]] | no |
 | `0x02` | Status | state, [partner or frequency, width] | no |
-| `0x03` | RollCall | round, delay, channels, count, in | no |
+| `0x03` | (retired: RollCall, Ragtime 0.4 to 0.6) | | no |
 | `0x10` | Text | flags, [to], text | **yes** |
 | `0x11` | Ack | to, item | no |
 | `0x12` | Ping | to, number, mode | no |
@@ -199,20 +199,10 @@ frame as a check-in.
 A station never offers a file to one whose Hello lacks bit 2 of takes;
 the file ends Not taken.
 
-**RollCall** (`0x03`) asks every Ragtime that hears it to check in by
-Hand (Roll calls, below). It goes alone in its frame; Ragtime 0.4 and
-earlier sent it beside the sender's Hello.
-
-| Field | Bytes | Meaning |
-| --- | --- | --- |
-| round | 2 | The sender's own number for this roll call, never 0 |
-| delay | 1 | Tenths of a second from the burst's end to the Hands: 30 (3.0 s), never 0 |
-| channels | 1 | The window's channels: the first so many, 8, 20 or 40 |
-| count | 1 | How many follow, at most 64 |
-| in | 2 each | The 16-bit roll call hash of each station already in. Ragtime sends none and ignores any since 2026-11-15 (Roll calls) |
-
-A later version may add fields after them; a reader skips what it
-doesn't know.
+`0x03` was the RollCall record of Ragtime 0.4 to 0.6, which called the
+roll before Data2G had Hand calls. Roll calls now go only by Hand call
+(Roll calls, below), and a RollCall heard is skipped as a type unknown;
+`0x03` is not to be reused.
 
 **Status** (`0x02`): state, 1 byte (0 QRV, available; 1 QRL, in a
 session; 2 QRT, closing down; 3 QSY, moving to another frequency), then
@@ -700,55 +690,50 @@ into the window that burst's sender opened, so a station can't check in
 by Hand on its own: it answers someone's roll call.
 
 - **Calling.** Request roll call (Station > Request roll call, Ctrl+I)
-  sends a RollCall alone (19 bytes with a five-letter call, one codeword
-  in most modes), with a window over all our Hand channels (40,
-  or 8 with the 500 Hz setting) `delay` after its burst, armed with
-  `HAND LISTEN` before the burst can go. The tag that seeds the Hands'
-  CRC is byte 4 of SHA-256 over net control's callsign, a zero byte and
-  the round, big-endian, so a Hand can't be credited to another
-  station's roll call. A check-in goes as a plain Hello, with no RollCall
-  (and a row in the Broadcast tab that says why), until the host has
-  shown it does Hands (an OK to `HAND CANCEL` as the link comes up, or
-  a REF for any burst; docs/DATA2G.md, "Hands"), while
-  a roll call of ours is still under way, and from a ragchew: Data2G
-  keeps a session's bursts going through a Hand window, ours and the
-  partner's, and they land over the Hands. The host keeps one window at
-  a time, so a roll call called while our last window (a seal round's)
-  is open waits for that window's `HAND END` before it arms its own and
-  goes.
-- **By Hand call.** Where the net can hear one, the roll goes as a Hand
-  call (Data2G PR #506; docs/DATA2G.md, "Hand calls") in place of the
-  RollCall: a burst of 3.24 to 6.44 s whose only job is to open the
-  window, where the record's one codeword takes 14.8 s at the floor.
-  It goes when our host takes calls (its `VERSION` is 1.0.0-beta4 or
-  later, and it does Hands) and every Ragtime heard on D2G in the last
-  30 minutes said in its Hello that its host hears calls (flags bit 2),
-  with at least one heard: a station whose host can't hear a call would
-  miss the round. The call carries the tag, the delay, the channel count
-  and 16 bits of ours: the kind in the top 4 (0 for a roll call) and the
-  round in the low 12 (1 to 4095), so its round is 12 bits, not 16.
-  Its form is chosen by the weakest S/N heard in those 30 minutes: FAST
-  (3.24 s) from +3 dB, NORMAL (4.84 s) from -3 dB, DUP (6.44 s) below
-  that or with none known. A host that answers the call WRONG sends the
-  same round as a RollCall record at once, and takes no more calls until
-  the link comes up again.
-- **WIDE Hands.** A roll call by call asks for WIDE Hands (Data2G PR
+  sends a Hand call (Data2G PR #506; docs/DATA2G.md, "Hand calls"): a
+  burst of 3.24 to 6.44 s whose only job is to open a window over our
+  Hand channels (40, or 8 with the 500 Hz setting; WIDE, below) `delay`
+  after it. Since 2026-12-21 (Jeff, for 1.0; no compatibility kept) this
+  is the only way: Ragtime 0.6 and earlier called the roll with a
+  RollCall record (`0x03`, now retired) and can neither hear a call nor
+  answer one. The call carries the tag, the delay, the channel count and
+  16 bits of ours: the kind in the top 4 (0 for a roll call) and the
+  round in the low 12 (1 to 4095). The tag that seeds the Hands' CRC is
+  byte 4 of SHA-256 over net control's callsign, a zero byte and the
+  round, big-endian, so a Hand can't be credited to another station's
+  roll call. Its form is chosen by the weakest S/N heard on D2G in the
+  last 30 minutes: FAST (3.24 s) from +3 dB, NORMAL (4.84 s) from -3 dB,
+  DUP (6.44 s) below that or with none known.
+- **When it can't.** A check-in goes as a plain Hello, with no call (and
+  a row in the Broadcast tab that says why), until the host has shown it
+  does Hands (an OK to `HAND CANCEL` as the link comes up, or a REF for
+  any burst; docs/DATA2G.md, "Hands") and said a `VERSION` of
+  1.0.0-beta4 or later; while a roll call of ours is still under way;
+  and from a ragchew: Data2G keeps a session's bursts going through a
+  Hand window, ours and the partner's, and they land over the Hands. The
+  host keeps one window at a time, so a roll call called while our last
+  window (a seal round's) is open waits for that window's `HAND END`
+  before it goes. A call the host answers WRONG doesn't go: the row says
+  so, and the host takes no more calls until the link comes up again.
+  Stations whose host is older than 1.0.0-beta4 (Hello flags bit 2 not
+  set) miss the round; the bit is still sent, and a seal's second round
+  goes by call only when every station heard has it (Seals).
+- **WIDE Hands.** A roll call asks for WIDE Hands (Data2G PR
   #521: 12.5 Hz tones, which ride fast fading the others don't) when 10
   or fewer Ragtimes were heard in the last 30 minutes and the 500 Hz
   setting is off: 20 channels in place of 40, so a bigger net keeps the
   others for fewer shared channels, and the 500 Hz setting gives WIDE
-  only 4. A RollCall record never asks for them.
-- **Answering.** A station that hears a RollCall, or a Hand call whose
-  kind is 0, answers with `HAND SEND` on the burst's reference, `delay`
+  only 4.
+- **Answering.** A station that hears a Hand call whose kind is 0
+  answers with `HAND SEND` on the burst's reference, `delay`
   after it (WIDE when the call asks for WIDE Hands, with the tag the call
   gives), unless it is in a ragchew,
   its operator has turned answering
   off (Settings > Station, on by default), it has answered that round
   already (heard twice), a Hand of its own for another roll call still
   waits to go (the host sends one at a time), or its host gave the frame
-  no reference. Nothing else holds it back (Jeff, 2026-11-15): not the
-  record's time, and not the `in` list; the host refuses a slot already
-  past.
+  no reference. Nothing else holds it back (Jeff, 2026-11-15); the host
+  refuses a slot already past.
 - **The channel** is the first 4 bytes of SHA-256 over the answering
   station's callsign, a zero byte and the round, big-endian, modulo the
   smaller of `channels` and its own channel count (WIDE: its WIDE
@@ -766,12 +751,8 @@ by Hand on its own: it answers someone's roll call.
   with takes `0x7F` (only a Ragtime that takes all of v0 sends Hands),
   its square kept only where no finer locator is known.
 - **Again.** A roll call may follow the last as soon as its window has
-  closed, and everyone answers every round (Jeff, 2026-11-15). Until
-  then `in` listed the 16-bit hash (the first 2 bytes of SHA-256 over
-  the callsign) of each station that had checked in by Hand within 10
-  minutes, to keep them quiet; Ragtime now sends it empty and ignores
-  one heard. The roll call's row has Request roll call again on its
-  menu.
+  closed, and everyone answers every round (Jeff, 2026-11-15). The roll
+  call's row has Request roll call again on its menu.
 
 **What a Hand says.** 63 bits, most significant first; Data2G ignores
 the top bit of its 16 hex digits:

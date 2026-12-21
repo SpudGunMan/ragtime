@@ -82,6 +82,12 @@ what and why.
   round and opens a Hand window; a resend round ends with a Hand call
   (`Seals::callRound`). Rides, waits, backoff and caps are in
   PROTOCOL.md "Seals and repair", the reasons in HOW_SEALS_WORK.md.
+- Roll calls go only by Hand call (Jeff, 2026-12-21, for 1.0; the
+  RollCall record `0x03` is retired and skipped): `BroadcastChat::callRoll`
+  picks the form by the weakest S/N and WIDE in a small net, a host with
+  no calls gets a plain check-in with a row saying why (`whyNoRollCall`),
+  and a call the host refuses doesn't go (`rollRefused`). Hello bit 2
+  ("hears calls") stays, for a seal's second round.
 - The station has one Hand window, shared by roll calls, seal rounds and
   plugins (`HostLink::windowBusy`). A window heard holds every burst of
   ours until it ends (`HostLink::holdForHands`), and none opens from a

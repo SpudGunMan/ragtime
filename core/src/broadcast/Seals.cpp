@@ -2020,10 +2020,6 @@ void Seals::onRecord(const protocol::Record& record, uint64_t nowMs)
     {
         heardRefusal(from, *refused, nowMs);
     }
-    else if (const protocol::RollCall* roll = record.as<protocol::RollCall>())
-    {
-        heardHandWindow(roll->delayTenths, nowMs);
-    }
     else if (const protocol::App* app = record.as<protocol::App>(); app != nullptr && app->hands)
     {
         // A plugin's window (never sealed, so never an item).
