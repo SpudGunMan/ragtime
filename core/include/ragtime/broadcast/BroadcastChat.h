@@ -318,7 +318,7 @@ public:
         std::string callsign;
         std::string locator;
         bool acceptsSessions = true;
-        std::string software;       // "Ragtime 0.1.0"
+        std::string software;       // "Ragtime 1.0.0"
         bool answerRollCalls = true;    // check in by Hand to the roll calls heard
         uint8_t takes = protocol::TAKES_ALL_V0; // adapters can advertise a smaller feature set
         std::vector<uint16_t> apps;     // the plugins running here, for the Hello (PROTOCOL.md, "Apps")
@@ -765,6 +765,7 @@ private:
     std::vector<std::string> handNotes_;
     std::set<std::string> calls_;                   // every call heard on the group
     std::map<std::string, uint64_t> newerNotedMs_;  // when each station's NEWER note last went in the tab
+    std::string oldHostNoted_;                      // the host version last noted as too old
     std::set<uint64_t> armed_;                      // bursts whose window the host took
     CallFinder callFinder_;
     uint64_t dialHz_ = 0;                           // setDial's, 0 when not known

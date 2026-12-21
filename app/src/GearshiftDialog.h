@@ -55,7 +55,6 @@ public:
 private:
     void refresh();
     void changed();
-    void loadFile();
     void onGearSelected(wxListEvent& event);
 
     ragtime::gearbox::Gearshift& shift_;
@@ -77,7 +76,6 @@ private:
     wxChoice* anyMode_ = nullptr;
     std::vector<std::string> anyModes_;  // anyMode_'s modes, by row
     wxStaticText* source_ = nullptr;
-    wxButton* load_ = nullptr;  // hidden while data2g-host gives thresholds
 };
 
 #endif

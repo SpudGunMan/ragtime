@@ -130,6 +130,8 @@ public:
             PlainKiss,          // the host answered BCAST OPEN with WRONG: no
                                 // Data2G groups there (another KISS modem), so
                                 // broadcasts go as plain KISS on port 0
+            HostTooOld,         // text: its version, an older data2g-host than Ragtime
+                                // needs (1.0.0, or its betas from beta4 on)
             ModesChanged,       // modes() has a new list
             Ptt,                // on
             Busy,               // on

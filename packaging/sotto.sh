@@ -1,7 +1,6 @@
 # The sotto vocoder Ragtime's voice messages are coded with: codec 2 is
 # sotto v3.8 (docs/PROTOCOL.md, "Voice"), 16 kHz speech with the 4-8 kHz
-# hiss band, and the same library plays codec 1 (v3.6's frames) at 8 kHz.
-# It also has sotto 1200, 600 and 400 with the hiss band, float, both
+# hiss band. It also has sotto 1200, 600 and 400 with the hiss band, float, both
 # ways (sotto_lr_enc16 / _dec16, sotto_vlr_enc16 / _dec16): codecs 3, 4
 # and 5. From 8a8c677 the low rates' pitch fixes (an onset's voiced pitch,
 # outliers left out of the 600/400 pitch line), encoder only; from
@@ -17,7 +16,7 @@
 # bit for bit, and the library needs only libm, so no libcodec2 ships.
 # The same frame layout throughout, so clips sent with any earlier pin
 # play the same: every decoder here gives sound bit-identical to aa44cdb's
-# for the same frames, codec 1's included.
+# for the same frames.
 # Ragtime needs a library whose sotto_format() says "sotto v3.8, shape
 # 9-9-8-8", so the variant is named here rather than left to sotto's
 # Makefile. From this commit sotto's generated C tables are committed, so

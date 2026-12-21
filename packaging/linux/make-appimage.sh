@@ -1,6 +1,6 @@
 #!/bin/bash -e
 #
-# Builds dist/Ragtime-<version>-beta-<hash>-x86_64.AppImage.
+# Builds dist/Ragtime-<version>-<hash>-x86_64.AppImage.
 #
 # By default it configures and builds a Release tree in build-appimage. Set
 # BUILD_DIR to package a tree you have already built (it must hold

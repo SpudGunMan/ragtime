@@ -766,6 +766,15 @@ void HostLink::onLine(const std::string& line, uint64_t nowMs)
         {
             if (!awaiting_.empty() && awaiting_.front().answer == VERSION_ASK) popAwaiting();
             hostVersion_ = c.text;
+            // Data2G 1.0 changed what goes on the air, so an older host is
+            // deaf to the net. Another modem's version is its own affair.
+            if (c.text.find("Data2G") != std::string::npos && !versionTakesCalls(c.text))
+            {
+                Event e;
+                e.type = Event::Type::HostTooOld;
+                e.text = c.text;
+                emit(e);
+            }
             break;
         }
         case Type::HandCalled:

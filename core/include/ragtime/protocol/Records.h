@@ -53,13 +53,11 @@ enum class RecordType : uint8_t
     FileAnnounce = 0x30,
     FilePiece = 0x31,
     Seal = 0x40,
-    // 0x41 was 0.1's RepairRequest, with lists of pieces; it is skipped
-    // now as a type unknown, so a 0.1 station still chats with us.
+    // 0x41 and 0x45 were the betas' (an early RepairRequest, and SealRound):
+    // retired, never to be used again.
     RepairRefused = 0x42,
     RepairRequest = 0x43,
     ItemParity = 0x44,
-    // 0x45 was Ragtime 0.4's SealRound, beside a Seal; the Seal carries its
-    // round itself now, and 0x45 is skipped as a type unknown.
     App = 0x50,
 };
 
@@ -84,8 +82,8 @@ enum Takes : uint8_t
     TAKES_SESSION_FILES = 0x04,     // FileOffer .. FileCancel
     TAKES_BROADCAST_FILES = 0x08,   // FileAnnounce, FilePiece
     TAKES_SEALS = 0x10,             // Seal, RepairRequest, RepairRefused, ItemParity
-    TAKES_PINGS = 0x20,             // Ping and Pong (Ragtime 0.2.0 on)
-    TAKES_REACTIONS = 0x40,         // Reaction (Ragtime 0.2.0 on)
+    TAKES_PINGS = 0x20,             // Ping and Pong
+    TAKES_REACTIONS = 0x40,         // Reaction
     TAKES_ALL_V0 = 0x7F,
 };
 
@@ -99,7 +97,7 @@ struct Hello
     bool hearsCalls = false;
     uint8_t takes = TAKES_ALL_V0;
     std::string locator;            // 4 or 6 characters, or empty
-    std::string software;           // "Ragtime 0.1.0", or empty
+    std::string software;           // "Ragtime 1.0.0", or empty
     // The plugins running here, by app number (docs/PROTOCOL.md, "Apps"),
     // at most MAX_HELLO_APPS; sent only when there is one.
     std::vector<uint16_t> apps;
@@ -204,11 +202,10 @@ constexpr uint8_t FILE_PLAIN = 0;
 constexpr uint8_t FILE_PICTURE = 1;
 // An inline picture coded with Cool-chic (docs/PICTURE_CODEC.md): shown
 // the same way once its network's weights have come, its latent grids
-// coarsest first. Ragtime 0.2 takes it as a plain file.
+// coarsest first.
 constexpr uint8_t FILE_COOLCHIC = 2;
 // A voice message: a .sot file, sotto's frames behind a small header
-// (ragtime/voice/Voice.h, docs/PROTOCOL.md "Voice"). Ragtime 0.2 takes it
-// as a plain file.
+// (ragtime/voice/Voice.h, docs/PROTOCOL.md "Voice").
 constexpr uint8_t FILE_VOICE = 3;
 inline bool isVoiceKind(uint8_t kind)
 {
@@ -308,7 +305,7 @@ using SealRoot = std::array<uint8_t, SEAL_ROOT_BYTES>;
 struct SealHands
 {
     uint8_t delayTenths = 30;
-    uint8_t channels = 40;
+    uint8_t channels = 40;          // as handWindowOf reads it (protocol/Hands.h)
 };
 
 // The sealed App records of one app among a seal's items: their places
@@ -476,7 +473,7 @@ struct AppHands
 {
     uint16_t round = 0;             // the sender's own number for it, never 0
     uint8_t delayTenths = 50;       // the Hands go this long after the burst ends, in 0.1 s
-    uint8_t channels = 40;          // the window's channels, the first so many (8, 20 or 40)
+    uint8_t channels = 40;          // the first so many (8, 20 or 40), as handWindowOf reads it
 };
 
 struct App

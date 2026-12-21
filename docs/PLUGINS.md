@@ -43,7 +43,7 @@ record (`0x50`) and the app number table.
 A first exchange, plugin lines marked `>`, Ragtime's `<`:
 
     > {"jsonrpc":"2.0","id":1,"method":"hello","params":{"api":1,"app":1,"name":"Radio Arcade","version":"0.9.0","max_data":224}}
-    < {"jsonrpc":"2.0","id":1,"result":{"api":1,"ragtime":"0.5.0","call":"AG7EW","locator":"CN85pm","max_data":{"broadcast":224,"session":224}}}
+    < {"jsonrpc":"2.0","id":1,"result":{"api":1,"ragtime":"1.0.0","call":"AG7EW","locator":"CN85pm","max_data":{"broadcast":224,"session":224}}}
     < {"jsonrpc":"2.0","method":"transport","params":{"host":"up","broadcast":{"ready":true,"mode":"n10-r1/2"},"session":{"up":false},"budget":{"seconds_left":60.0,"limit_s":60.0,"used_s":0.0,"window_s":600,"next_refill_s":0.0,"full_refill_s":0.0,"override_remaining_s":0.0}}}
     > {"jsonrpc":"2.0","id":2,"method":"send","params":{"path":"broadcast","to":"K7ABC","data":"AQIDBAUGBwgJ","notice":"invites K7ABC to tic-tac-toe","start":true}}
     < {"jsonrpc":"2.0","id":2,"result":{"id":17,"state":"accepted"}}
@@ -372,7 +372,7 @@ time. Fewer channels suit a net with few stations (and a host on the
 | --- | --- | --- |
 | `round` | number | The window's round, for `hands.raise` |
 | `delay_s` | number | The Hands go this long after its burst |
-| `channels` | number | The window's channels |
+| `channels` | number | The window's channels (of the WIDE ones, in a window that asks for them) |
 | `can_raise` | boolean | Whether this station may answer it |
 | `raise_within_s` | number, when it can | Answer within this long of `heard`, or it is too late: the delay less a second |
 | `why` | string, when it can't | `no_hands` (this plugin may not use Hands) or `no_reference` (the host gave its burst no Hand reference) |

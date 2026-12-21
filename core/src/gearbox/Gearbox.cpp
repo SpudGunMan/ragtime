@@ -272,22 +272,26 @@ void Gearshift::setPathSnr(std::optional<double> dB, std::size_t bursts, std::st
     snrFrom_ = pathSnr_ ? std::move(from) : std::string();
 }
 
-void Gearshift::setTable(SubmodeTable table)
-{
-    table_ = std::move(table);
-    rebuild();
-}
-
 void Gearshift::setHostModes(std::vector<HostMode> modes)
 {
-    hostModes_ = std::move(modes);
+    usable_ = SubmodeTable();
+    for (const HostMode& mode : modes)
+    {
+        if (!usable_.setFacts(mode.name, mode.widthHz, mode.bitsPerSecond))
+            continue;
+        for (Path path : ALL_PATHS)
+            usable_.setThreshold(mode.name, path, mode.threshold[static_cast<int>(path)]);
+    }
+    names_ = shortNames(usable_);
     rebuild();
 }
 
 bool Gearshift::hostThresholds() const
 {
-    return std::any_of(hostModes_.begin(), hostModes_.end(),
-                       [](const HostMode& mode) { return mode.hasThresholds; });
+    return std::any_of(usable_.modes().begin(), usable_.modes().end(), [](const Submode& mode) {
+        return std::any_of(ALL_PATHS.begin(), ALL_PATHS.end(),
+                           [&mode](Path path) { return mode.thresholdOn(path).has_value(); });
+    });
 }
 
 void Gearshift::setWidth(Width width)
@@ -373,24 +377,6 @@ void Gearshift::rebuild()
     // fastest gear no faster than it, so changing the width or path never
     // shifts up on its own.
     const std::optional<Gear> before = chosen();
-    SubmodeTable withHost = table_;
-    std::vector<std::string> offered;
-    for (const HostMode& mode : hostModes_)
-    {
-        if (isArqControlMode(mode.name))
-            continue;
-        offered.push_back(mode.name);
-        if (mode.widthHz > 0 && mode.bitsPerSecond > 0)
-            withHost.setFacts(mode.name, mode.widthHz, mode.bitsPerSecond);
-        for (Path path : ALL_PATHS)
-        {
-            const std::optional<double> dB = mode.threshold[static_cast<int>(path)];
-            if (dB || mode.hasThresholds)
-                withHost.setThreshold(mode.name, path, dB);
-        }
-    }
-    names_ = shortNames(withHost);
-    usable_ = withHost.offeredBy(offered);
     ladder_ = gearLadder(usable_, path_, widthCapHz(effectiveWidth()));
     for (Gear& gear : ladder_)
     {

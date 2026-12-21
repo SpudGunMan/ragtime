@@ -91,7 +91,7 @@ internal fun GearSheet(model: RadioModel, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall) }
             if(gear.ladder.isEmpty()) item {
                 Text(if(!state.ready) "Connect to see the gears."
-                     else "The modem gave no thresholds with its modes, so there are no gears to choose from: Raggety sends in the mode the modem is set to. Data2G gives thresholds from version 0.5.1.")
+                     else "The modem gave no thresholds with its modes, so there are no gears to choose from: Raggety sends in the mode the modem is set to.")
             } else {
                 item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {

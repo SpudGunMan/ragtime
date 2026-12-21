@@ -22,7 +22,7 @@ they were heard.
 
 - **The mode** is `DATA2G`. ADIF would file it as MODE `DYNAMIC`,
   SUBMODE `DATA2G` (Andrew Rodland, KC2G), and PSKReporter takes the
-  submode. Ragtime is the software (`decoderSoftware`, "Ragtime 0.5.0"),
+  submode. Ragtime is the software (`decoderSoftware`, "Ragtime 1.0.0"),
   as fldigi names itself and not its modes.
 - **The frequency** is the middle of the burst on the air. data2g-host
   doesn't know the dial, so it comes from the rig, through rigctld or

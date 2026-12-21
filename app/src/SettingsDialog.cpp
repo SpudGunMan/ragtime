@@ -365,7 +365,8 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     askQsy_ = new wxCheckBox(box, wxID_ANY, _("Offer to send a QSY when I pick a frequency"));
     askQsy_->SetValue(prefs.askQsy);
     askQsy_->SetToolTip(_("Picking a frequency from the dial's list, or Custom..., asks whether to tell the net where "
-                        "you are going. The QSY goes on the old frequency, and the rig tunes once it has gone."));
+                        "you are going. The QSY goes on the old frequency, and the rig changes frequency once it has "
+                        "gone."));
     broadcast->Add(askQsy_, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
     notifyBroadcast_ = new wxCheckBox(box, wxID_ANY, _("A notification for each message heard on D2G"));
     notifyBroadcast_->SetValue(prefs.notifyBroadcast);
@@ -500,8 +501,8 @@ wxWindow* SettingsDialog::rigPage(wxNotebook* book, const StationPrefs& prefs)
                                wxDefaultSize, wxRB_GROUP);
     useRigctld_ = new wxRadioButton(page, wxID_ANY, _("Read the dial from rigctld, already running"));
     useRigctld_->SetToolTip(_("Once a second Ragtime asks rigctld the radio's frequency, and while data2g-host "
-                            "transmits the rig's ALC, SWR and power. It never keys the radio, and tunes it only "
-                            "when you pick a frequency on the dial, since rigctld is often shared (fldigi). "
+                            "transmits the rig's ALC, SWR and power. It never keys the radio, and changes its "
+                            "frequency only when you pick one on the dial, since rigctld is often shared (fldigi). "
                             "Ragtime never starts rigctld: you run it."));
     rigctldHost_ = new wxTextCtrl(page, wxID_ANY, utf8(r.rigctldHost), wxDefaultPosition, wxSize(FromDIP(120), -1));
     rigctldHost_->SetToolTip(_("The computer rigctld runs on"));

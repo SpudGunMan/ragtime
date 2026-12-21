@@ -1,6 +1,5 @@
 // The gearshift model. The figures here are placeholders made up to
-// exercise each rule, not Data2G's: whether Ragtime may carry Data2G's
-// thresholds file is still Jeff's call.
+// exercise each rule, not Data2G's.
 #include <cmath>
 #include <map>
 #include <optional>
@@ -21,40 +20,42 @@ namespace
 // below to be gears, and p-64qam is added as the top gear. Good, 2.4 kHz:
 // p-16qam-b is the fastest but too close to p-16qam, so it takes its place.
 // ack-fast and n4-ack-1 would win everything if they were allowed.
-const char* PLACEHOLDER_TABLE = R"({
-  "p-fsk-1":   {"hz": 500,  "mod": "8-FSK",  "rate": "1/3", "bps": 30,
-                "th": {"awgn": -12, "mpg": -3, "mpp": -7, "mpd": -8}},
-  "p-fsk-2":   {"hz": 500,  "mod": "16-FSK", "rate": "1/2", "bps": 40,
-                "th": {"awgn": -12, "mpg": -3, "mpp": -7, "mpd": -8}},
-  "p-fsk-3":   {"hz": 500,  "mod": "32-FSK", "rate": "1/2", "bps": 35,
-                "th": {"awgn": -11, "mpg": -2, "mpp": -6, "mpd": -7}},
-  "p-200":     {"hz": 200,  "mod": "QPSK",   "rate": "1/5", "bps": 20,
-                "th": {"awgn": -8, "mpg": 1, "mpp": -2, "mpd": 2}},
-  "p-qpsk-1":  {"hz": 1200, "mod": "QPSK",   "rate": "1/3", "bps": 70,
-                "th": {"awgn": -9, "mpg": 0, "mpp": -4, "mpd": -5}},
-  "p-qpsk-2":  {"hz": 1200, "mod": "QPSK",   "rate": "1/2", "bps": 100,
-                "th": {"awgn": -7, "mpg": 2, "mpp": -2, "mpd": -2}},
-  "polar-p1":   {"hz": 1200, "mod": "Specialty", "rate": "0.10", "bps": 150,
-                "th": {"awgn": -6, "mpg": null, "mpp": null, "mpd": null}},
-  "p-16qam":   {"hz": 2300, "mod": "QAM16",  "rate": "1/2", "bps": 400,
-                "th": {"awgn": 0, "mpg": 6, "mpp": 5, "mpd": 4}},
-  "p-16qam-b": {"hz": 2400, "mod": "QAM16",  "rate": "2/3", "bps": 450,
-                "th": {"awgn": null, "mpg": 8, "mpp": null, "mpd": null}},
-  "p-64qam":   {"hz": 2400, "mod": "QAM64",  "rate": "3/4", "bps": 600,
-                "th": {"awgn": 5, "mpg": null, "mpp": 12, "mpd": 11}},
-  "ack-fast":  {"hz": 2400, "mod": "Specialty", "rate": "0.2", "bps": 10000,
-                "th": {"awgn": -20, "mpg": -20, "mpp": -20, "mpd": -20}},
-  "n4-ack-1":  {"hz": 200,  "mod": "Specialty", "rate": "0.1", "bps": 5000,
-                "th": {"awgn": -20, "mpg": -20, "mpp": -20, "mpd": -20}}
-})";
+using Threshold = std::optional<double>;
+constexpr std::nullopt_t NEVER = std::nullopt;
+
+// Name, width, speed, and the S/N it needs on a Calm, Good, Poor and
+// Disturbed path, as MODES gives them.
+std::vector<HostMode> placeholderModes()
+{
+    return {
+        {"p-fsk-1", 500, 30, {-12.0, -3.0, -7.0, -8.0}},
+        {"p-fsk-2", 500, 40, {-12.0, -3.0, -7.0, -8.0}},
+        {"p-fsk-3", 500, 35, {-11.0, -2.0, -6.0, -7.0}},
+        {"p-200", 200, 20, {-8.0, 1.0, -2.0, 2.0}},
+        {"p-qpsk-1", 1200, 70, {-9.0, 0.0, -4.0, -5.0}},
+        {"p-qpsk-2", 1200, 100, {-7.0, 2.0, -2.0, -2.0}},
+        {"polar-p1", 1200, 150, {-6.0, NEVER, NEVER, NEVER}},
+        {"p-16qam", 2300, 400, {0.0, 6.0, 5.0, 4.0}},
+        {"p-16qam-b", 2400, 450, {NEVER, 8.0, NEVER, NEVER}},
+        {"p-64qam", 2400, 600, {5.0, NEVER, 12.0, 11.0}},
+        {"ack-fast", 2400, 10000, {-20.0, -20.0, -20.0, -20.0}},
+        {"n4-ack-1", 200, 5000, {-20.0, -20.0, -20.0, -20.0}},
+    };
+}
+
+SubmodeTable tableOf(const std::vector<HostMode>& modes)
+{
+    SubmodeTable table;
+    for (const HostMode& mode : modes)
+        if (table.setFacts(mode.name, mode.widthHz, mode.bitsPerSecond))
+            for (Path path : ALL_PATHS)
+                table.setThreshold(mode.name, path, mode.threshold[static_cast<int>(path)]);
+    return table;
+}
 
 SubmodeTable placeholderTable()
 {
-    SubmodeTable table;
-    std::string error;
-    CHECK(table.parseJson(PLACEHOLDER_TABLE, &error));
-    CHECK_EQ(error, std::string());
-    return table;
+    return tableOf(placeholderModes());
 }
 
 std::string names(const std::vector<Gear>& ladder)
@@ -73,9 +74,9 @@ std::string names(const std::vector<const Submode*>& modes)
     return out;
 }
 
-void testParsing()
+void testTable()
 {
-    const SubmodeTable table = placeholderTable();
+    SubmodeTable table = placeholderTable();
     CHECK_EQ(table.modes().size(), 10u);  // the ack- modes left out
     CHECK(table.find("ack-fast") == nullptr);
     CHECK(table.find("n4-ack-1") == nullptr);
@@ -86,121 +87,19 @@ void testParsing()
     {
         CHECK_EQ(polar->widthHz, 1200);
         CHECK(polar->modulation == Modulation::Polar);
-        CHECK_EQ(polar->rate, std::string("0.10"));
-        CHECK(polar->thresholdOn(Path::Calm) == std::optional<double>(-6.0));
+        CHECK(polar->thresholdOn(Path::Calm) == Threshold(-6.0));
         CHECK(!polar->thresholdOn(Path::Good));
     }
-    const Submode* fsk = table.find("p-fsk-3");
-    CHECK(fsk && fsk->modulation == Modulation::Fsk);
-    const Submode* qam = table.find("p-64qam");
-    CHECK(qam && qam->modulation == Modulation::Qam64);
-    CHECK(table.find("p-200") && table.find("p-200")->modulation == Modulation::Qpsk);
 
-    // Bad input says why and leaves the table alone.
-    SubmodeTable kept = placeholderTable();
-    std::string error;
-    CHECK(!kept.parseJson("{\"x\": {\"hz\": 500}}", &error));
-    CHECK(error.find("bps") != std::string::npos);
-    CHECK_EQ(kept.modes().size(), 10u);
-    CHECK(!kept.parseJson("{\"x\": {\"hz\": 500, \"bps\": 30,}}", &error));
-    CHECK(!kept.parseJson("[1, 2]", &error));
-    CHECK(!kept.parseJson("{} trailing", &error));
-    CHECK(!kept.parseJson("{\"x\": {\"hz\": 500, \"bps\": 30, \"th\": {\"awgn\": \"low\"}}}",
-                          &error));
-    CHECK(!kept.parseJson(std::string(200, '[') + std::string(200, ']'), &error));
-    CHECK(!kept.parseJson("", &error));
-    CHECK_EQ(kept.modes().size(), 10u);
+    CHECK(table.setThreshold("polar-p1", Path::Good, -1.0));
+    CHECK(table.find("polar-p1")->thresholdOn(Path::Good) == Threshold(-1.0));
+    CHECK(!table.setThreshold("ack-fast", Path::Good, -1.0));
+    CHECK(!table.add(Submode{"ack-1f", 1200, Modulation::Other, 222, {}}));
 
-    // Escapes, exponents and fields the gearbox doesn't use.
-    SubmodeTable odd;
-    CHECK(odd.parseJson("{\"caf\\u00e9-\\ud83c\\udfb5\": {\"hz\": 5e2, \"bps\": 3.25E1, "
-                        "\"lead\": [1, true, false, null], \"th\": {\"mpd\": -1.5e0}}}",
-                        &error));
-    const Submode* cafe = odd.find("caf\xC3\xA9-\xF0\x9F\x8E\xB5");
-    CHECK(cafe != nullptr);
-    if (cafe)
-    {
-        CHECK_EQ(cafe->widthHz, 500);
-        CHECK_EQ(cafe->bitsPerSecond, 32.5);
-        CHECK(cafe->modulation == Modulation::Other);
-        CHECK(cafe->thresholdOn(Path::Disturbed) == std::optional<double>(-1.5));
-        CHECK(!cafe->thresholdOn(Path::Calm));
-    }
-    CHECK(!odd.parseJson("{\"\\ud83c\": {\"hz\": 1, \"bps\": 1}}", &error));
-
-    // Thresholds from a MODES report, one at a time.
-    SubmodeTable live = placeholderTable();
-    CHECK(live.setThreshold("polar-p1", Path::Good, -1.0));
-    CHECK(live.find("polar-p1")->thresholdOn(Path::Good) == std::optional<double>(-1.0));
-    CHECK(!live.setThreshold("ack-fast", Path::Good, -1.0));
-    CHECK(!live.add(Submode{"ack-1f", 1200, Modulation::Other, "", 222, {}}));
-
-    // A mode the map doesn't know, from the host's MODES list.
-    CHECK(live.setFacts("w48-64l-r2/3", 2400, 6556.0));
-    CHECK(live.find("w48-64l-r2/3")->modulation == Modulation::Qam64);
-    CHECK(live.find("w48-64l-r2/3")->hasFacts());
-    CHECK(!live.setFacts("n10-ack-4f", 500, 55.0));
-
-    CHECK_EQ(placeholderTable().offeredBy({}).modes().size(), 10u);
-    CHECK_EQ(names(gearLadder(placeholderTable().offeredBy({"p-fsk-2", "p-qpsk-2", "nope"}),
-                              Path::Calm, 2400)),
-             std::string("p-fsk-2 p-qpsk-2"));
-}
-
-// data2g-host's own codes_data/mode_thresholds.json form: thresholds only,
-// 99 for never, widths and speeds from MODES or the map's file.
-void testHostForm()
-{
-    const char* hostFile = R"({
-      "_source": "placeholder figures",
-      "channels": ["awgn", "mpg", "mpp", "mpd"],
-      "modes": {
-        "p-fsk-2":     [-13.0, -4, -8, -9],
-        "p-polar":     [-5.5, -1, -2, 99],
-        "n4-qpsk-r1/3": [-10, 0.5, -1.5, 99.0],
-        "ack-4f":      [-20, -20, -20, -20]
-      }
-    })";
-
-    SubmodeTable table = placeholderTable();
-    std::string error;
-    CHECK(table.parseJson(hostFile, &error));
-    CHECK_EQ(error, std::string());
-    CHECK(table.find("ack-4f") == nullptr);
-    // Updated thresholds, the map's width and speed kept.
-    const Submode* fsk = table.find("p-fsk-2");
-    CHECK(fsk && fsk->thresholdOn(Path::Calm) == std::optional<double>(-13.0));
-    CHECK(fsk && fsk->widthHz == 500 && fsk->bitsPerSecond == 40.0);
-    // New modes have no width or speed yet, so they are never gears.
-    const Submode* narrow = table.find("n4-qpsk-r1/3");
-    CHECK(narrow != nullptr);
-    if (narrow)
-    {
-        CHECK(!narrow->hasFacts());
-        CHECK(narrow->modulation == Modulation::Qpsk);
-        CHECK(!narrow->thresholdOn(Path::Disturbed));
-        CHECK(narrow->thresholdOn(Path::Good) == std::optional<double>(0.5));
-    }
-    CHECK(table.find("p-polar") && table.find("p-polar")->modulation == Modulation::Other);
-    CHECK_EQ(names(gearLadder(table, Path::Calm, 200)), std::string("p-200"));
-    table.setFacts("n4-qpsk-r1/3", 200, 88.0);
-    CHECK_EQ(names(gearLadder(table, Path::Calm, 200)), std::string("n4-qpsk-r1/3"));
-
-    // Thresholds alone, from an empty table.
-    SubmodeTable bare;
-    CHECK(bare.parseJson(hostFile, &error));
-    CHECK_EQ(bare.modes().size(), 3u);
-    CHECK(gearLadder(bare, Path::Calm, 2400).empty());
-
-    CHECK(!bare.parseJson(R"({"channels": ["awgn"], "modes": {"x": [1, 2]}})", &error));
-    CHECK(error.find("x") != std::string::npos);
-    CHECK(!bare.parseJson(R"({"channels": "awgn", "modes": {}})", &error));
-    CHECK(!bare.parseJson(R"({"channels": ["awgn"], "modes": {"x": ["low"]}})", &error));
-    CHECK_EQ(bare.modes().size(), 3u);
-    // An unknown channel is skipped.
-    CHECK(bare.parseJson(R"({"channels": ["awgn", "hf9"], "modes": {"y-qpsk": [1, 2]}})",
-                         &error));
-    CHECK(bare.find("y-qpsk")->thresholdOn(Path::Calm) == std::optional<double>(1.0));
+    CHECK(table.setFacts("w48-64l-r2/3", 2400, 6556.0));
+    CHECK(table.find("w48-64l-r2/3")->modulation == Modulation::Qam64);
+    CHECK(table.find("w48-64l-r2/3")->hasFacts());
+    CHECK(!table.setFacts("n10-ack-4f", 500, 55.0));
 
     // Speeds from MODES airtimes: 116-byte codewords, 64 at most, 1.21 s
     // for one and 37.50 s for all.
@@ -209,12 +108,12 @@ void testHostForm()
     CHECK_EQ(payloadBitsPerSecond(0, 64, 1.21, 37.50), 0.0);
     CHECK_EQ(payloadBitsPerSecond(116, 64, 37.50, 1.21), 0.0);
 
-    CHECK(modulationOf("", "fsk16r25-r1/3") == Modulation::Fsk);
-    CHECK(modulationOf("Specialty", "polar-k96-f4") == Modulation::Polar);
-    CHECK(modulationOf("", "n10-256l-r3/4") == Modulation::Qam256);
-    CHECK(modulationOf("", "w48-16qam-r1/2") == Modulation::Qam16);
-    CHECK(modulationOf("QAM64", "anything") == Modulation::Qam64);
-    CHECK(modulationOf("OFDM", "qpsk-r1/2") == Modulation::Other);
+    CHECK(modulationOf("fsk16r25-r1/3") == Modulation::Fsk);
+    CHECK(modulationOf("polar-k96-f4") == Modulation::Polar);
+    CHECK(modulationOf("n10-256l-r3/4") == Modulation::Qam256);
+    CHECK(modulationOf("w48-16qam-r1/2") == Modulation::Qam16);
+    CHECK(modulationOf("n4-qpsk-r1/3") == Modulation::Qpsk);
+    CHECK(modulationOf("something-new") == Modulation::Other);
     CHECK_EQ(modulationColour(Modulation::Polar), 0xa16207u);
 }
 
@@ -338,22 +237,14 @@ void testNames()
 
     // Ties: the harder mode moves up a letter until its name is free. t-b
     // and t-a need the same S/N, so the slower t-a is the harder one.
-    const char* ties = R"({
-      "t-a":  {"hz": 200,  "mod": "QPSK", "rate": "1/2", "bps": 200,
-               "th": {"awgn": -5.0, "mpg": null, "mpp": null, "mpd": null}},
-      "t-b":  {"hz": 200,  "mod": "QPSK", "rate": "1/2", "bps": 220,
-               "th": {"awgn": -5.0, "mpg": null, "mpp": null, "mpd": null}},
-      "t-c":  {"hz": 500,  "mod": "QPSK", "rate": "1/2", "bps": 210,
-               "th": {"awgn": -4.5, "mpg": null, "mpp": null, "mpd": null}},
-      "t-d":  {"hz": 500,  "mod": "QPSK", "rate": "2/3", "bps": 190,
-               "th": {"awgn": -2.6, "mpg": null, "mpp": null, "mpd": null}},
-      "t-y":  {"hz": 2300, "mod": "QAM64", "rate": "3/4", "bps": 8000,
-               "th": {"awgn": 30, "mpg": null, "mpp": null, "mpd": null}},
-      "t-z":  {"hz": 2300, "mod": "QAM64", "rate": "4/5", "bps": 8100,
-               "th": {"awgn": 31, "mpg": null, "mpp": null, "mpd": null}}
-    })";
-    SubmodeTable table;
-    CHECK(table.parseJson(ties));
+    const SubmodeTable table = tableOf({
+        {"t-a", 200, 200, {-5.0, NEVER, NEVER, NEVER}},
+        {"t-b", 200, 220, {-5.0, NEVER, NEVER, NEVER}},
+        {"t-c", 500, 210, {-4.5, NEVER, NEVER, NEVER}},
+        {"t-d", 500, 190, {-2.6, NEVER, NEVER, NEVER}},
+        {"t-y", 2300, 8000, {30.0, NEVER, NEVER, NEVER}},
+        {"t-z", 2300, 8100, {31.0, NEVER, NEVER, NEVER}},
+    });
     const std::map<std::string, std::string> tied = shortNames(table);
     CHECK_EQ(tied.at("t-b"), std::string("G2C"));
     CHECK_EQ(tied.at("t-a"), std::string("H2C"));
@@ -375,7 +266,8 @@ void testGearshift()
     CHECK(!shift.current());
     CHECK(shift.ladder().empty());
 
-    shift.setTable(placeholderTable());
+    shift.setHostModes(placeholderModes());
+    CHECK(shift.hostThresholds());
     CHECK(shift.width() == Width::Hz2400);
     CHECK(shift.path() == Path::Calm);
     CHECK(!shift.isAuto());
@@ -423,39 +315,31 @@ void testGearshift()
     CHECK(!shift.suggestion());
     CHECK_EQ(shift.snrBursts(), 0u);
 
-    // Only what the host offers, with the host's own figures.
+    // The host's list again, other modes and figures in it.
     shift.selectGear(2);
-    HostMode fsk1{"p-fsk-1", 500, 31.0, {}, false};
-    HostMode qpsk1{"p-qpsk-1", 1200, 0.0, {}, false};  // no airtimes: the file's speed stands
-    HostMode qam16{"p-16qam", 2300, 390.0, {}, false};
-    qam16.threshold[static_cast<int>(Path::Calm)] = -1.0;
-    HostMode control{"n4-ack-1", 200, 5000.0, {}, false};
-    shift.setHostModes({fsk1, qpsk1, qam16, control});
+    shift.setHostModes({{"p-fsk-1", 500, 31, {-12.0, -3.0, -7.0, -8.0}},
+                        {"p-qpsk-1", 1200, 70, {-9.0, 0.0, -4.0, -5.0}},
+                        {"p-16qam", 2300, 390, {-1.0, NEVER, NEVER, NEVER}},
+                        {"p-new", 2300, 0, {-9.0, -9.0, -9.0, -9.0}},  // no speed: never a gear
+                        {"n4-ack-1", 200, 5000, {-20.0, -20.0, -20.0, -20.0}}});
     CHECK_EQ(names(shift.ladder()), std::string("p-fsk-1 p-qpsk-1 p-16qam"));
-    CHECK_EQ(shift.usable().modes().size(), 3u);
+    CHECK(shift.usable().find("n4-ack-1") == nullptr);
     CHECK_EQ(shift.current()->mode, std::string("p-qpsk-1"));
-    CHECK_EQ(shift.ladder()[0].bitsPerSecond, 31.0);
-    CHECK_EQ(shift.ladder()[1].bitsPerSecond, 70.0);
     CHECK_EQ(shift.ladder()[2].bitsPerSecond, 390.0);
     CHECK_EQ(shift.ladder()[2].threshold, -1.0);
-    // Names follow the host's figures, and cover modes it doesn't offer.
     CHECK_EQ(shift.ladder()[0].name, std::string("A31"));
     CHECK_EQ(shift.ladder()[2].name, std::string("J4C"));
-    CHECK_EQ(shift.shortName("p-fsk-2"), std::string("A40"));
-    // The table itself keeps the file's figures.
-    CHECK_EQ(shift.table().find("p-16qam")->bitsPerSecond, 400.0);
+    CHECK_EQ(shift.shortName("p-fsk-2"), std::string("p-fsk-2"));  // not offered now
+
+    // A modem that gives no thresholds, and one gone: no gears.
+    shift.setHostModes({{"kiss", 2300, 390, {}}});
     CHECK(!shift.hostThresholds());
-    // Thresholds in MODES (Data2G PR #186) win over the file's, "never"
-    // included.
-    HostMode given = qam16;
-    given.hasThresholds = true;
-    HostMode never = fsk1;
-    never.hasThresholds = true;
-    shift.setHostModes({given, never, qpsk1});
-    CHECK(shift.hostThresholds());
-    CHECK_EQ(names(shift.ladder()), std::string("p-qpsk-1 p-16qam"));
-    CHECK(!shift.usable().find("p-16qam")->thresholdOn(Path::Good));
+    CHECK(shift.ladder().empty());
+    CHECK(!shift.current());
     shift.setHostModes({});
+    CHECK(shift.ladder().empty());
+    CHECK(shift.usable().empty());
+    shift.setHostModes(placeholderModes());
     CHECK_EQ(shift.ladder().size(), 4u);
 
     // The 500 Hz switch caps the ladder but keeps the chosen width.
@@ -521,8 +405,7 @@ void testDial()
 int main()
 {
     testDial();
-    testParsing();
-    testHostForm();
+    testTable();
     testLadders();
     testAuto();
     testFormatting();

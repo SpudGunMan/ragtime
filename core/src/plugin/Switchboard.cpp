@@ -351,7 +351,8 @@ std::string Switchboard::raise(Link* link, const std::string& from, uint16_t rou
     if (t->ref < 0) return "no_reference";
     if (hand_) return "busy";
     if (call_.empty()) return "no_callsign";
-    int width = std::min(t->channels, air_.handChannels ? air_.handChannels() : 0);
+    const std::function<int()>& ours = t->wide ? air_.wideHandChannels : air_.handChannels;
+    int width = std::min(t->channels, ours ? ours() : 0);
     if (width <= 0 || !air_.raise) return "hands_unavailable";
     protocol::AppHand hand;
     hand.call = call_;
@@ -359,7 +360,7 @@ std::string Switchboard::raise(Link* link, const std::string& from, uint16_t rou
     uint64_t payload = protocol::packAppHand(hand);
     if (payload == 0) return "no_callsign";
     int c = protocol::appHandChannel(call_, app, round, width);
-    std::string why = air_.raise(t->ref, protocol::appHandTag(from, app, round), t->delayS, c, payload, nowMs);
+    std::string why = air_.raise(t->ref, protocol::appHandTag(from, app, round), t->delayS, c, payload, nowMs, t->wide);
     if (!why.empty()) return why;
     t->raised = true;
     channel = c;
@@ -485,7 +486,12 @@ void Switchboard::heard(Path path, const protocol::Record& record, uint32_t hear
         t.round = app->hands->round;
         t.ref = ref ? ref->id : -1;
         t.delayS = app->hands->delayTenths / 10.0;
-        t.channels = app->hands->channels;
+        // A window whose channels we can't read is one we can't answer.
+        if (std::optional<protocol::HandWindowChannels> window = protocol::handWindowOf(app->hands->channels))
+        {
+            t.channels = window->count;
+            t.wide = window->wide;
+        }
         t.heardMs = nowMs;
         bool again = std::any_of(theirs_.begin(), theirs_.end(), [&](const TheirWindow& o) {
             return o.from == t.from && o.app == t.app && o.round == t.round;
@@ -498,6 +504,7 @@ void Switchboard::heard(Path path, const protocol::Record& record, uint32_t hear
         hh.channels = t.channels;
         hh.raiseWithinS = std::max(0.0, t.delayS - RAISE_MARGIN_S);
         if (!ref) hh.cannot = "no_reference";
+        else if (t.channels <= 0) hh.cannot = "hands_unavailable";
         h.hands = hh;
     }
 

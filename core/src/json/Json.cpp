@@ -122,7 +122,7 @@ const Value* Value::member(const std::string& key) const
 namespace
 {
 
-// Deep enough for any thresholds file or plugin line, shallow enough
+// Deep enough for any plugin line, shallow enough
 // that a hostile one can't overflow the stack.
 constexpr int MAX_DEPTH = 64;
 

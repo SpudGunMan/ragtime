@@ -24,13 +24,13 @@ packaging/macos/make-zip.sh
 The script configures a Release build, keeps warnings as errors, runs
 CTest, installs and signs the app, checks its architecture, deployment
 target and dynamic dependencies, then writes
-`dist/Ragtime-<version>-beta-<commit>-macos-<arch>.zip` and its `.sha256`.
+`dist/Ragtime-<version>-<commit>-macos-<arch>.zip` and its `.sha256`.
 The ZIP contains `Ragtime.app`, `README.txt` and `LICENSE.txt`. Unzip it
 and copy the app to Applications. No package manager is needed to run it.
 
 `BUILD_DIR` selects the build directory (default `build-macos-release`),
-`JOBS` controls parallelism (default 4), and `RAGTIME_RELEASE_TAG` changes
-or clears the default `beta` suffix, as on the other platforms.
+`JOBS` controls parallelism (default 4), and `RAGTIME_RELEASE_TAG` adds
+a name after the version (`rc1`), as on the other platforms.
 `RAGTIME_WX_SOURCE` and `RAGTIME_HAMLIB_SOURCE` can select existing source
 checkouts. `RAGTIME_MACOS_SOTTO_DIR` can select prebuilt voice codecs;
 their `commit.txt` must match `packaging/sotto.sh`.
@@ -58,7 +58,7 @@ or CI configuration. See Apple's
 The full CI run (Actions > Build and test > Run workflow) runs this
 recipe on GitHub's `macos-15` (Apple Silicon) and `macos-15-intel`
 runners, signed ad hoc, and keeps each zip as one of the run's
-artifacts under its release name (`Ragtime-<version>-beta-<commit>-macos-arm64.zip`
+artifacts under its release name (`Ragtime-<version>-<commit>-macos-arm64.zip`
 and `...-macos-x86_64.zip`), not wrapped in a second zip. A universal
 package is not provided.
 

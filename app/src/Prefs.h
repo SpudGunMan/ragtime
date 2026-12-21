@@ -162,7 +162,7 @@ void saveWatchList(const std::vector<std::string>& calls);
 
 // --config's file, when one was given ("" for the usual place).
 void setConfigPath(const std::string& path);
-// Where Ragtime keeps its own files (the files log, a thresholds file):
+// Where Ragtime keeps its own files (the files log, the path log):
 // ~/.local/share/ragtime on Linux ($XDG_DATA_HOME/ragtime when that is
 // set), %APPDATA%\Ragtime on Windows. Not wx's user data folder, which on
 // Linux is ~/.Ragtime, the settings file itself. It may not exist yet.

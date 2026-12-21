@@ -29,24 +29,15 @@ The gearshift's figures
 -----------------------
 
 The gearshift (Settings > Gearshift, Ctrl+G) picks a Data2G mode from the
-modes' sensitivity thresholds. Nothing of Data2G's is built into Ragtime;
-it reads them at run time from Data2G's own file,
-
-    data2g\codes_data\mode_thresholds.json
-
-in your Data2G folder. Ragtime finds the folder if it is %DATA2G_HOME%, or
-named Data2G or data2g in your user folder (C:\Users\<you>) or in its src,
-git, code, projects, repos or dev folder. Otherwise pick the file with Load
-thresholds... in the gearshift, or put a copy at
-%APPDATA%\Ragtime\submode_thresholds.json. Data2G running on another
-computer is fine: copy its mode_thresholds.json over. Without thresholds
-Ragtime still chats; it just sends in the host's own mode.
+modes' sensitivity thresholds, which data2g-host gives Ragtime when it
+connects. With a modem that gives none, Ragtime still chats; it just sends
+in the modem's own mode.
 
 Where things go
 ---------------
 
   Settings          HKEY_CURRENT_USER\Software\Ragtime
-  Ragtime's files   %APPDATA%\Ragtime (the files log, thresholds)
+  Ragtime's files   %APPDATA%\Ragtime (the files log, the chat history)
   Received files    Documents\Ragtime received (Settings > Station)
 
 Pictures

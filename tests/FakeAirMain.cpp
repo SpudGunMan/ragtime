@@ -1489,6 +1489,7 @@ int main(int argc, char** argv)
         h->setNewer(std::min(100, std::max(0, newerPct)) / 100.0);
         h->setStatusKeys(statusKeys);
         h->setReportsSnr(snr);
+        h->setThresholds(true);
         h->setCuts(cuts);
         h->setReasons(reasons);
         h->setHands(hands);

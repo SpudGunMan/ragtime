@@ -2,8 +2,8 @@
 # for a progressive preview. On each training step, half the time the finest
 # K synthesis grids (K from 1 to PROG_MAX, 3 by default) are taken as zero
 # before the picture is made, so the network learns to give a fair picture
-# from the coarse grids alone, as a receiver with a cut-off stream would
-# (cc_prefix.py). The rate is always the whole bitstream's, and validation
+# from the coarse grids alone, as a receiver with a cut-off stream
+# would. The rate is always the whole bitstream's, and validation
 # and the bitstream are the whole picture's. Run from a Cool-chic checkout
 # with PYTHONPATH=.; it patches Cool-chic from outside.
 import os

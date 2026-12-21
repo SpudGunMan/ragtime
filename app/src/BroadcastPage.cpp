@@ -210,8 +210,8 @@ wxString pingTip(const Message& m)
         return _("It hears us at: the S/N its data2g-host gave for our ping. We hear it at: ours for its pong. "
                "Both in dB in 2500 Hz, the gearshift's scale; the pong came back in the ping's gear.");
     if (m.unanswered)
-        return _("No pong yet: it may not have heard the ping, we may not have heard the pong, or its Ragtime is "
-               "older than 0.2.0. A late pong still counts. Right click to ping again.");
+        return _("No pong yet: it may not have heard the ping, or we may not have heard the pong. "
+               "A late pong still counts. Right click to ping again.");
     return _("It answers by itself, in the same gear, with the S/N its host heard us at.");
 }
 

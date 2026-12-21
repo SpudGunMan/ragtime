@@ -1,6 +1,6 @@
 // The gearshift for a Station: the desktop's own (core gearbox), fed
 // as MainFrame feeds it. The gears come from the thresholds data2g-host
-// gives with MODES (Data2G 0.5.1 on); a host that gives none has no gears,
+// gives with MODES; a host that gives none has no gears,
 // and Ragtime sends in the group's mode as the host has it.
 #include "ragtime/client/Station.h"
 #include "ragtime/client/View.h"
@@ -61,10 +61,7 @@ void Station::hostModes()
         for (const auto& [channel, dB] : m.thresholds)
         {
             if (std::optional<gearbox::Path> path = gearbox::pathFromKey(channel))
-            {
                 h.threshold[static_cast<int>(*path)] = dB;
-                h.hasThresholds = true;
-            }
         }
         modes.push_back(h);
     }

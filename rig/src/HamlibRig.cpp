@@ -874,7 +874,7 @@ void HamlibRig::run()
             // once.
             int r = rig_set_freq(rig, RIG_VFO_CURR, (freq_t)*tune);
             std::string problem = r == RIG_OK ? std::string()
-                                              : subst(tr("Tuning to {0} Hz failed: {1}"),
+                                              : subst(tr("Changing frequency to {0} Hz failed: {1}"),
                                                       {std::to_string(*tune), errorText(r)});
             shared->update([&](Status& s) {
                 s.tunes++;

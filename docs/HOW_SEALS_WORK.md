@@ -214,8 +214,8 @@ afresh, as long as the seal is under 2 hours old.
 
 ### Parity: one repair piece fills many gaps
 
-Ragtime 0.1 repaired the plain way: every piece anyone lacked went
-again. On Jeff's nets that was the wrong shape. With stations spread
+The plain way to repair is to send every piece anyone lacked again. On
+a busy net that is the wrong shape. With stations spread
 across the US on one band, someone is always the "loser", dropping half
 or more of every burst, and the gaps of five stations are five
 different sets. Sending them all again sends most pieces to stations
@@ -279,13 +279,13 @@ pieces) to five stations, losing what the table says of every record,
 ten runs of each. "Finished" is within three hours; the minutes are
 for the runs that finished.
 
-| Path | 0.1: rounds, finished, minutes | Parity: rounds, finished, minutes |
+| Path | Plain: rounds, finished, minutes | Parity: rounds, finished, minutes |
 | --- | --- | --- |
 | all five losing 10% | 2.0, 10 of 10, 2 | 1.0, 10 of 10, 1 |
 | three at 50%, two at 20% | 9.9, 5 of 10, 4 | 1.9, 9 of 10, 2 |
 | two at 60%, three at 10% | 4.8, 0 of 10, – | 1.8, 8 of 10, 2 |
 
-A 30 KB file with two stations at 60% took 9.5 rounds under 0.1 and
+A 30 KB file with two stations at 60% took 9.5 rounds the plain way and
 finished once in ten runs; with parity, 1.5 rounds and 2 minutes, every
 time. The runs that still don't finish are stations that missed every
 copy of the seal, so never knew to ask. Since then they ask for the
@@ -293,7 +293,7 @@ seal by the file ("When every seal is lost", above), and every run of
 every case above finishes, as do two stations at 75% loss (in about 13
 minutes). Sealed chat, twelve
 lines to three stations each losing half: 5.3 rounds and 17 minutes
-under 0.1 (one run in ten unfinished), 1.3 rounds and 2 minutes with
+the plain way (one run in ten unfinished), 1.3 rounds and 2 minutes with
 parity. Parity sends somewhat more repair records in that case (33
 against 25), the price of asking for enough the first time.
 
@@ -406,10 +406,6 @@ most once in 10 minutes. A listener that hears it stops asking, and the
 Files tab says why: "Not repaired: AG7EW cancelled it", with *Ask again*
 greyed.
 
-A Ragtime 0.1 station and a newer one still chat, but can't repair each
-other: the new request and parity records are types 0.1 doesn't know,
-and 0.1's old request is one the new version skips.
-
 ### Repaired lines go in their place
 
 A line that comes again after its seal is put where it belongs in the
@@ -469,7 +465,7 @@ there. Ragtime reads the rig's dial, and counts a move of more than
   lines from two frequencies.
 - **A QSY carries it.** When AG7EW moves with Ragtime's own QSY, the
   seal over what went on 14.105 rides in the QSY burst, sent on 14.105
-  just before the rig tunes.
+  just before the rig changes frequency.
 - **The listener stops asking.** A listener that missed a seal asks for
   it only while it is still on the frequency where it heard that
   station. Once it has turned the dial, the seal went back where it
