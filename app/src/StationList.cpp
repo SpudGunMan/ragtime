@@ -56,8 +56,6 @@ public:
         : KeptRowsList(owner->book_, wxBORDER_NONE)
         , owner_(owner)
     {
-        // Focus may arrive before the first size event on Cocoa.
-        SetItemCount(0);
         SetMargins(FromDIP(4), FromDIP(3));
     }
 

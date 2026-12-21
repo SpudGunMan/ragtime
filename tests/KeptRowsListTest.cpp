@@ -40,8 +40,7 @@ protected:
     }
 };
 
-// The way ChatListTest settles: events and yields, never Update(), which on
-// the Mac draws there and then and has hung the test now and then.
+// The way ChatListTest settles: events and yields.
 void settle(wxWindow*)
 {
     for (int i = 0; i < 20; i++)
@@ -57,6 +56,8 @@ int main(int argc, char** argv)
     if (!wxEntryStart(argc, argv) || !wxTheApp->CallOnInit()) return 77;
     auto* frame = new wxFrame(nullptr, wxID_ANY, "Kept rows", wxDefaultPosition, wxSize(320, 240));
     auto* list = new Rows(frame);
+    // Before any count is given: wx paints as many rows as this says.
+    CHECK_EQ(list->GetVisibleRowsEnd(), (size_t)0);
     auto* sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(list, 1, wxEXPAND);
     frame->SetSizer(sizer);

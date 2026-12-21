@@ -7,9 +7,11 @@
 int main()
 {
     const std::string version = ragtime::versionString();
+    const std::string prerelease = RAGTIME_VERSION_PRERELEASE;
     const std::string expected = std::to_string(RAGTIME_VERSION_MAJOR) + "."
                                  + std::to_string(RAGTIME_VERSION_MINOR) + "."
-                                 + std::to_string(RAGTIME_VERSION_PATCH);
+                                 + std::to_string(RAGTIME_VERSION_PATCH)
+                                 + (prerelease.empty() ? "" : "-" + prerelease);
     CHECK_EQ(version, expected);
     CHECK_EQ(version, std::string(RAGTIME_VERSION_STRING));
     CHECK(std::strlen(ragtime::versionString()) >= 5);

@@ -72,7 +72,7 @@ if(RAGTIME_XGETTEXT)
         COMMAND "${RAGTIME_XGETTEXT}" --from-code=UTF-8 --language=C++ --c++ --add-comments=TRANSLATORS:
             --keyword=_ --keyword=wtr --keyword=tr --keyword=trn:1,2 --keyword=wxPLURAL:1,2
             --keyword=wxTRANSLATE --keyword=RT_N_ --keyword=wxGETTEXT_IN_CONTEXT:1c,2
-            --package-name=Ragtime --package-version=${PROJECT_VERSION}
+            --package-name=Ragtime --package-version=${RAGTIME_FULL_VERSION}
             --msgid-bugs-address=https://github.com/baitisj/ragtime/issues
             --sort-by-file -o "${RAGTIME_PO_DIR}/ragtime.pot" ${RAGTIME_POT_SOURCES}
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
