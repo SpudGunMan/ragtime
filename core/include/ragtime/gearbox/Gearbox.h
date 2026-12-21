@@ -127,16 +127,13 @@ private:
     std::deque<double> bursts_;
 };
 
-// A mode in data2g-host's MODES list, as the gearshift needs it. The host's
-// width and speed win over a file's; so do its thresholds, when MODES
-// carries them (Data2G PR #186), "never" included.
+// A mode in data2g-host's MODES list, as the gearshift needs it.
 struct HostMode
 {
     std::string name;
     int widthHz = 0;
     double bitsPerSecond = 0.0;  // payloadBitsPerSecond() of its airtimes
-    std::array<std::optional<double>, PATH_COUNT> threshold;
-    bool hasThresholds = false;  // MODES gave thresholds, so none means never
+    std::array<std::optional<double>, PATH_COUNT> threshold;    // none: never reached, or not given
 };
 
 // The gearshift's state: width, path, Auto, and the gear in effect. The
@@ -149,17 +146,13 @@ struct HostMode
 class Gearshift
 {
 public:
-    // The thresholds table. Without one there are no gears.
-    void setTable(SubmodeTable table);
-    const SubmodeTable& table() const { return table_; }
-
-    // data2g-host's MODES list: gears use only those modes. Empty until the
-    // host has listed them, meaning every mode in the table.
+    // data2g-host's MODES list: the gears come from those modes and their
+    // figures. Empty until the host has listed them, and then there are no
+    // gears.
     void setHostModes(std::vector<HostMode> modes);
-    // The table with the host's figures, cut to what it offers: what the
-    // map draws.
+    // The modes the host offers, with its figures: what the map draws.
     const SubmodeTable& usable() const { return usable_; }
-    // data2g-host's MODES gave thresholds: no file is needed.
+    // MODES gave S/N thresholds. Without any there are no gears.
     bool hostThresholds() const;
 
     void setWidth(Width width);
@@ -197,9 +190,7 @@ public:
     std::size_t snrBursts() const { return snrBursts_; }
     const std::string& snrFrom() const { return snrFrom_; }
 
-    // A mode's short name, from every mode the table and host know (not
-    // only those offered, so names don't change with what the host offers).
-    // Data2G's name when it has none, as for ack- modes.
+    // A mode's short name, from every mode the host offers. Data2G's name when it has none, as for ack- modes.
     std::string shortName(const std::string& mode) const;
 
     // The ladder for the current width, path and offered modes.
@@ -215,9 +206,7 @@ public:
 private:
     void rebuild();
 
-    SubmodeTable table_;
     SubmodeTable usable_;
-    std::vector<HostMode> hostModes_;
     Width width_ = Width::Hz2400;
     bool narrowOnly_ = false;
     Path path_ = Path::Calm;

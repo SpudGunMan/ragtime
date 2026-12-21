@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ragtime\n"
 "Report-Msgid-Bugs-To: https://github.com/baitisj/ragtime/issues\n"
-"POT-Creation-Date: 2026-12-20 01:58+0000\n"
+"POT-Creation-Date: 2026-12-21 20:06+0000\n"
 "PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Ragtime contributors\n"
 "Language-Team: Spanish\n"
@@ -80,7 +80,7 @@ msgid "{0}. Not yet verified by seal (it goes after a minute's quiet)"
 msgstr "{0}. Aún no verificado por sello (sale tras un minuto de silencio)"
 
 #: app/src/BroadcastPage.cpp:138 app/src/BroadcastPage.cpp:166
-#: app/src/BroadcastPage.cpp:198 app/src/MainFrame.cpp:3504
+#: app/src/BroadcastPage.cpp:198 app/src/MainFrame.cpp:3515
 #: app/src/SendsFrame.cpp:356 app/src/SendsFrame.cpp:563
 #: core/src/broadcast/BroadcastChat.cpp:87
 #: core/src/broadcast/BroadcastFiles.cpp:115 core/src/files/FileRows.cpp:197
@@ -186,13 +186,11 @@ msgstr ""
 
 #: app/src/BroadcastPage.cpp:213
 msgid ""
-"No pong yet: it may not have heard the ping, we may not have heard the pong, "
-"or its Ragtime is older than 0.2.0. A late pong still counts. Right click to "
-"ping again."
+"No pong yet: it may not have heard the ping, or we may not have heard the "
+"pong. A late pong still counts. Right click to ping again."
 msgstr ""
-"Aún sin pong: puede que no oyera el ping, que no oyéramos el pong o que su "
-"Ragtime sea anterior a 0.2.0. Un pong tardío también cuenta. Clic derecho "
-"para volver a hacer ping."
+"Aún sin pong: puede que no oyera el ping, o que no oyéramos el pong. Un pong "
+"tardío también cuenta. Clic derecho para volver a hacer ping."
 
 #: app/src/BroadcastPage.cpp:215
 msgid ""
@@ -213,7 +211,7 @@ msgstr "(texto plano)"
 msgid "Ragtime closed %s"
 msgstr "Ragtime se cerró %s"
 
-#: app/src/BroadcastPage.cpp:470 app/src/MainFrame.cpp:3174
+#: app/src/BroadcastPage.cpp:470 app/src/MainFrame.cpp:3172
 msgid "Follow"
 msgstr "Seguir"
 
@@ -254,7 +252,7 @@ msgstr ""
 "de voz para la red o para la estación con la que está en sesión"
 
 #: app/src/BroadcastPage.cpp:675 app/src/BroadcastPage.cpp:886
-#: app/src/BroadcastPage.cpp:903 app/src/PictureDialog.cpp:277
+#: app/src/BroadcastPage.cpp:903 app/src/PictureDialog.cpp:276
 #: app/src/SessionPage.cpp:423 app/src/VoiceDeck.cpp:486
 msgid "Send"
 msgstr "Enviar"
@@ -345,13 +343,13 @@ msgid "Edit (once it has gone)"
 msgstr "Editar (cuando haya salido)"
 
 #: app/src/BroadcastPage.cpp:1105 app/src/BroadcastPage.cpp:1184
-#: app/src/BroadcastPage.cpp:1212 app/src/MainFrame.cpp:454
-#: app/src/MainFrame.cpp:2396 app/src/MainFrame.cpp:2423
-#: app/src/MainFrame.cpp:2744 app/src/MainFrame.cpp:2855
-#: app/src/MainFrame.cpp:3148 app/src/MainFrame.cpp:3174
-#: app/src/MainFrame.cpp:3429 app/src/PictureDialog.cpp:154
-#: app/src/PictureDialog.cpp:276 app/src/PictureDialog.cpp:772
-#: app/src/PictureDialog.cpp:774 app/src/PluginsDialog.cpp:205
+#: app/src/BroadcastPage.cpp:1212 app/src/MainFrame.cpp:453
+#: app/src/MainFrame.cpp:2394 app/src/MainFrame.cpp:2421
+#: app/src/MainFrame.cpp:2742 app/src/MainFrame.cpp:2853
+#: app/src/MainFrame.cpp:3146 app/src/MainFrame.cpp:3172
+#: app/src/MainFrame.cpp:3440 app/src/PictureDialog.cpp:154
+#: app/src/PictureDialog.cpp:275 app/src/PictureDialog.cpp:771
+#: app/src/PictureDialog.cpp:773 app/src/PluginsDialog.cpp:205
 #: app/src/SendEditor.cpp:214 app/src/SessionPage.cpp:375
 #: app/src/SessionPage.cpp:947 app/src/SessionPage.cpp:986
 #: app/src/SessionPage.cpp:994
@@ -389,7 +387,7 @@ msgstr "Pedir pase de lista"
 msgid "Request roll call again"
 msgstr "Pedir pase de lista otra vez"
 
-#: app/src/BroadcastPage.cpp:1260 app/src/MainFrame.cpp:2961
+#: app/src/BroadcastPage.cpp:1260 app/src/MainFrame.cpp:2959
 #: app/src/SessionPage.cpp:1102
 msgid "Save as &WAV..."
 msgstr "Guardar como &WAV..."
@@ -571,84 +569,84 @@ msgstr "PARA HABLAR"
 msgid "PUSH"
 msgstr "PULSE"
 
-#: app/src/DialMenu.cpp:126
+#: app/src/DialMenu.cpp:127
 msgid "Ragtime can't read {0}"
 msgstr "Ragtime no puede leer {0}"
 
-#: app/src/DialMenu.cpp:160
+#: app/src/DialMenu.cpp:161
 msgid ""
-"Click for your hot frequencies and tune the rig to one. Right-click to edit "
+"Click for your hot frequencies and pick one to go there. Right-click to edit "
 "the list or type a frequency (Custom). Ctrl with the mouse wheel steps 1 "
 "kHz, Shift 10 kHz. A 500 or wide after a frequency in the list sets the 500 "
 "Hz switch when you pick it."
 msgstr ""
-"Clic para sus frecuencias favoritas y sintonizar el equipo en una. Clic "
+"Clic para sus frecuencias favoritas; elija una para pasar a ella. Clic "
 "derecho para editar la lista o escribir una frecuencia (Personalizada). Ctrl "
 "con la rueda del ratón avanza 1 kHz, Mayús 10 kHz. Un 500 o wide tras una "
 "frecuencia de la lista ajusta el conmutador de 500 Hz al elegirla."
 
-#: app/src/DialMenu.cpp:164
+#: app/src/DialMenu.cpp:165
 msgid "The list: {0}"
 msgstr "La lista: {0}"
 
-#: app/src/DialMenu.cpp:164
+#: app/src/DialMenu.cpp:165
 msgid "The list: {0} (Ragtime's starting list until you edit it)"
 msgstr "La lista: {0} (la lista inicial de Ragtime hasta que la edite)"
 
-#: app/src/DialMenu.cpp:167
+#: app/src/DialMenu.cpp:168
 msgid "Skipped, {0}"
 msgstr "Omitida, {0}"
 
-#: app/src/DialMenu.cpp:168
+#: app/src/DialMenu.cpp:169
 msgid "... and {0} more"
 msgstr "... y {0} más"
 
-#: app/src/DialMenu.cpp:198
-msgid "The rig isn't answering: Ragtime can't tune it now"
-msgstr "El equipo no responde: Ragtime no puede sintonizarlo ahora"
+#: app/src/DialMenu.cpp:199
+msgid "The rig isn't answering: Ragtime can't change its frequency now"
+msgstr "El equipo no responde: Ragtime no puede cambiar su frecuencia ahora"
 
-#: app/src/DialMenu.cpp:216
+#: app/src/DialMenu.cpp:217
 msgid "No frequencies in the list: Edit... to add some"
 msgstr "No hay frecuencias en la lista: Editar... para añadir algunas"
 
-#: app/src/DialMenu.cpp:219
+#: app/src/DialMenu.cpp:220
 msgid "Edit…"
 msgstr "Editar…"
 
-#: app/src/DialMenu.cpp:220
+#: app/src/DialMenu.cpp:221
 msgid "Custom…"
 msgstr "Personalizada…"
 
-#: app/src/DialMenu.cpp:261 app/src/DialMenu.cpp:272
+#: app/src/DialMenu.cpp:262
+msgid "Change frequency to (MHz, or say kHz or Hz):"
+msgstr "Nueva frecuencia (MHz, o indique kHz o Hz):"
+
+#: app/src/DialMenu.cpp:262 app/src/DialMenu.cpp:273
 msgid "Custom frequency"
 msgstr "Frecuencia personalizada"
 
-#: app/src/DialMenu.cpp:261
-msgid "Tune the rig to (MHz, or say kHz or Hz):"
-msgstr "Sintonizar el equipo en (MHz, o indique kHz o Hz):"
-
-#: app/src/DialMenu.cpp:269 app/src/MainFrame.cpp:3236
+#: app/src/DialMenu.cpp:270 app/src/MainFrame.cpp:3234
 #, c-format
 msgid ""
-"\"%s\" isn't a frequency Ragtime can tune to. Type it in MHz, such as 7.066, "
-"or say kHz or Hz, such as 7066 kHz."
+"\"%s\" isn't a frequency Ragtime can read. Type it in MHz, such as 7.066, or "
+"say kHz or Hz, such as 7066 kHz."
 msgstr ""
-"\"%s\" no es una frecuencia que Ragtime pueda sintonizar. Escríbala en MHz, "
-"como 7.066, o indique kHz o Hz, como 7066 kHz."
+"\"%s\" no es una frecuencia que Ragtime entienda. Escríbala en MHz, como "
+"7.066, o indique kHz o Hz, como 7066 kHz."
 
-#: app/src/DialMenu.cpp:317
+#: app/src/DialMenu.cpp:318
 msgid "Ragtime couldn't make the folder {0}"
 msgstr "Ragtime no pudo crear la carpeta {0}"
 
-#: app/src/DialMenu.cpp:324
+#: app/src/DialMenu.cpp:325
 msgid "Ragtime couldn't write {0}"
 msgstr "Ragtime no pudo escribir {0}"
 
-#: app/src/DialMenu.cpp:336 app/src/DialMenu.cpp:344
+#: app/src/DialMenu.cpp:337 app/src/DialMenu.cpp:345
 msgid "Hot frequencies"
 msgstr "Frecuencias favoritas"
 
-#: app/src/DialMenu.cpp:342
+#: app/src/DialMenu.cpp:343
 msgid ""
 "Ragtime found no terminal or text editor to open the list with. It is a "
 "plain text file, one frequency in MHz per line:"
@@ -801,8 +799,8 @@ msgstr ", corte por encima de {0} Hz"
 msgid ". Drag an edge or the middle."
 msgstr ". Arrastre un borde o el centro."
 
-#: app/src/EarFilterBar.cpp:708 app/src/MainFrame.cpp:3471
-#: app/src/MainFrame.cpp:3537 app/src/MainFrame.cpp:3595
+#: app/src/EarFilterBar.cpp:708 app/src/MainFrame.cpp:3482
+#: app/src/MainFrame.cpp:3548 app/src/MainFrame.cpp:3606
 #: app/src/VoiceDeck.cpp:937
 msgid "Stop"
 msgstr "Detener"
@@ -972,7 +970,7 @@ msgstr ""
 msgid "Listen to"
 msgstr "Escuchar"
 
-#: app/src/EarFrame.cpp:83 app/src/GearshiftDialog.cpp:87
+#: app/src/EarFrame.cpp:83 app/src/GearshiftDialog.cpp:84
 msgid "Speed"
 msgstr "Velocidad"
 
@@ -1216,99 +1214,90 @@ msgstr "Volver a la búsqueda"
 msgid "Close this strip (Esc)"
 msgstr "Cerrar esta franja (Esc)"
 
-#: app/src/GearshiftDialog.cpp:85
+#: app/src/GearshiftDialog.cpp:82
 msgid "Gear"
 msgstr "Marcha"
 
-#: app/src/GearshiftDialog.cpp:86
+#: app/src/GearshiftDialog.cpp:83
 msgid "Data2G mode"
 msgstr "Modo Data2G"
 
-#: app/src/GearshiftDialog.cpp:88
+#: app/src/GearshiftDialog.cpp:85
 msgid "S/N"
 msgstr "S/R"
 
-#: app/src/GearshiftDialog.cpp:89
+#: app/src/GearshiftDialog.cpp:86
 msgid "1 KB"
 msgstr "1 KB"
 
-#: app/src/GearshiftDialog.cpp:108
-msgid ""
-"No gears yet: data2g-host gives them once Ragtime is connected.\n"
-"With a data2g-host older than Data2G 0.5.1, Ragtime reads\n"
-"data2g/codes_data/mode_thresholds.json from a Data2G checkout,\n"
-"or Load thresholds... below picks the file."
-msgstr ""
-"Aún no hay marchas: data2g-host las da cuando Ragtime está conectado.\n"
-"Con un data2g-host anterior a Data2G 0.5.1, Ragtime lee\n"
-"data2g/codes_data/mode_thresholds.json de una copia de Data2G,\n"
-"o Cargar umbrales... abajo elige el archivo."
+#: app/src/GearshiftDialog.cpp:102
+msgid "No gears yet: data2g-host gives them once Ragtime is connected."
+msgstr "Aún no hay marchas: data2g-host las da cuando Ragtime se conecta."
 
-#: app/src/GearshiftDialog.cpp:118
-#, c-format
+#: app/src/GearshiftDialog.cpp:104
 msgid ""
-"Thresholds loaded for %d modes. Their widths and speeds\n"
-"come from data2g-host: the gears appear once it is connected."
+"This modem doesn't say what S/N its modes need, so there are\n"
+"no gears: Ragtime sends in the mode the modem is set to."
 msgstr ""
-"Umbrales cargados para %d modos. Sus anchos y velocidades\n"
-"vienen de data2g-host: las marchas aparecen cuando se conecta."
+"Este módem no dice qué S/R necesitan sus modos, así que no hay\n"
+"marchas: Ragtime transmite en el modo en que esté el módem."
 
-#: app/src/GearshiftDialog.cpp:248
+#: app/src/GearshiftDialog.cpp:234
 #, c-format
 msgid "wider than %s"
 msgstr "más ancho que %s"
 
-#: app/src/GearshiftDialog.cpp:434
+#: app/src/GearshiftDialog.cpp:420
 msgid "S/N needed, dB in 2500 Hz (harder further down)"
 msgstr "S/R necesaria, dB en 2500 Hz (más difícil cuanto más abajo)"
 
-#: app/src/GearshiftDialog.cpp:454
+#: app/src/GearshiftDialog.cpp:440
 #, c-format
 msgid "path S/N %s"
 msgstr "S/R del trayecto %s"
 
-#: app/src/GearshiftDialog.cpp:460
+#: app/src/GearshiftDialog.cpp:446
 #, c-format
 msgid "needs more than the path less %.0f dB"
 msgstr "necesita más que el trayecto menos %.0f dB"
 
-#: app/src/GearshiftDialog.cpp:592
+#: app/src/GearshiftDialog.cpp:578
 #, c-format
 msgid "%s on a %s path"
 msgstr "%s en un trayecto %s"
 
-#: app/src/GearshiftDialog.cpp:627
+#: app/src/GearshiftDialog.cpp:613
 #, c-format
 msgid "On your S-meter, %.0f Hz filter"
 msgstr "En su S-metro, filtro de %.0f Hz"
 
-#: app/src/GearshiftDialog.cpp:628
+#: app/src/GearshiftDialog.cpp:614
 msgid "On your S-meter"
 msgstr "En su S-metro"
 
-#: app/src/GearshiftDialog.cpp:634
+#: app/src/GearshiftDialog.cpp:620
 msgid "QRN: reading"
 msgstr "QRN: leyendo"
 
-#: app/src/GearshiftDialog.cpp:667
+#: app/src/GearshiftDialog.cpp:653
 msgid "under the needle"
 msgstr "bajo la aguja"
 
-#: app/src/GearshiftDialog.cpp:706
+#: app/src/GearshiftDialog.cpp:692
 #, c-format
 msgid "QRN: %s"
 msgstr "QRN: %s"
 
-#: app/src/GearshiftDialog.cpp:726
+#: app/src/GearshiftDialog.cpp:712
 #, c-format
 msgid "your %.0f Hz filter"
 msgstr "su filtro de %.0f Hz"
 
-#: app/src/GearshiftDialog.cpp:727
+#: app/src/GearshiftDialog.cpp:713
 msgid "your filter (its width not read: taken as 2500 Hz)"
 msgstr "su filtro (sin leer su ancho: se toma 2500 Hz)"
 
-#: app/src/GearshiftDialog.cpp:733
+#: app/src/GearshiftDialog.cpp:719
 #, c-format
 msgid ""
 "QRN: %s, the band's noise on your S-meter (%s): the quietest\n"
@@ -1323,7 +1312,7 @@ msgstr ""
 "en cada marcha: su señal y el ruido juntos en %s,\n"
 "6 dB por unidad S. La S/R de Data2G es en 2500 Hz."
 
-#: app/src/GearshiftDialog.cpp:745
+#: app/src/GearshiftDialog.cpp:731
 #, c-format
 msgid ""
 "Under the needle: the gears up here copy stations too weak to\n"
@@ -1339,76 +1328,65 @@ msgstr ""
 "y una a -12 dB, la más lenta de Data2G, %.1f dB.\n"
 "Data2G oye lo que la aguja no puede mostrar."
 
-#: app/src/GearshiftDialog.cpp:768
+#: app/src/GearshiftDialog.cpp:754
 msgid "Gearshift"
 msgstr "Caja de cambios"
 
-#: app/src/GearshiftDialog.cpp:782
+#: app/src/GearshiftDialog.cpp:768
 msgid "Width"
 msgstr "Ancho"
 
-#: app/src/GearshiftDialog.cpp:796
+#: app/src/GearshiftDialog.cpp:782
 msgid "Path"
 msgstr "Trayecto"
 
-#: app/src/GearshiftDialog.cpp:803
+#: app/src/GearshiftDialog.cpp:789
 msgid "No fading (AWGN)"
 msgstr "Sin desvanecimiento (AWGN)"
 
-#: app/src/GearshiftDialog.cpp:804
+#: app/src/GearshiftDialog.cpp:790
 #, c-format
 msgid "ITU-R F.1487 %s fading channel"
 msgstr "Canal con desvanecimiento ITU-R F.1487 %s"
 
-#: app/src/GearshiftDialog.cpp:814
+#: app/src/GearshiftDialog.cpp:800
 #, c-format
 msgid "Auto (%.0f dB margin)"
 msgstr "Auto (margen de %.0f dB)"
 
-#: app/src/GearshiftDialog.cpp:815
+#: app/src/GearshiftDialog.cpp:801
 msgid ""
 "Take the fastest gear that needs no more than the path's S/N, less the margin"
 msgstr ""
 "Tomar la marcha más rápida que no necesite más que la S/R del trayecto, "
 "menos el margen"
 
-#: app/src/GearshiftDialog.cpp:859
+#: app/src/GearshiftDialog.cpp:845
 msgid "Gears in red need more S/N than the path has, less Auto's 3 dB margin"
 msgstr ""
 "Las marchas en rojo necesitan más S/R de la que tiene el trayecto, menos el "
 "margen de 3 dB de Auto"
 
-#: app/src/GearshiftDialog.cpp:864
+#: app/src/GearshiftDialog.cpp:850
 msgid "Any mode"
 msgstr "Cualquier modo"
 
-#: app/src/GearshiftDialog.cpp:866
+#: app/src/GearshiftDialog.cpp:852
 msgid ""
 "Choose a mode that is not a gear. Clicking its dot on the map does the same."
 msgstr ""
 "Elegir un modo que no es una marcha. Hacer clic en su punto del mapa hace lo "
 "mismo."
 
-#: app/src/GearshiftDialog.cpp:882
-msgid "Load thresholds..."
-msgstr "Cargar umbrales..."
-
-#: app/src/GearshiftDialog.cpp:883
-msgid ""
-"Data2G's data2g/codes_data/mode_thresholds.json, or the Submode Map's file"
-msgstr ""
-"El data2g/codes_data/mode_thresholds.json de Data2G, o el archivo del "
-"Submode Map"
-
-#: app/src/GearshiftDialog.cpp:889
+#: app/src/GearshiftDialog.cpp:871
 msgid "Done"
 msgstr "Hecho"
 
-#: app/src/GearshiftDialog.cpp:891
+#: app/src/GearshiftDialog.cpp:873
 msgid "Your choices are already in use; this just closes the gearshift"
 msgstr "Sus elecciones ya están en uso; esto solo cierra la caja de cambios"
 
-#: app/src/GearshiftDialog.cpp:968
+#: app/src/GearshiftDialog.cpp:950
 msgid ""
 "The 500 Hz switch is on: data2g-host uses only 500 Hz modes, so the gears do "
 "too."
@@ -1416,7 +1394,7 @@ msgstr ""
 "El conmutador de 500 Hz está activado: data2g-host usa solo modos de 500 Hz, "
 "y las marchas también."
 
-#: app/src/GearshiftDialog.cpp:969
+#: app/src/GearshiftDialog.cpp:951
 msgid ""
 "Width picks the modes the gears come from; data2g-host may still use any "
 "width. The 500 Hz switch on the connection bar limits it."
@@ -1425,27 +1403,27 @@ msgstr ""
 "usar cualquier ancho. El conmutador de 500 Hz de la barra de conexión lo "
 "limita."
 
-#: app/src/GearshiftDialog.cpp:979
+#: app/src/GearshiftDialog.cpp:961
 msgid "(Auto)"
 msgstr "(Auto)"
 
-#: app/src/GearshiftDialog.cpp:981
+#: app/src/GearshiftDialog.cpp:963
 msgid "No gears"
 msgstr "Sin marchas"
 
-#: app/src/GearshiftDialog.cpp:986
+#: app/src/GearshiftDialog.cpp:968
 #, c-format
 msgid "Path S/N %s, %s, from its last burst"
 msgstr "S/R del trayecto %s, %s, de su última ráfaga"
 
-#: app/src/GearshiftDialog.cpp:988
+#: app/src/GearshiftDialog.cpp:970
 #, c-format
 msgid "Path S/N %s, %s, the mean of its last %d burst"
 msgid_plural "Path S/N %s, %s, the mean of its last %d bursts"
 msgstr[0] "S/R del trayecto %s, %s, la media de su última %d ráfaga"
 msgstr[1] "S/R del trayecto %s, %s, la media de sus últimas %d ráfagas"
 
-#: app/src/GearshiftDialog.cpp:991
+#: app/src/GearshiftDialog.cpp:973
 msgid ""
 "The weakest station whose bursts data2g-host heard in the last 15 minutes. "
 "Broadcasts go to every station, so Auto shifts for the weakest. This is how "
@@ -1456,15 +1434,15 @@ msgstr ""
 "la más débil. Así es como las oye usted; puede que ellas le oigan algo mejor "
 "o peor."
 
-#: app/src/GearshiftDialog.cpp:997
+#: app/src/GearshiftDialog.cpp:979
 msgid "No S/N reports yet: Auto holds the chosen gear"
 msgstr "Aún sin informes de S/R: Auto mantiene la marcha elegida"
 
-#: app/src/GearshiftDialog.cpp:998
+#: app/src/GearshiftDialog.cpp:980
 msgid "No S/N reports yet"
 msgstr "Aún sin informes de S/R"
 
-#: app/src/GearshiftDialog.cpp:999
+#: app/src/GearshiftDialog.cpp:981
 msgid ""
 "data2g-host reports an S/N with each burst it hears from a station (since "
 "Data2G PR #98). None has come in the last 15 minutes."
@@ -1472,48 +1450,17 @@ msgstr ""
 "data2g-host informa una S/R con cada ráfaga que oye de una estación (desde "
 "el PR #98 de Data2G). No ha llegado ninguna en los últimos 15 minutos."
 
-#: app/src/GearshiftDialog.cpp:1058
+#: app/src/GearshiftDialog.cpp:1036
 #, c-format
 msgid "Thresholds from data2g-host (%d modes)"
 msgstr "Umbrales de data2g-host (%d modos)"
 
-#: app/src/GearshiftDialog.cpp:1061
-msgid "No thresholds found"
-msgstr "No se encontraron umbrales"
-
-#: app/src/GearshiftDialog.cpp:1063
-#, c-format
-msgid "Thresholds for %d modes"
-msgstr "Umbrales para %d modos"
-
-#: app/src/GearshiftDialog.cpp:1065
-#, c-format
-msgid "Thresholds from %s (%d modes)"
-msgstr "Umbrales de %s (%d modos)"
-
-#: app/src/GearshiftDialog.cpp:1067
+#: app/src/GearshiftDialog.cpp:1039
 msgid "From data2g-host's MODES list"
 msgstr "De la lista MODES de data2g-host"
 
-#: app/src/GearshiftDialog.cpp:1069
-#, c-format
-msgid "Looked in %s"
-msgstr "Buscado en %s"
-
-#: app/src/GearshiftDialog.cpp:1086
-msgid "Load Data2G thresholds"
-msgstr "Cargar umbrales de Data2G"
-
-#: app/src/GearshiftDialog.cpp:1087
-msgid "JSON files (*.json)|*.json|All files|*"
-msgstr "Archivos JSON (*.json)|*.json|Todos los archivos|*"
-
-#: app/src/GearshiftDialog.cpp:1095
-msgid "Thresholds not loaded"
-msgstr "Umbrales no cargados"
-
-#: app/src/HostConnection.cpp:65 app/src/MainFrame.cpp:1522
-#: app/src/MainFrame.cpp:1564
+#: app/src/HostConnection.cpp:65 app/src/MainFrame.cpp:1520
+#: app/src/MainFrame.cpp:1562
 msgid "Not connected"
 msgstr "No conectado"
 
@@ -1553,7 +1500,7 @@ msgstr "La del sistema"
 msgid "{0} and {1}"
 msgstr "{0} y {1}"
 
-#: app/src/MainFrame.cpp:451
+#: app/src/MainFrame.cpp:450
 msgid ""
 "Send a QRT before Ragtime closes, so the net knows you've closed down?\n"
 "\n"
@@ -1564,31 +1511,31 @@ msgstr ""
 "\n"
 "Sale en D2G ahora, y Ragtime se cierra cuando haya salido (20 s como máximo)."
 
-#: app/src/MainFrame.cpp:453
+#: app/src/MainFrame.cpp:452
 msgid "Close down (QRT)"
 msgstr "Cerrar la estación (QRT)"
 
-#: app/src/MainFrame.cpp:454
+#: app/src/MainFrame.cpp:453
 msgid "No, exit immediately"
 msgstr "No, salir ya"
 
-#: app/src/MainFrame.cpp:454
+#: app/src/MainFrame.cpp:453
 msgid "Yes"
 msgstr "Sí"
 
-#: app/src/MainFrame.cpp:472
+#: app/src/MainFrame.cpp:471
 msgid "Sending QRT before closing; close again to quit now"
 msgstr "Enviando QRT antes de cerrar; cierre otra vez para salir ya"
 
-#: app/src/MainFrame.cpp:484
+#: app/src/MainFrame.cpp:483
 msgid "Ragtime was closed"
 msgstr "Ragtime se cerró"
 
-#: app/src/MainFrame.cpp:573
+#: app/src/MainFrame.cpp:572
 msgid "&Send file...\tCtrl+O"
 msgstr "&Enviar archivo...\tCtrl+O"
 
-#: app/src/MainFrame.cpp:574
+#: app/src/MainFrame.cpp:573
 msgid ""
 "Offers files to the station you're in a session with, or calls the station "
 "picked first"
@@ -1596,41 +1543,41 @@ msgstr ""
 "Ofrece archivos a la estación con la que está en sesión, o llama primero a "
 "la estación elegida"
 
-#: app/src/MainFrame.cpp:575
+#: app/src/MainFrame.cpp:574
 msgid "Send a &picture..."
 msgstr "Enviar una &imagen..."
 
-#: app/src/MainFrame.cpp:576
+#: app/src/MainFrame.cpp:575
 msgid ""
 "Sends a picture to the station you're in a session with, shown as it comes"
 msgstr ""
 "Envía una imagen a la estación con la que está en sesión, mostrada según "
 "llega"
 
-#: app/src/MainFrame.cpp:577
+#: app/src/MainFrame.cpp:576
 msgid "Open &received folder"
 msgstr "Abrir carpeta de &recibidos"
 
-#: app/src/MainFrame.cpp:577
+#: app/src/MainFrame.cpp:576
 msgid "Where files you receive go"
 msgstr "Adónde van los archivos que recibe"
 
-#: app/src/MainFrame.cpp:579
+#: app/src/MainFrame.cpp:578
 msgid "&Broadcast a file...\tCtrl+Shift+B"
 msgstr "&Difundir un archivo...\tCtrl+Shift+B"
 
-#: app/src/MainFrame.cpp:580
+#: app/src/MainFrame.cpp:579
 msgid ""
 "Sends a file to everyone on D2G, with repairs for stations that miss pieces"
 msgstr ""
 "Envía un archivo a todos en D2G, con reparaciones para las estaciones que "
 "pierdan fragmentos"
 
-#: app/src/MainFrame.cpp:581
+#: app/src/MainFrame.cpp:580
 msgid "Broadcast a pi&cture..."
 msgstr "Difundir una i&magen..."
 
-#: app/src/MainFrame.cpp:582
+#: app/src/MainFrame.cpp:581
 msgid ""
 "Sends a picture to everyone on D2G, shown as it comes, with repairs for "
 "stations that miss pieces"
@@ -1638,11 +1585,11 @@ msgstr ""
 "Envía una imagen a todos en D2G, mostrada según llega, con reparaciones para "
 "las estaciones que pierdan fragmentos"
 
-#: app/src/MainFrame.cpp:584
+#: app/src/MainFrame.cpp:583
 msgid "Sen&ds...\tCtrl+Shift+S"
 msgstr "En&víos...\tCtrl+Shift+S"
 
-#: app/src/MainFrame.cpp:585
+#: app/src/MainFrame.cpp:584
 msgid ""
 "Pictures coded ahead of time, ready to go at once, and the pictures you sent "
 "before"
@@ -1650,33 +1597,33 @@ msgstr ""
 "Imágenes codificadas de antemano, listas para salir, y las imágenes que ya "
 "envió"
 
-#: app/src/MainFrame.cpp:586
+#: app/src/MainFrame.cpp:585
 msgid "&Receive broadcast files automatically"
 msgstr "&Recibir automáticamente archivos difundidos"
 
-#: app/src/MainFrame.cpp:587
+#: app/src/MainFrame.cpp:586
 msgid "Files broadcast on D2G are saved in the received folder without asking"
 msgstr ""
 "Los archivos difundidos en D2G se guardan en la carpeta de recibidos sin "
 "preguntar"
 
-#: app/src/MainFrame.cpp:589
+#: app/src/MainFrame.cpp:588
 msgid "&Quit\tCtrl+Q"
 msgstr "&Salir\tCtrl+Q"
 
-#: app/src/MainFrame.cpp:592
+#: app/src/MainFrame.cpp:591
 msgid "&Message the selected station\tCtrl+M"
 msgstr "&Mensaje a la estación elegida\tCtrl+M"
 
-#: app/src/MainFrame.cpp:593
+#: app/src/MainFrame.cpp:592
 msgid "Starts a line to the station picked in the list, \"@W1AW\""
 msgstr "Empieza una línea para la estación elegida en la lista, \"@W1AW\""
 
-#: app/src/MainFrame.cpp:594
+#: app/src/MainFrame.cpp:593
 msgid "Request &roll call\tCtrl+I"
 msgstr "Pedir &pase de lista\tCtrl+I"
 
-#: app/src/MainFrame.cpp:595
+#: app/src/MainFrame.cpp:594
 msgid ""
 "Broadcasts your check-in (callsign, locator and whether you take sessions) "
 "and calls the roll: every Ragtime that hears it checks in back by Hand"
@@ -1684,21 +1631,19 @@ msgstr ""
 "Difunde su presentación (indicativo, locator y si acepta sesiones) y pasa "
 "lista: todo Ragtime que la oye responde por Mano"
 
-#: app/src/MainFrame.cpp:597
+#: app/src/MainFrame.cpp:596
 msgid "Change &frequency (QSY)..."
 msgstr "Cambiar de &frecuencia (QSY)..."
 
-#: app/src/MainFrame.cpp:598
-msgid ""
-"Tunes the rig to another frequency, telling the net where you went first"
-msgstr ""
-"Sintoniza el equipo en otra frecuencia, avisando antes a la red de adónde va"
+#: app/src/MainFrame.cpp:597
+msgid "Changes the rig's frequency, telling the net where you went first"
+msgstr "Cambia la frecuencia del equipo, avisando antes a la red de adónde va"
 
-#: app/src/MainFrame.cpp:599
+#: app/src/MainFrame.cpp:598
 msgid "Close &down (QRT)"
 msgstr "&Cerrar la estación (QRT)"
 
-#: app/src/MainFrame.cpp:600
+#: app/src/MainFrame.cpp:599
 msgid ""
 "Broadcasts a QRT: other stations show you as closing down until they hear "
 "you again"
@@ -1706,11 +1651,11 @@ msgstr ""
 "Difunde un QRT: las demás estaciones le muestran como cerrando hasta que "
 "vuelvan a oírle"
 
-#: app/src/MainFrame.cpp:602
+#: app/src/MainFrame.cpp:601
 msgid "&Call...\tCtrl+K"
 msgstr "&Llamar...\tCtrl+K"
 
-#: app/src/MainFrame.cpp:602
+#: app/src/MainFrame.cpp:601
 msgid ""
 "Starts a session (a ragchew) with the station picked in the list, or one you "
 "name"
@@ -1718,11 +1663,11 @@ msgstr ""
 "Inicia una sesión (un ragchew) con la estación elegida en la lista, o una "
 "que indique"
 
-#: app/src/MainFrame.cpp:604
+#: app/src/MainFrame.cpp:603
 msgid "&Leave the session\tCtrl+L"
 msgstr "&Dejar la sesión\tCtrl+L"
 
-#: app/src/MainFrame.cpp:605
+#: app/src/MainFrame.cpp:604
 msgid ""
 "Leaves once what you sent is acknowledged (DISCONNECT); while calling, stops "
 "the call"
@@ -1730,15 +1675,15 @@ msgstr ""
 "Sale cuando lo enviado esté confirmado (DISCONNECT); al llamar, detiene la "
 "llamada"
 
-#: app/src/MainFrame.cpp:606
+#: app/src/MainFrame.cpp:605
 msgid "Leave &now\tCtrl+Shift+L"
 msgstr "Salir &ya\tCtrl+Shift+L"
 
-#: app/src/MainFrame.cpp:606
+#: app/src/MainFrame.cpp:605
 msgid "Leaves at once (ABORT)"
 msgstr "Sale de inmediato (ABORT)"
 
-#: app/src/MainFrame.cpp:607
+#: app/src/MainFrame.cpp:606
 msgid ""
 "Offers files in the session, calling the station first if you aren't in one "
 "with it"
@@ -1746,57 +1691,57 @@ msgstr ""
 "Ofrece archivos en la sesión, llamando antes a la estación si no está en una "
 "con ella"
 
-#: app/src/MainFrame.cpp:607
+#: app/src/MainFrame.cpp:606
 msgid "Send a &file..."
 msgstr "Enviar un &archivo..."
 
-#: app/src/MainFrame.cpp:610
+#: app/src/MainFrame.cpp:609
 msgid "&Watch list..."
 msgstr "&Lista de vigilancia..."
 
-#: app/src/MainFrame.cpp:610
+#: app/src/MainFrame.cpp:609
 msgid ""
 "Bells on callsigns: a notification when one is heard on D2G or sends QRV"
 msgstr "Campanas en indicativos: un aviso cuando uno se oye en D2G o envía QRV"
 
-#: app/src/MainFrame.cpp:613
+#: app/src/MainFrame.cpp:612
 msgid "&Pause sending\tCtrl+P"
 msgstr "&Pausar envío\tCtrl+P"
 
-#: app/src/MainFrame.cpp:616
+#: app/src/MainFrame.cpp:615
 msgid "&Globus\tCtrl+Shift+G"
 msgstr "&Globus\tCtrl+Shift+G"
 
-#: app/src/MainFrame.cpp:617
+#: app/src/MainFrame.cpp:616
 msgid "&Ear\tCtrl+E"
 msgstr "&Oído\tCtrl+E"
 
-#: app/src/MainFrame.cpp:617
+#: app/src/MainFrame.cpp:616
 msgid "A waterfall of what the radio hears"
 msgstr "Una cascada de lo que oye la radio"
 
-#: app/src/MainFrame.cpp:618
+#: app/src/MainFrame.cpp:617
 msgid "&Microphone deck\tCtrl+Shift+M"
 msgstr "&Consola del micrófono\tCtrl+Shift+M"
 
-#: app/src/MainFrame.cpp:619
+#: app/src/MainFrame.cpp:618
 msgid "Push to talk: record a voice message for the net or the session"
 msgstr "Pulsar para hablar: grabar un mensaje de voz para la red o la sesión"
 
-#: app/src/MainFrame.cpp:625
+#: app/src/MainFrame.cpp:624
 msgid "Station &columns"
 msgstr "&Columnas de estaciones"
 
-#: app/src/MainFrame.cpp:626
+#: app/src/MainFrame.cpp:625
 msgid "The station table's columns, shown while Globus is off"
 msgstr ""
 "Las columnas de la tabla de estaciones, visibles mientras Globus está apagado"
 
-#: app/src/MainFrame.cpp:627
+#: app/src/MainFrame.cpp:626
 msgid "Keep tool windows on &top"
 msgstr "Ventanas de herramientas siempre &encima"
 
-#: app/src/MainFrame.cpp:628
+#: app/src/MainFrame.cpp:627
 msgid ""
 "The Ear, the microphone deck, the gearshift and pictures stay above the main "
 "window, from the next time each opens"
@@ -1804,31 +1749,31 @@ msgstr ""
 "El Oído, la consola del micrófono, la caja de cambios y las imágenes quedan "
 "sobre la ventana principal, desde la próxima vez que se abra cada una"
 
-#: app/src/MainFrame.cpp:631
+#: app/src/MainFrame.cpp:630
 msgid "&Broadcast\tCtrl+1"
 msgstr "&Difusión\tCtrl+1"
 
-#: app/src/MainFrame.cpp:632
+#: app/src/MainFrame.cpp:631
 msgid "&Session\tCtrl+2"
 msgstr "&Sesión\tCtrl+2"
 
-#: app/src/MainFrame.cpp:633
+#: app/src/MainFrame.cpp:632
 msgid "&Files\tCtrl+3"
 msgstr "&Archivos\tCtrl+3"
 
-#: app/src/MainFrame.cpp:634
+#: app/src/MainFrame.cpp:633
 msgid "Finds words in every Broadcast line and every ragchew kept"
 msgstr "Busca palabras en cada línea de Difusión y en cada ragchew guardado"
 
-#: app/src/MainFrame.cpp:634
+#: app/src/MainFrame.cpp:633
 msgid "Sea&rch...\tCtrl+F"
 msgstr "&Buscar...\tCtrl+F"
 
-#: app/src/MainFrame.cpp:636
+#: app/src/MainFrame.cpp:635
 msgid "P&hones..."
 msgstr "&Teléfonos..."
 
-#: app/src/MainFrame.cpp:636
+#: app/src/MainFrame.cpp:635
 msgid ""
 "Phones running Raggety that sit at this station over your network: pair one "
 "with a code, or forget one"
@@ -1836,35 +1781,35 @@ msgstr ""
 "Teléfonos con Raggety que se sientan en esta estación por su red: empareje "
 "uno con un código, u olvide uno"
 
-#: app/src/MainFrame.cpp:640
+#: app/src/MainFrame.cpp:639
 msgid "&Station...\tCtrl+,"
 msgstr "&Estación...\tCtrl+,"
 
-#: app/src/MainFrame.cpp:641
+#: app/src/MainFrame.cpp:640
 msgid "&Rig..."
 msgstr "E&quipo..."
 
-#: app/src/MainFrame.cpp:642
+#: app/src/MainFrame.cpp:641
 msgid "&Voice..."
 msgstr "&Voz..."
 
-#: app/src/MainFrame.cpp:642
+#: app/src/MainFrame.cpp:641
 msgid "The microphone and speaker for voice messages"
 msgstr "El micrófono y el altavoz para los mensajes de voz"
 
-#: app/src/MainFrame.cpp:643
+#: app/src/MainFrame.cpp:642
 msgid "Spo&tting..."
 msgstr "&Escuchas..."
 
-#: app/src/MainFrame.cpp:644
+#: app/src/MainFrame.cpp:643
 msgid "Reporting the stations you hear to PSKReporter, and who hears you"
 msgstr "Informar a PSKReporter de las estaciones que oye, y de quién le oye"
 
-#: app/src/MainFrame.cpp:645
+#: app/src/MainFrame.cpp:644
 msgid "&Plugins..."
 msgstr "&Complementos..."
 
-#: app/src/MainFrame.cpp:645
+#: app/src/MainFrame.cpp:644
 msgid ""
 "The plugins Ragtime runs: on or off, whether they may send, and what they "
 "wrote"
@@ -1872,29 +1817,29 @@ msgstr ""
 "Los complementos que ejecuta Ragtime: activados o no, si pueden enviar y lo "
 "que escribieron"
 
-#: app/src/MainFrame.cpp:647
+#: app/src/MainFrame.cpp:646
 msgid "&Clear the SWR trip..."
 msgstr "&Rearmar el disparo por ROE..."
 
-#: app/src/MainFrame.cpp:648
+#: app/src/MainFrame.cpp:647
 msgid "Lets Ragtime send and key the rig again after the SWR went over 3:1"
 msgstr ""
 "Permite que Ragtime vuelva a enviar y a manipular el equipo tras pasar la "
 "ROE de 3:1"
 
-#: app/src/MainFrame.cpp:649
+#: app/src/MainFrame.cpp:648
 msgid "&Gearshift...\tCtrl+G"
 msgstr "&Caja de cambios...\tCtrl+G"
 
-#: app/src/MainFrame.cpp:650
+#: app/src/MainFrame.cpp:649
 msgid "&500 Hz only\tCtrl+5"
 msgstr "Solo &500 Hz\tCtrl+5"
 
-#: app/src/MainFrame.cpp:651
+#: app/src/MainFrame.cpp:650
 msgid "Seal my broadcast &messages"
 msgstr "Sellar mis &mensajes difundidos"
 
-#: app/src/MainFrame.cpp:652
+#: app/src/MainFrame.cpp:651
 msgid ""
 "A minute after you stop sending, a seal goes out listing your messages, so a "
 "station that missed one can ask for it again. It is a transmission of its "
@@ -1906,11 +1851,11 @@ msgstr ""
 "una transmisión propia: de 10 a 60 s en el aire con un enlace pobre. Los "
 "archivos que difunde siempre se sellan."
 
-#: app/src/MainFrame.cpp:659
+#: app/src/MainFrame.cpp:658
 msgid "Save a &report..."
 msgstr "Guardar un &informe..."
 
-#: app/src/MainFrame.cpp:660
+#: app/src/MainFrame.cpp:659
 msgid ""
 "Zips the flight recorder (the last 7 days of the link to data2g-host) with "
 "your settings, to send with a bug"
@@ -1918,37 +1863,40 @@ msgstr ""
 "Comprime el registrador de vuelo (los últimos 7 días del enlace con data2g-"
 "host) con sus ajustes, para enviarlo con un fallo"
 
-#: app/src/MainFrame.cpp:662
+#: app/src/MainFrame.cpp:661
 msgid "Open the &flight recorder folder"
 msgstr "Abrir la carpeta del &registrador de vuelo"
 
-#: app/src/MainFrame.cpp:664
+#: app/src/MainFrame.cpp:663
 msgid "&About Ragtime"
 msgstr "&Acerca de Ragtime"
 
-#: app/src/MainFrame.cpp:667
+#: app/src/MainFrame.cpp:666
 msgid "&File"
 msgstr "&Archivo"
 
-#: app/src/MainFrame.cpp:668
+#: app/src/MainFrame.cpp:667
 msgid "S&tation"
 msgstr "Es&tación"
 
-#: app/src/MainFrame.cpp:669
+#: app/src/MainFrame.cpp:668
 msgid "&View"
 msgstr "&Ver"
 
-#: app/src/MainFrame.cpp:670
+#: app/src/MainFrame.cpp:669
 msgid "&Settings"
 msgstr "&Ajustes"
 
-#: app/src/MainFrame.cpp:671
+#: app/src/MainFrame.cpp:670
 msgid "&Help"
 msgstr "A&yuda"
 
-#: app/src/MainFrame.cpp:781
+#: app/src/MainFrame.cpp:780
 msgid ""
-"A plain chat and file-transfer client for Data2G.\n"
+"A plain chat client for Data2G. With file transfers. And images. And voice "
+"messages. And plugins. Okay, well, maybe it's not that plain after all.\n"
+"Blame Jeff Baitis AG7EW.\n"
+"\n"
 "Welcome to the D2G net. Sometimes we ragchew.\n"
 "\n"
 "Ragtime talks to a data2g-host you run; it never starts one.\n"
@@ -1956,7 +1904,11 @@ msgid ""
 "Spotting: data from PSK Reporter by Philip Gladstone. Live spots from mqtt."
 "pskreporter.info by Tom Fanning M0LTE."
 msgstr ""
-"Un cliente sencillo de chat y transferencia de archivos para Data2G.\n"
+"Un cliente de chat sencillo para Data2G. Con transferencia de archivos. E "
+"imágenes. Y mensajes de voz. Y complementos. Bueno, vale, quizá no sea tan "
+"sencillo después de todo.\n"
+"La culpa es de Jeff Baitis AG7EW.\n"
+"\n"
 "Bienvenido a la red D2G. A veces hacemos ragchew.\n"
 "\n"
 "Ragtime habla con un data2g-host que usted ejecuta; nunca lo inicia.\n"
@@ -1964,95 +1916,95 @@ msgstr ""
 "Escuchas: datos de PSK Reporter, de Philip Gladstone. Escuchas en directo de "
 "mqtt.pskreporter.info, de Tom Fanning M0LTE."
 
-#: app/src/MainFrame.cpp:787
+#: app/src/MainFrame.cpp:788
 #, c-format
 msgid "Pictures: %s"
 msgstr "Imágenes: %s"
 
-#: app/src/MainFrame.cpp:792
+#: app/src/MainFrame.cpp:793
 msgid "Tim Vetter: the macOS port"
 msgstr "Tim Vetter: la versión para macOS"
 
-#: app/src/MainFrame.cpp:793
+#: app/src/MainFrame.cpp:794
 msgid "Eduardo, N4EAC: hot frequencies on the dial"
 msgstr "Eduardo, N4EAC: frecuencias favoritas en el dial"
 
-#: app/src/MainFrame.cpp:794
+#: app/src/MainFrame.cpp:795
 msgid "Larry O'Cull: dark mode on Windows"
 msgstr "Larry O'Cull: modo oscuro en Windows"
 
-#: app/src/MainFrame.cpp:795
+#: app/src/MainFrame.cpp:796
 msgid "KJ4PRT: the control socket and ragtimectl"
 msgstr "KJ4PRT: el socket de control y ragtimectl"
 
-#: app/src/MainFrame.cpp:796
+#: app/src/MainFrame.cpp:797
 msgid "Jesse Forkum: Ion HF"
 msgstr "Jesse Forkum: Ion HF"
 
-#: app/src/MainFrame.cpp:832 app/src/MainFrame.cpp:2074
-#: app/src/MainFrame.cpp:3429 app/src/PictureDialog.cpp:277
+#: app/src/MainFrame.cpp:833 app/src/MainFrame.cpp:2072
+#: app/src/MainFrame.cpp:3440 app/src/PictureDialog.cpp:276
 #: app/src/SearchPage.cpp:135 app/src/SearchPage.cpp:217
 #: app/src/SearchPage.cpp:622 app/src/SettingsDialog.cpp:348
 msgid "Broadcast"
 msgstr "Difusión"
 
-#: app/src/MainFrame.cpp:834 app/src/MainFrame.cpp:2087
+#: app/src/MainFrame.cpp:835 app/src/MainFrame.cpp:2085
 msgid "Session · none"
 msgstr "Sesión · ninguna"
 
-#: app/src/MainFrame.cpp:836 app/src/SettingsDialog.cpp:323
+#: app/src/MainFrame.cpp:837 app/src/SettingsDialog.cpp:323
 msgid "Files"
 msgstr "Archivos"
 
-#: app/src/MainFrame.cpp:918
+#: app/src/MainFrame.cpp:919
 msgid "Tune: {0}"
 msgstr "Sintonía: {0}"
 
-#: app/src/MainFrame.cpp:1095
+#: app/src/MainFrame.cpp:1096
 msgid "Files go in a session: call a station first, then drop them here."
 msgstr ""
 "Los archivos van en una sesión: llame primero a una estación y luego "
 "suéltelos aquí."
 
-#: app/src/MainFrame.cpp:1095 app/src/MainFrame.cpp:2730
-#: app/src/MainFrame.cpp:2771
+#: app/src/MainFrame.cpp:1096 app/src/MainFrame.cpp:2728
+#: app/src/MainFrame.cpp:2769
 msgid "Send a file"
 msgstr "Enviar un archivo"
 
-#: app/src/MainFrame.cpp:1216
+#: app/src/MainFrame.cpp:1217
 msgid "Reports go from {0} for now, as {1} asked; Settings keeps yours."
 msgstr ""
 "Por ahora los informes salen desde {0}, como pidió {1}; Ajustes conserva el "
 "suyo."
 
-#: app/src/MainFrame.cpp:1229 app/src/SettingsDialog.cpp:244
+#: app/src/MainFrame.cpp:1230 app/src/SettingsDialog.cpp:244
 msgid "Language"
 msgstr "Idioma"
 
-#: app/src/MainFrame.cpp:1229
+#: app/src/MainFrame.cpp:1230
 msgid "Ragtime will use the language picked from its next start."
 msgstr "Ragtime usará el idioma elegido desde su próximo inicio."
 
-#: app/src/MainFrame.cpp:1282
+#: app/src/MainFrame.cpp:1283
 msgid "Heard a {0} burst at {1} that didn't decode; it may not be D2G's"
 msgstr ""
 "Se oyó una ráfaga {0} a {1} que no se decodificó; puede que no sea de D2G"
 
-#: app/src/MainFrame.cpp:1284
+#: app/src/MainFrame.cpp:1285
 msgid "Heard a {0} burst that didn't decode; it may not be D2G's"
 msgstr "Se oyó una ráfaga {0} que no se decodificó; puede que no sea de D2G"
 
-#: app/src/MainFrame.cpp:1314
+#: app/src/MainFrame.cpp:1312
 msgid "Heard {0} burst on D2G that didn't decode"
 msgid_plural "Heard {0} bursts on D2G that didn't decode"
 msgstr[0] "Se oyó {0} ráfaga en D2G que no se decodificó"
 msgstr[1] "Se oyeron {0} ráfagas en D2G que no se decodificaron"
 
-#: app/src/MainFrame.cpp:1319
+#: app/src/MainFrame.cpp:1317
 msgid "data2g-host refused \"{0}\""
 msgstr "data2g-host rechazó \"{0}\""
 
-#: app/src/MainFrame.cpp:1322
+#: app/src/MainFrame.cpp:1320
 msgid ""
 "This modem has no D2G groups (it refused BCAST OPEN): broadcasting KISS "
 "without extensions on its port 0"
@@ -2060,23 +2012,23 @@ msgstr ""
 "Este módem no tiene grupos D2G (rechazó BCAST OPEN): difundiendo KISS sin "
 "extensiones en su puerto 0"
 
-#: app/src/MainFrame.cpp:1339
+#: app/src/MainFrame.cpp:1337
 msgid "the QSY didn't go"
 msgstr "el QSY no salió"
 
-#: app/src/MainFrame.cpp:1477
+#: app/src/MainFrame.cpp:1475
 msgid "the QSY hadn't gone after a minute"
 msgstr "el QSY no había salido tras un minuto"
 
-#: app/src/MainFrame.cpp:1526
+#: app/src/MainFrame.cpp:1524
 msgid "Waiting for your callsign"
 msgstr "Esperando su indicativo"
 
-#: app/src/MainFrame.cpp:1530
+#: app/src/MainFrame.cpp:1528
 msgid "Connected, KISS without extensions"
 msgstr "Conectado, KISS sin extensiones"
 
-#: app/src/MainFrame.cpp:1532
+#: app/src/MainFrame.cpp:1530
 #, c-format
 msgid ""
 "The modem on these ports answered BCAST OPEN with WRONG: it isn't data2g-"
@@ -2093,11 +2045,11 @@ msgstr ""
 "de lista), caja de cambios ni S/R. Una trama mayor que la del módem se corta "
 "allí y se pierde."
 
-#: app/src/MainFrame.cpp:1540
+#: app/src/MainFrame.cpp:1538
 msgid "Connected, opening D2G"
 msgstr "Conectado, abriendo D2G"
 
-#: app/src/MainFrame.cpp:1543
+#: app/src/MainFrame.cpp:1541
 msgid ""
 "Ragtime talks to a data2g-host you run; it never starts one. Settings > "
 "Station"
@@ -2105,211 +2057,211 @@ msgstr ""
 "Ragtime habla con un data2g-host que usted ejecuta; nunca lo inicia. Ajustes "
 "> Estación"
 
-#: app/src/MainFrame.cpp:1547
+#: app/src/MainFrame.cpp:1545
 #, c-format
 msgid "Modem %s"
 msgstr "Módem %s"
 
-#: app/src/MainFrame.cpp:1588
+#: app/src/MainFrame.cpp:1586
 msgid "Dark mode"
 msgstr "Modo oscuro"
 
-#: app/src/MainFrame.cpp:1588
+#: app/src/MainFrame.cpp:1586
 msgid "Light mode"
 msgstr "Modo claro"
 
-#: app/src/MainFrame.cpp:1599
+#: app/src/MainFrame.cpp:1597
 #, c-format
 msgid "Mode %s"
 msgstr "Modo %s"
 
-#: app/src/MainFrame.cpp:1599
+#: app/src/MainFrame.cpp:1597
 msgid "Mode: the host's"
 msgstr "Modo: el del host"
 
-#: app/src/MainFrame.cpp:1613
+#: app/src/MainFrame.cpp:1611
 msgid "Seal due"
 msgstr "Sello pendiente"
 
-#: app/src/MainFrame.cpp:1615
+#: app/src/MainFrame.cpp:1613
 msgid "Seal rides with our next burst, or goes alone in {0}"
 msgstr "El sello va con nuestra próxima ráfaga, o sale solo en {0}"
 
-#: app/src/MainFrame.cpp:1617
+#: app/src/MainFrame.cpp:1615
 msgid "Next seal in {0}"
 msgstr "Próximo sello en {0}"
 
-#: app/src/MainFrame.cpp:1643
+#: app/src/MainFrame.cpp:1641
 msgid "it hasn't gone yet, so the fix is free"
 msgstr "aún no ha salido, así que la corrección es gratis"
 
-#: app/src/MainFrame.cpp:1650
+#: app/src/MainFrame.cpp:1648
 msgid "one more burst, about {0} s"
 msgstr "una ráfaga más, unos {0} s"
 
-#: app/src/MainFrame.cpp:1651
+#: app/src/MainFrame.cpp:1649
 msgid "one more burst, about {0} s in {1}"
 msgstr "una ráfaga más, unos {0} s en {1}"
 
-#: app/src/MainFrame.cpp:1659
+#: app/src/MainFrame.cpp:1657
 msgid "; open {0} more"
 msgstr "; abrir {0} más"
 
-#: app/src/MainFrame.cpp:1692
+#: app/src/MainFrame.cpp:1690
 msgid "{0} message from {1}"
 msgid_plural "{0} messages from {1}"
 msgstr[0] "{0} mensaje de {1}"
 msgstr[1] "{0} mensajes de {1}"
 
-#: app/src/MainFrame.cpp:1694
+#: app/src/MainFrame.cpp:1692
 msgid "{0} on D2G"
 msgstr "{0} en D2G"
 
-#: app/src/MainFrame.cpp:1694
+#: app/src/MainFrame.cpp:1692
 msgid "{0} to you on D2G"
 msgstr "{0} para usted en D2G"
 
-#: app/src/MainFrame.cpp:1696
+#: app/src/MainFrame.cpp:1694
 msgid "{0} message on D2G"
 msgid_plural "{0} messages on D2G"
 msgstr[0] "{0} mensaje en D2G"
 msgstr[1] "{0} mensajes en D2G"
 
-#: app/src/MainFrame.cpp:1736 core/src/session/SessionChat.cpp:1430
+#: app/src/MainFrame.cpp:1734 core/src/session/SessionChat.cpp:1430
 msgid "heard {0}"
 msgstr "oído {0}"
 
-#: app/src/MainFrame.cpp:1742
+#: app/src/MainFrame.cpp:1740
 msgid "Not heard this run · last heard {0}"
 msgstr "No oído en esta sesión · oído por última vez {0}"
 
-#: app/src/MainFrame.cpp:1743
+#: app/src/MainFrame.cpp:1741
 msgid "Not heard in the last {0} day"
 msgid_plural "Not heard in the last {0} days"
 msgstr[0] "No oído en el último {0} día"
 msgstr[1] "No oído en los últimos {0} días"
 
-#: app/src/MainFrame.cpp:1754
+#: app/src/MainFrame.cpp:1752
 msgid "Heard most on {0}: {1} day"
 msgid_plural "Heard most on {0}: {1} days"
 msgstr[0] "Oído sobre todo en {0}: {1} día"
 msgstr[1] "Oído sobre todo en {0}: {1} días"
 
-#: app/src/MainFrame.cpp:1756 app/src/PathStripView.cpp:220
+#: app/src/MainFrame.cpp:1754 app/src/PathStripView.cpp:220
 #: core/src/radio/PathLog.cpp:273
 msgid ", median {0}"
 msgstr ", mediana {0}"
 
-#: app/src/MainFrame.cpp:1827
+#: app/src/MainFrame.cpp:1825
 #, c-format
 msgid "Stop calling %s"
 msgstr "Dejar de llamar a %s"
 
-#: app/src/MainFrame.cpp:1828
+#: app/src/MainFrame.cpp:1826
 #, c-format
 msgid "Leave the session with %s"
 msgstr "Dejar la sesión con %s"
 
-#: app/src/MainFrame.cpp:1833 app/src/MainFrame.cpp:2394
-#: app/src/MainFrame.cpp:2422 app/src/MainFrame.cpp:6077
+#: app/src/MainFrame.cpp:1831 app/src/MainFrame.cpp:2392
+#: app/src/MainFrame.cpp:2420 app/src/MainFrame.cpp:6083
 #: app/src/SessionPage.cpp:637
 #, c-format
 msgid "Call %s"
 msgstr "Llamar a %s"
 
-#: app/src/MainFrame.cpp:1836
+#: app/src/MainFrame.cpp:1834
 #, c-format
 msgid "Message @%s"
 msgstr "Mensaje a @%s"
 
-#: app/src/MainFrame.cpp:1840
+#: app/src/MainFrame.cpp:1838
 #, c-format
 msgid "Ping %s"
 msgstr "Ping a %s"
 
-#: app/src/MainFrame.cpp:1841
+#: app/src/MainFrame.cpp:1839
 msgid "Asks it how well it hears us; it answers by itself, in this gear"
 msgstr "Le pregunta qué tal nos oye; responde solo, en esta marcha"
 
-#: app/src/MainFrame.cpp:1843
+#: app/src/MainFrame.cpp:1841
 #, c-format
 msgid "Send a file to %s..."
 msgstr "Enviar un archivo a %s..."
 
-#: app/src/MainFrame.cpp:1845
+#: app/src/MainFrame.cpp:1843
 msgid "Copy callsign"
 msgstr "Copiar indicativo"
 
-#: app/src/MainFrame.cpp:1848
+#: app/src/MainFrame.cpp:1846
 #, c-format
 msgid "Watch %s"
 msgstr "Vigilar a %s"
 
-#: app/src/MainFrame.cpp:1849
+#: app/src/MainFrame.cpp:1847
 msgid "A notification when it is heard on D2G or sends QRV"
 msgstr "Un aviso cuando se oiga en D2G o envíe QRV"
 
-#: app/src/MainFrame.cpp:1853 app/src/MainFrame.cpp:1861
+#: app/src/MainFrame.cpp:1851 app/src/MainFrame.cpp:1859
 #, c-format
 msgid "Tell me when %s is free"
 msgstr "Avisarme cuando %s esté libre"
 
-#: app/src/MainFrame.cpp:1864
+#: app/src/MainFrame.cpp:1862
 #, c-format
 msgid "Paths heard from %s..."
 msgstr "Trayectos oídos de %s..."
 
-#: app/src/MainFrame.cpp:1936
+#: app/src/MainFrame.cpp:1934
 msgid "Copy locator"
 msgstr "Copiar locator"
 
-#: app/src/MainFrame.cpp:1937
+#: app/src/MainFrame.cpp:1935
 msgid "Centre here"
 msgstr "Centrar aquí"
 
-#: app/src/MainFrame.cpp:1961
+#: app/src/MainFrame.cpp:1959
 msgid "Layers"
 msgstr "Capas"
 
-#: app/src/MainFrame.cpp:2047 app/src/MainFrame.cpp:6480
+#: app/src/MainFrame.cpp:2045 app/src/MainFrame.cpp:6487
 #, c-format
 msgid "%s (not answering)"
 msgstr "%s (no responde)"
 
-#: app/src/MainFrame.cpp:2075
+#: app/src/MainFrame.cpp:2073
 #, c-format
 msgid "Broadcast (%zu)"
 msgstr "Difusión (%zu)"
 
-#: app/src/MainFrame.cpp:2085
+#: app/src/MainFrame.cpp:2083
 #, c-format
 msgid "Session · %s (read only)"
 msgstr "Sesión · %s (solo lectura)"
 
-#: app/src/MainFrame.cpp:2089
+#: app/src/MainFrame.cpp:2087
 #, c-format
 msgid "Session · calling %s"
 msgstr "Sesión · llamando a %s"
 
-#: app/src/MainFrame.cpp:2091
+#: app/src/MainFrame.cpp:2089
 #, c-format
 msgid "Session · %s"
 msgstr "Sesión · %s"
 
-#: app/src/MainFrame.cpp:2169 app/src/SendsFrame.cpp:348
+#: app/src/MainFrame.cpp:2167 app/src/SendsFrame.cpp:348
 msgid "Search"
 msgstr "Buscar"
 
-#: app/src/MainFrame.cpp:2252
+#: app/src/MainFrame.cpp:2250
 msgid "That line isn't in the Broadcast log any more."
 msgstr "Esa línea ya no está en el registro de Difusión."
 
-#: app/src/MainFrame.cpp:2259
+#: app/src/MainFrame.cpp:2257
 #, c-format
 msgid "%s: %zu of %zu on Broadcast"
 msgstr "%s: %zu de %zu en Difusión"
 
-#: app/src/MainFrame.cpp:2268
+#: app/src/MainFrame.cpp:2266
 #, c-format
 msgid ""
 "A ragchew with %s is up, so the Session tab is its until you Leave. The line "
@@ -2318,68 +2270,68 @@ msgstr ""
 "Hay un ragchew con %s en curso, así que la pestaña Sesión es suya hasta que "
 "salga. La línea se muestra abajo."
 
-#: app/src/MainFrame.cpp:2281
+#: app/src/MainFrame.cpp:2279
 msgid "That line isn't in the ragchew's log any more."
 msgstr "Esa línea ya no está en el registro del ragchew."
 
-#: app/src/MainFrame.cpp:2288
+#: app/src/MainFrame.cpp:2286
 #, c-format
 msgid "%s: %zu of %zu in this ragchew"
 msgstr "%s: %zu de %zu en este ragchew"
 
-#: app/src/MainFrame.cpp:2317
+#: app/src/MainFrame.cpp:2315
 msgid "Call a station"
 msgstr "Llamar a una estación"
 
-#: app/src/MainFrame.cpp:2317
+#: app/src/MainFrame.cpp:2315
 msgid "The callsign of the station to call:"
 msgstr "El indicativo de la estación a la que llamar:"
 
-#: app/src/MainFrame.cpp:2351
+#: app/src/MainFrame.cpp:2349
 #, c-format
 msgid "You're in a session with %s. Leave it and call %s?"
 msgstr "Está en sesión con %s. ¿Dejarla y llamar a %s?"
 
-#: app/src/MainFrame.cpp:2353
+#: app/src/MainFrame.cpp:2351
 msgid "One session at a time"
 msgstr "Una sesión a la vez"
 
-#: app/src/MainFrame.cpp:2354
+#: app/src/MainFrame.cpp:2352
 msgid "Leave and call"
 msgstr "Dejar y llamar"
 
-#: app/src/MainFrame.cpp:2354 app/src/MainFrame.cpp:2453
+#: app/src/MainFrame.cpp:2352 app/src/MainFrame.cpp:2451
 msgid "Stay"
 msgstr "Quedarse"
 
-#: app/src/MainFrame.cpp:2362
+#: app/src/MainFrame.cpp:2360
 msgid "Can't call: receive only. {0}"
 msgstr "No se puede llamar: solo recepción. {0}"
 
-#: app/src/MainFrame.cpp:2369
+#: app/src/MainFrame.cpp:2367
 msgid "Can't call: data2g-host's session data port isn't connected"
 msgstr ""
 "No se puede llamar: el puerto de datos de sesión de data2g-host no está "
 "conectado"
 
-#: app/src/MainFrame.cpp:2370
+#: app/src/MainFrame.cpp:2368
 msgid "Can't call: data2g-host isn't connected"
 msgstr "No se puede llamar: data2g-host no está conectado"
 
-#: app/src/MainFrame.cpp:2381
+#: app/src/MainFrame.cpp:2379
 msgid "{0} is in a {1}: {2}."
 msgstr "{0} está en un {1}: {2}."
 
-#: app/src/MainFrame.cpp:2381
+#: app/src/MainFrame.cpp:2379
 msgid "{0} is {1}: {2}."
 msgstr "{0} está {1}: {2}."
 
-#: app/src/MainFrame.cpp:2383 app/src/MainFrame.cpp:2389
+#: app/src/MainFrame.cpp:2381 app/src/MainFrame.cpp:2387
 #: core/src/broadcast/Stations.cpp:48 core/src/broadcast/Stations.cpp:345
 msgid "No sessions"
 msgstr "Sin sesiones"
 
-#: app/src/MainFrame.cpp:2392
+#: app/src/MainFrame.cpp:2390
 msgid ""
 "\n"
 "\n"
@@ -2389,7 +2341,7 @@ msgstr ""
 "\n"
 "¿Llamar igualmente, enviarle un mensaje en D2G o esperar su QRV?"
 
-#: app/src/MainFrame.cpp:2393
+#: app/src/MainFrame.cpp:2391
 msgid ""
 "\n"
 "\n"
@@ -2399,37 +2351,37 @@ msgstr ""
 "\n"
 "¿Llamar igualmente o enviarle un mensaje en D2G?"
 
-#: app/src/MainFrame.cpp:2396
+#: app/src/MainFrame.cpp:2394
 msgid "Call anyway"
 msgstr "Llamar igualmente"
 
-#: app/src/MainFrame.cpp:2396
+#: app/src/MainFrame.cpp:2394
 msgid "Message instead"
 msgstr "Enviar mensaje"
 
-#: app/src/MainFrame.cpp:2397 app/src/MainFrame.cpp:6076
+#: app/src/MainFrame.cpp:2395 app/src/MainFrame.cpp:6082
 msgid "Tell me when free"
 msgstr "Avisarme cuando esté libre"
 
-#: app/src/MainFrame.cpp:2402
+#: app/src/MainFrame.cpp:2400
 msgid "Waiting for {0} to be free: Ragtime offers the call at its QRV"
 msgstr "Esperando a que {0} esté libre: Ragtime ofrece la llamada con su QRV"
 
-#: app/src/MainFrame.cpp:2420
+#: app/src/MainFrame.cpp:2418
 #, c-format
 msgid "Call %s for a ragchew?"
 msgstr "¿Llamar a %s para un ragchew?"
 
-#: app/src/MainFrame.cpp:2423 app/src/MainFrame.cpp:2855
+#: app/src/MainFrame.cpp:2421 app/src/MainFrame.cpp:2853
 #: core/src/broadcast/Stations.cpp:26
 msgid "Call"
 msgstr "Llamar"
 
-#: app/src/MainFrame.cpp:2429
+#: app/src/MainFrame.cpp:2427
 msgid "Couldn't call {0}"
 msgstr "No se pudo llamar a {0}"
 
-#: app/src/MainFrame.cpp:2450
+#: app/src/MainFrame.cpp:2448
 #, c-format
 msgid ""
 "A file is still moving with %s. Leave anyway? It can carry on next time."
@@ -2437,15 +2389,15 @@ msgstr ""
 "Aún se está moviendo un archivo con %s. ¿Salir igualmente? Puede continuar "
 "la próxima vez."
 
-#: app/src/MainFrame.cpp:2452
+#: app/src/MainFrame.cpp:2450
 msgid "Leave the session"
 msgstr "Dejar la sesión"
 
-#: app/src/MainFrame.cpp:2453 app/src/SessionPage.cpp:377
+#: app/src/MainFrame.cpp:2451 app/src/SessionPage.cpp:377
 msgid "Leave"
 msgstr "Salir"
 
-#: app/src/MainFrame.cpp:2610
+#: app/src/MainFrame.cpp:2608
 #, c-format
 msgid ""
 "The files log %s isn't Ragtime's; it is left alone and a new one kept beside "
@@ -2454,90 +2406,90 @@ msgstr ""
 "El registro de archivos %s no es de Ragtime; se deja como está y se guarda "
 "uno nuevo a su lado."
 
-#: app/src/MainFrame.cpp:2633
+#: app/src/MainFrame.cpp:2631
 msgid "Couldn't save the files log, {0}"
 msgstr "No se pudo guardar el registro de archivos, {0}"
 
-#: app/src/MainFrame.cpp:2664
+#: app/src/MainFrame.cpp:2662
 msgid "No transfers"
 msgstr "Sin transferencias"
 
-#: app/src/MainFrame.cpp:2665 app/src/MainFrame.cpp:2698
+#: app/src/MainFrame.cpp:2663 app/src/MainFrame.cpp:2696
 msgid "{0} from {1}"
 msgstr "{0} de {1}"
 
-#: app/src/MainFrame.cpp:2665 app/src/MainFrame.cpp:2698
+#: app/src/MainFrame.cpp:2663 app/src/MainFrame.cpp:2696
 msgid "{0} to {1}"
 msgstr "{0} para {1}"
 
-#: app/src/MainFrame.cpp:2681
+#: app/src/MainFrame.cpp:2679
 msgid "{0} is sending {1}, {2}"
 msgstr "{0} está enviando {1}, {2}"
 
-#: app/src/MainFrame.cpp:2681
+#: app/src/MainFrame.cpp:2679
 msgid "{0} offers {1}, {2}"
 msgstr "{0} ofrece {1}, {2}"
 
-#: app/src/MainFrame.cpp:2697
+#: app/src/MainFrame.cpp:2695
 msgid ", part kept"
 msgstr ", parte guardada"
 
-#: app/src/MainFrame.cpp:2697
+#: app/src/MainFrame.cpp:2695
 msgid ", part sent"
 msgstr ", parte enviada"
 
-#: app/src/MainFrame.cpp:2730
+#: app/src/MainFrame.cpp:2728
 msgid "The callsign of the station to send files to:"
 msgstr "El indicativo de la estación a la que enviar archivos:"
 
-#: app/src/MainFrame.cpp:2741
+#: app/src/MainFrame.cpp:2739
 #, c-format
 msgid "Files go in a session. Call %s and send them once you're connected?"
 msgstr ""
 "Los archivos van en una sesión. ¿Llamar a %s y enviarlos cuando esté "
 "conectado?"
 
-#: app/src/MainFrame.cpp:2743
+#: app/src/MainFrame.cpp:2741
 #, c-format
 msgid "Send a file to %s"
 msgstr "Enviar un archivo a %s"
 
-#: app/src/MainFrame.cpp:2744
+#: app/src/MainFrame.cpp:2742
 msgid "Pick files and call"
 msgstr "Elegir archivos y llamar"
 
-#: app/src/MainFrame.cpp:2747 app/src/MainFrame.cpp:2792
-#: app/src/MainFrame.cpp:3364 app/src/MainFrame.cpp:3619
+#: app/src/MainFrame.cpp:2745 app/src/MainFrame.cpp:2790
+#: app/src/MainFrame.cpp:3375 app/src/MainFrame.cpp:3630
 msgid "All files|*"
 msgstr "Todos los archivos|*"
 
-#: app/src/MainFrame.cpp:2747
+#: app/src/MainFrame.cpp:2745
 #, c-format
 msgid "Send to %s"
 msgstr "Enviar a %s"
 
-#: app/src/MainFrame.cpp:2791
+#: app/src/MainFrame.cpp:2789
 #, c-format
 msgid "Save %s from %s"
 msgstr "Guardar %s de %s"
 
-#: app/src/MainFrame.cpp:2802
+#: app/src/MainFrame.cpp:2800
 msgid "Save the file"
 msgstr "Guardar el archivo"
 
-#: app/src/MainFrame.cpp:2823 app/src/MainFrame.cpp:2951
-#: app/src/MainFrame.cpp:3680
+#: app/src/MainFrame.cpp:2821 app/src/MainFrame.cpp:2949
+#: app/src/MainFrame.cpp:3691
 #, c-format
 msgid "Your picture: %s"
 msgstr "Su imagen: %s"
 
-#: app/src/MainFrame.cpp:2824 app/src/MainFrame.cpp:2952
-#: app/src/MainFrame.cpp:3681
+#: app/src/MainFrame.cpp:2822 app/src/MainFrame.cpp:2950
+#: app/src/MainFrame.cpp:3692
 #, c-format
 msgid "Picture from %s: %s"
 msgstr "Imagen de %s: %s"
 
-#: app/src/MainFrame.cpp:2852
+#: app/src/MainFrame.cpp:2850
 #, c-format
 msgid ""
 "Call %s first? The request goes into the session once you're connected:\n"
@@ -2548,221 +2500,221 @@ msgstr ""
 "\n"
 "\"%s\""
 
-#: app/src/MainFrame.cpp:2854
+#: app/src/MainFrame.cpp:2852
 #, c-format
 msgid "Ask %s"
 msgstr "Preguntar a %s"
 
-#: app/src/MainFrame.cpp:2874
+#: app/src/MainFrame.cpp:2872
 #, c-format
 msgid "&Send the rest to %s"
 msgstr "&Enviar el resto a %s"
 
-#: app/src/MainFrame.cpp:2876 app/src/MainFrame.cpp:2897
+#: app/src/MainFrame.cpp:2874 app/src/MainFrame.cpp:2895
 msgid "&Keep 7 days longer"
 msgstr "&Guardar 7 días más"
 
-#: app/src/MainFrame.cpp:2878
+#: app/src/MainFrame.cpp:2876
 msgid "&Forget it"
 msgstr "&Olvidarlo"
 
-#: app/src/MainFrame.cpp:2896
+#: app/src/MainFrame.cpp:2894
 #, c-format
 msgid "&Ask %s to send the rest"
 msgstr "&Pedir a %s que envíe el resto"
 
-#: app/src/MainFrame.cpp:2899
+#: app/src/MainFrame.cpp:2897
 msgid "&Delete part"
 msgstr "&Borrar la parte"
 
-#: app/src/MainFrame.cpp:2921
+#: app/src/MainFrame.cpp:2919
 msgid "&Save"
 msgstr "&Guardar"
 
-#: app/src/MainFrame.cpp:2921
+#: app/src/MainFrame.cpp:2919
 msgid "&Save (carry on from the part kept)"
 msgstr "&Guardar (seguir desde la parte guardada)"
 
-#: app/src/MainFrame.cpp:2922
+#: app/src/MainFrame.cpp:2920
 msgid "Save &as..."
 msgstr "Guardar &como..."
 
-#: app/src/MainFrame.cpp:2923
+#: app/src/MainFrame.cpp:2921
 msgid "&Decline"
 msgstr "&Rechazar"
 
-#: app/src/MainFrame.cpp:2929
+#: app/src/MainFrame.cpp:2927
 msgid "Move &up the queue"
 msgstr "&Subir en la cola"
 
-#: app/src/MainFrame.cpp:2930
+#: app/src/MainFrame.cpp:2928
 msgid "Move &down the queue"
 msgstr "&Bajar en la cola"
 
-#: app/src/MainFrame.cpp:2932
+#: app/src/MainFrame.cpp:2930
 msgid "&Remove from the queue"
 msgstr "&Quitar de la cola"
 
-#: app/src/MainFrame.cpp:2938
+#: app/src/MainFrame.cpp:2936
 msgid "&Cancel"
 msgstr "&Cancelar"
 
-#: app/src/MainFrame.cpp:2953
+#: app/src/MainFrame.cpp:2951
 msgid "&View the picture"
 msgstr "&Ver la imagen"
 
-#: app/src/MainFrame.cpp:2982
+#: app/src/MainFrame.cpp:2980
 msgid "&Broadcast it again..."
 msgstr "&Difundirlo de nuevo..."
 
-#: app/src/MainFrame.cpp:3005
+#: app/src/MainFrame.cpp:3003
 #, c-format
 msgid "&Ask %s to send it again"
 msgstr "&Pedir a %s que lo envíe de nuevo"
 
-#: app/src/MainFrame.cpp:3011
+#: app/src/MainFrame.cpp:3009
 #, c-format
 msgid "&Send it to %s again"
 msgstr "&Enviarlo de nuevo a %s"
 
-#: app/src/MainFrame.cpp:3086 app/src/MainFrame.cpp:3112
+#: app/src/MainFrame.cpp:3084 app/src/MainFrame.cpp:3110
 msgid "not on D2G"
 msgstr "no está en D2G"
 
-#: app/src/MainFrame.cpp:3087 app/src/MainFrame.cpp:3113
+#: app/src/MainFrame.cpp:3085 app/src/MainFrame.cpp:3111
 msgid "receive only"
 msgstr "solo recepción"
 
-#: app/src/MainFrame.cpp:3089 app/src/MainFrame.cpp:3115
+#: app/src/MainFrame.cpp:3087 app/src/MainFrame.cpp:3113
 msgid "our session holds D2G"
 msgstr "nuestra sesión retiene D2G"
 
-#: app/src/MainFrame.cpp:3092
+#: app/src/MainFrame.cpp:3090
 msgid "in a session"
 msgstr "en una sesión"
 
-#: app/src/MainFrame.cpp:3093
+#: app/src/MainFrame.cpp:3091
 msgid "its Ragtime doesn't answer pings"
 msgstr "su Ragtime no responde a pings"
 
-#: app/src/MainFrame.cpp:3097
+#: app/src/MainFrame.cpp:3095
 msgid "a ping to it is still going out"
 msgstr "aún está saliendo un ping hacia él"
 
-#: app/src/MainFrame.cpp:3114
+#: app/src/MainFrame.cpp:3112
 msgid "sending is paused"
 msgstr "el envío está en pausa"
 
-#: app/src/MainFrame.cpp:3125
+#: app/src/MainFrame.cpp:3123
 msgid ""
 "QRT sent: other stations show you as closing down until they hear you again"
 msgstr ""
 "QRT enviado: las demás estaciones le muestran como cerrando hasta que "
 "vuelvan a oírle"
 
-#: app/src/MainFrame.cpp:3144
+#: app/src/MainFrame.cpp:3142
 msgid ""
 "Tell the net you're moving to {0}?\n"
 "\n"
-"The QSY goes on this frequency, where they hear you now, and the rig tunes "
-"once it has gone."
+"The QSY goes on this frequency, where they hear you now, and the rig changes "
+"frequency once it has gone."
 msgstr ""
 "¿Avisar a la red de que pasa a {0}?\n"
 "\n"
-"El QSY sale en esta frecuencia, donde le oyen ahora, y el equipo sintoniza "
-"cuando haya salido."
+"El QSY sale en esta frecuencia, donde le oyen ahora, y el equipo cambia de "
+"frecuencia cuando haya salido."
 
-#: app/src/MainFrame.cpp:3147 app/src/MainFrame.cpp:3186
-#: app/src/MainFrame.cpp:3239
+#: app/src/MainFrame.cpp:3145 app/src/MainFrame.cpp:3184
+#: app/src/MainFrame.cpp:3237
 msgid "Change frequency (QSY)"
 msgstr "Cambiar de frecuencia (QSY)"
 
-#: app/src/MainFrame.cpp:3148
-msgid "Just tune"
-msgstr "Solo sintonizar"
+#: app/src/MainFrame.cpp:3146
+msgid "Just change frequency"
+msgstr "Solo cambiar de frecuencia"
 
-#: app/src/MainFrame.cpp:3148
-msgid "Send QSY, then tune"
-msgstr "Enviar QSY y sintonizar"
+#: app/src/MainFrame.cpp:3146
+msgid "Send QSY, then change frequency"
+msgstr "Enviar QSY y cambiar de frecuencia"
 
-#: app/src/MainFrame.cpp:3149
+#: app/src/MainFrame.cpp:3147
 msgid "Don't ask again (Settings > Station turns it back on)"
 msgstr "No volver a preguntar (Ajustes > Estación lo reactiva)"
 
-#: app/src/MainFrame.cpp:3171
+#: app/src/MainFrame.cpp:3169
 msgid ""
 "Follow {0} to {1}?\n"
 "\n"
-"This tunes your rig there."
+"This changes your rig's frequency."
 msgstr ""
 "¿Seguir a {0} a {1}?\n"
 "\n"
-"Esto sintoniza allí su equipo."
+"Esto cambia la frecuencia de su equipo."
 
-#: app/src/MainFrame.cpp:3173
+#: app/src/MainFrame.cpp:3171
 msgid "Follow a QSY"
 msgstr "Seguir un QSY"
 
-#: app/src/MainFrame.cpp:3176
+#: app/src/MainFrame.cpp:3174
 msgid "Send a QSY of my own first, so the net knows I'm going too"
 msgstr "Enviar antes mi propio QSY, para que la red sepa que yo también voy"
 
-#: app/src/MainFrame.cpp:3188
+#: app/src/MainFrame.cpp:3186
 msgid "New frequency (MHz, or say kHz or Hz):"
 msgstr "Nueva frecuencia (MHz, o indique kHz o Hz):"
 
-#: app/src/MainFrame.cpp:3202
+#: app/src/MainFrame.cpp:3200
 msgid "Send a QSY first, so the net knows where you went"
 msgstr "Enviar antes un QSY, para que la red sepa adónde fue"
 
-#: app/src/MainFrame.cpp:3205
+#: app/src/MainFrame.cpp:3203
 msgid ""
-"The QSY goes on this frequency, where the net hears you now; the rig tunes "
-"once it has gone, or after a minute"
+"The QSY goes on this frequency, where the net hears you now; the rig changes "
+"frequency once it has gone, or after a minute"
 msgstr ""
-"El QSY sale en esta frecuencia, donde la red le oye ahora; el equipo "
-"sintoniza cuando haya salido, o tras un minuto"
+"El QSY sale en esta frecuencia, donde la red le oye ahora; el equipo cambia "
+"de frecuencia cuando haya salido, o tras un minuto"
 
-#: app/src/MainFrame.cpp:3207
+#: app/src/MainFrame.cpp:3205
 msgid "No QSY can go now: {0}"
 msgstr "Ahora no puede salir ningún QSY: {0}"
 
-#: app/src/MainFrame.cpp:3210
-msgid "Tune"
-msgstr "Sintonizar"
+#: app/src/MainFrame.cpp:3208
+msgid "Change frequency"
+msgstr "Cambiar de frecuencia"
 
-#: app/src/MainFrame.cpp:3262
-msgid "Sending QSY to {0}; the rig tunes once it has gone"
-msgstr "Enviando QSY a {0}; el equipo sintoniza cuando haya salido"
+#: app/src/MainFrame.cpp:3260
+msgid "Sending QSY to {0}; the rig changes frequency once it has gone"
+msgstr "Enviando QSY a {0}; el equipo cambia de frecuencia cuando haya salido"
 
-#: app/src/MainFrame.cpp:3268
-msgid "The QSY couldn't be sent; tuned without it"
-msgstr "No se pudo enviar el QSY; sintonizado sin él"
+#: app/src/MainFrame.cpp:3266
+msgid "The QSY couldn't be sent; changed frequency without it"
+msgstr "No se pudo enviar el QSY; frecuencia cambiada sin él"
 
-#: app/src/MainFrame.cpp:3291
-msgid "QSY sent; tuned to {0}"
-msgstr "QSY enviado; sintonizado en {0}"
+#: app/src/MainFrame.cpp:3289
+msgid "QSY sent; now on {0}"
+msgstr "QSY enviado; ahora en {0}"
 
-#: app/src/MainFrame.cpp:3292
-msgid "Tuned to {0}; {1}"
-msgstr "Sintonizado en {0}; {1}"
+#: app/src/MainFrame.cpp:3290
+msgid "Now on {0}; {1}"
+msgstr "Ahora en {0}; {1}"
 
-#: app/src/MainFrame.cpp:3313 app/src/MainFrame.cpp:5780
-#: app/src/MainFrame.cpp:5884
+#: app/src/MainFrame.cpp:3324 app/src/MainFrame.cpp:5786
+#: app/src/MainFrame.cpp:5890
 msgid "Receive only: {0}"
 msgstr "Solo recepción: {0}"
 
-#: app/src/MainFrame.cpp:3314
+#: app/src/MainFrame.cpp:3325
 msgid "Checked in without a roll call: {0}"
 msgstr "Se presentó sin pase de lista: {0}"
 
-#: app/src/MainFrame.cpp:3343
+#: app/src/MainFrame.cpp:3354
 msgid "Receive only until the SWR trip is cleared: messages wait as Queued."
 msgstr ""
 "Solo recepción hasta rearmar el disparo por ROE: los mensajes esperan como "
 "En cola."
 
-#: app/src/MainFrame.cpp:3344
+#: app/src/MainFrame.cpp:3355
 msgid ""
 "Receive only until the dial is inside a US data segment or on a 60 m "
 "channel: messages wait as Queued."
@@ -2770,41 +2722,41 @@ msgstr ""
 "Solo recepción hasta que el dial esté dentro de un segmento de datos de EE. "
 "UU. o en un canal de 60 m: los mensajes esperan como En cola."
 
-#: app/src/MainFrame.cpp:3364
+#: app/src/MainFrame.cpp:3375
 msgid "Broadcast a file to D2G"
 msgstr "Difundir un archivo a D2G"
 
-#: app/src/MainFrame.cpp:3373
+#: app/src/MainFrame.cpp:3384
 #, c-format
 msgid "%s is empty or can't be read."
 msgstr "%s está vacío o no se puede leer."
 
-#: app/src/MainFrame.cpp:3373 app/src/MainFrame.cpp:3380
-#: app/src/MainFrame.cpp:3411 app/src/MainFrame.cpp:3427
-#: app/src/MainFrame.cpp:3437
+#: app/src/MainFrame.cpp:3384 app/src/MainFrame.cpp:3391
+#: app/src/MainFrame.cpp:3422 app/src/MainFrame.cpp:3438
+#: app/src/MainFrame.cpp:3448
 msgid "Broadcast a file"
 msgstr "Difundir un archivo"
 
-#: app/src/MainFrame.cpp:3378
+#: app/src/MainFrame.cpp:3389
 #, c-format
 msgid "%s is %s bytes. A file over HF can be 300 KB at most."
 msgstr "%s tiene %s bytes. Un archivo por HF puede tener 300 KB como máximo."
 
-#: app/src/MainFrame.cpp:3390
+#: app/src/MainFrame.cpp:3401
 msgid "the group's mode"
 msgstr "el modo del grupo"
 
-#: app/src/MainFrame.cpp:3391
+#: app/src/MainFrame.cpp:3402
 #, c-format
 msgid "the group's mode (%s)"
 msgstr "el modo del grupo (%s)"
 
-#: app/src/MainFrame.cpp:3402
+#: app/src/MainFrame.cpp:3413
 #, c-format
 msgid "gear %d: %s"
 msgstr "marcha %d: %s"
 
-#: app/src/MainFrame.cpp:3407
+#: app/src/MainFrame.cpp:3418
 #, c-format
 msgid ""
 "In %s, %s would take about %s on the air. A broadcast file may take two "
@@ -2813,12 +2765,12 @@ msgstr ""
 "En %s, %s tardaría unos %s en el aire. Un archivo difundido puede tardar dos "
 "horas como máximo."
 
-#: app/src/MainFrame.cpp:3410 app/src/MainFrame.cpp:3425
+#: app/src/MainFrame.cpp:3421 app/src/MainFrame.cpp:3436
 #, c-format
 msgid "Faster: %s."
 msgstr "Más rápido: %s."
 
-#: app/src/MainFrame.cpp:3416
+#: app/src/MainFrame.cpp:3427
 #, c-format
 msgid ""
 "%s, %s bytes, %d pieces in %s: about %s on the air%s, then repairs until %s "
@@ -2828,12 +2780,12 @@ msgstr ""
 "reparaciones hasta las %s como muy tarde. Las estaciones no confirmarán la "
 "recepción."
 
-#: app/src/MainFrame.cpp:3419
+#: app/src/MainFrame.cpp:3430
 #, c-format
 msgid " (%s with the gaps between bursts)"
 msgstr " (%s con las pausas entre ráfagas)"
 
-#: app/src/MainFrame.cpp:3424
+#: app/src/MainFrame.cpp:3435
 msgid ""
 "\n"
 "\n"
@@ -2843,232 +2795,232 @@ msgstr ""
 "\n"
 "Eso ocupa el grupo D2G durante mucho tiempo."
 
-#: app/src/MainFrame.cpp:3427
+#: app/src/MainFrame.cpp:3438
 msgid "Broadcast it to D2G?"
 msgstr "¿Difundirlo a D2G?"
 
-#: app/src/MainFrame.cpp:3455 core/src/broadcast/BroadcastFiles.cpp:156
+#: app/src/MainFrame.cpp:3466 core/src/broadcast/BroadcastFiles.cpp:156
 #: core/src/broadcast/BroadcastFiles.cpp:1678
 msgid "{0} of {1} piece"
 msgid_plural "{0} of {1} pieces"
 msgstr[0] "{0} de {1} fragmento"
 msgstr[1] "{0} de {1} fragmentos"
 
-#: app/src/MainFrame.cpp:3465
+#: app/src/MainFrame.cpp:3476
 msgid "{0} of {1} pieces, {2} of them repair pieces"
 msgstr "{0} de {1} fragmentos, {2} de ellos de reparación"
 
-#: app/src/MainFrame.cpp:3470
+#: app/src/MainFrame.cpp:3481
 msgid "Sending, {0}"
 msgstr "Enviando, {0}"
 
-#: app/src/MainFrame.cpp:3472
+#: app/src/MainFrame.cpp:3483
 msgid "Stop sending (repairs stay open)"
 msgstr "Dejar de enviar (las reparaciones siguen abiertas)"
 
-#: app/src/MainFrame.cpp:3478 core/src/broadcast/BroadcastFiles.cpp:1642
+#: app/src/MainFrame.cpp:3489 core/src/broadcast/BroadcastFiles.cpp:1642
 msgid "Sealing"
 msgstr "Sellando"
 
-#: app/src/MainFrame.cpp:3481 app/src/MainFrame.cpp:3483
-#: app/src/MainFrame.cpp:3493
+#: app/src/MainFrame.cpp:3492 app/src/MainFrame.cpp:3494
+#: app/src/MainFrame.cpp:3504
 msgid "Repairs open until {0}"
 msgstr "Reparaciones abiertas hasta {0}"
 
-#: app/src/MainFrame.cpp:3489
+#: app/src/MainFrame.cpp:3500
 msgid "Stopped at {0}."
 msgstr "Detenido en {0}."
 
-#: app/src/MainFrame.cpp:3492 app/src/MainFrame.cpp:3498
+#: app/src/MainFrame.cpp:3503 app/src/MainFrame.cpp:3509
 msgid "Close repairs now"
 msgstr "Cerrar reparaciones ahora"
 
-#: app/src/MainFrame.cpp:3492 app/src/MainFrame.cpp:3495
+#: app/src/MainFrame.cpp:3503 app/src/MainFrame.cpp:3506
 msgid "Keep open 30 min longer"
 msgstr "Mantener abiertas 30 min más"
 
-#: app/src/MainFrame.cpp:3494
+#: app/src/MainFrame.cpp:3505
 msgid ", {0} of repairs sent"
 msgstr ", {0} de reparaciones enviadas"
 
-#: app/src/MainFrame.cpp:3496
+#: app/src/MainFrame.cpp:3507
 msgid "Keep open 2 hours longer"
 msgstr "Mantener abiertas 2 horas más"
 
-#: app/src/MainFrame.cpp:3497
+#: app/src/MainFrame.cpp:3508
 msgid "Keep open until..."
 msgstr "Mantener abiertas hasta..."
 
-#: app/src/MainFrame.cpp:3504 app/src/PictureDialog.cpp:620
+#: app/src/MainFrame.cpp:3515 app/src/PictureDialog.cpp:619
 #: app/src/PluginHost.cpp:147
 msgid "Stopped"
 msgstr "Detenido"
 
-#: app/src/MainFrame.cpp:3507
+#: app/src/MainFrame.cpp:3518
 msgid "Repairs closed after {0} of repair airtime"
 msgstr "Reparaciones cerradas tras {0} en el aire de reparación"
 
-#: app/src/MainFrame.cpp:3513
+#: app/src/MainFrame.cpp:3524
 msgid "Re-open repairs for 30 min"
 msgstr "Reabrir reparaciones 30 min"
 
-#: app/src/MainFrame.cpp:3514
+#: app/src/MainFrame.cpp:3525
 msgid "Re-open repairs for 2 hours"
 msgstr "Reabrir reparaciones 2 horas"
 
-#: app/src/MainFrame.cpp:3515
+#: app/src/MainFrame.cpp:3526
 msgid "Re-open repairs until..."
 msgstr "Reabrir reparaciones hasta..."
 
-#: app/src/MainFrame.cpp:3519
+#: app/src/MainFrame.cpp:3530
 msgid "Can't re-open repairs: its seal is over 2 hours old"
 msgstr "No se pueden reabrir las reparaciones: su sello tiene más de 2 horas"
 
-#: app/src/MainFrame.cpp:3522 app/src/MainFrame.cpp:3603
+#: app/src/MainFrame.cpp:3533 app/src/MainFrame.cpp:3614
 msgid "Broadcast it again..."
 msgstr "Difundirlo de nuevo..."
 
-#: app/src/MainFrame.cpp:3528
+#: app/src/MainFrame.cpp:3539
 msgid "All here"
 msgstr "Todo aquí"
 
-#: app/src/MainFrame.cpp:3528
+#: app/src/MainFrame.cpp:3539
 msgid "Heard, {0}"
 msgstr "Oído, {0}"
 
-#: app/src/MainFrame.cpp:3529 app/src/MainFrame.cpp:3530
+#: app/src/MainFrame.cpp:3540 app/src/MainFrame.cpp:3541
 msgid "Receive..."
 msgstr "Recibir..."
 
-#: app/src/MainFrame.cpp:3530 app/src/MainFrame.cpp:3538
-#: app/src/MainFrame.cpp:3546
+#: app/src/MainFrame.cpp:3541 app/src/MainFrame.cpp:3549
+#: app/src/MainFrame.cpp:3557
 msgid "Reject file..."
 msgstr "Rechazar archivo..."
 
-#: app/src/MainFrame.cpp:3533
+#: app/src/MainFrame.cpp:3544
 msgid "Asking for {0} more piece, {1}"
 msgid_plural "Asking for {0} more pieces, {1}"
 msgstr[0] "Pidiendo {0} fragmento más, {1}"
 msgstr[1] "Pidiendo {0} fragmentos más, {1}"
 
-#: app/src/MainFrame.cpp:3536
+#: app/src/MainFrame.cpp:3547
 msgid "Receiving, {0}"
 msgstr "Recibiendo, {0}"
 
-#: app/src/MainFrame.cpp:3536 core/src/broadcast/BroadcastFiles.cpp:1646
+#: app/src/MainFrame.cpp:3547 core/src/broadcast/BroadcastFiles.cpp:1646
 msgid "Repairing, {0}"
 msgstr "Reparando, {0}"
 
-#: app/src/MainFrame.cpp:3538
+#: app/src/MainFrame.cpp:3549
 msgid "Stop (keep what came)"
 msgstr "Detener (conservar lo recibido)"
 
-#: app/src/MainFrame.cpp:3542 app/src/MainFrame.cpp:3546
+#: app/src/MainFrame.cpp:3553 app/src/MainFrame.cpp:3557
 msgid "Ask again for the rest"
 msgstr "Pedir de nuevo el resto"
 
-#: app/src/MainFrame.cpp:3545
+#: app/src/MainFrame.cpp:3556
 msgid "Incomplete, {0} kept"
 msgstr "Incompleto, {0} guardado"
 
-#: app/src/MainFrame.cpp:3545
+#: app/src/MainFrame.cpp:3556
 msgid "Stopped, {0} kept"
 msgstr "Detenido, {0} guardado"
 
-#: app/src/MainFrame.cpp:3551
+#: app/src/MainFrame.cpp:3562
 msgid "Not repaired: {0}, {1} kept. It comes whole if {2} sends it again"
 msgstr ""
 "No reparado: {0}, {1} guardado. Llegará completo si {2} lo envía de nuevo"
 
-#: app/src/MainFrame.cpp:3553 app/src/MainFrame.cpp:3566
+#: app/src/MainFrame.cpp:3564 app/src/MainFrame.cpp:3577
 msgid "Can't ask again: {0}"
 msgstr "No se puede volver a pedir: {0}"
 
-#: app/src/MainFrame.cpp:3557
+#: app/src/MainFrame.cpp:3568
 msgid "Ask again"
 msgstr "Pedir de nuevo"
 
-#: app/src/MainFrame.cpp:3563
+#: app/src/MainFrame.cpp:3574
 msgid "{0}'s repairs have closed (its seal is over 2 hours old)"
 msgstr "Las reparaciones de {0} se han cerrado (su sello tiene más de 2 horas)"
 
-#: app/src/MainFrame.cpp:3564
+#: app/src/MainFrame.cpp:3575
 msgid "no seal from {0} lists it"
 msgstr "ningún sello de {0} lo incluye"
 
-#: app/src/MainFrame.cpp:3565
+#: app/src/MainFrame.cpp:3576
 msgid "It comes whole if {0} sends it again"
 msgstr "Llegará completo si {0} lo envía de nuevo"
 
-#: app/src/MainFrame.cpp:3570 app/src/MainFrame.cpp:3852
+#: app/src/MainFrame.cpp:3581 app/src/MainFrame.cpp:3863
 #: core/src/broadcast/BroadcastFiles.cpp:125 core/src/files/FileRows.cpp:195
 msgid "Saved"
 msgstr "Guardado"
 
-#: app/src/MainFrame.cpp:3570
+#: app/src/MainFrame.cpp:3581
 msgid "Saved without asking"
 msgstr "Guardado sin preguntar"
 
-#: app/src/MainFrame.cpp:3572 app/src/SessionPage.cpp:956
+#: app/src/MainFrame.cpp:3583 app/src/SessionPage.cpp:956
 msgid "Open"
 msgstr "Abrir"
 
-#: app/src/MainFrame.cpp:3572 app/src/Report.cpp:167
+#: app/src/MainFrame.cpp:3583 app/src/Report.cpp:167
 #: app/src/SessionPage.cpp:957
 msgid "Open folder"
 msgstr "Abrir carpeta"
 
-#: app/src/MainFrame.cpp:3575
+#: app/src/MainFrame.cpp:3586
 msgid "Rejected"
 msgstr "Rechazado"
 
-#: app/src/MainFrame.cpp:3578 core/src/broadcast/BroadcastFiles.cpp:129
+#: app/src/MainFrame.cpp:3589 core/src/broadcast/BroadcastFiles.cpp:129
 #: core/src/files/FileRows.cpp:209 core/src/files/FileRows.cpp:211
 msgid "Failed"
 msgstr "Falló"
 
-#: app/src/MainFrame.cpp:3578 core/src/files/FileRows.cpp:209
+#: app/src/MainFrame.cpp:3589 core/src/files/FileRows.cpp:209
 msgid "Failed: {0}"
 msgstr "Falló: {0}"
 
-#: app/src/MainFrame.cpp:3582
+#: app/src/MainFrame.cpp:3593
 msgid "Not received"
 msgstr "No recibido"
 
-#: app/src/MainFrame.cpp:3595
+#: app/src/MainFrame.cpp:3606
 msgid "Play"
 msgstr "Reproducir"
 
-#: app/src/MainFrame.cpp:3605
+#: app/src/MainFrame.cpp:3616
 msgid "Send it to {0}..."
 msgstr "Enviarlo a {0}..."
 
-#: app/src/MainFrame.cpp:3606 app/src/MainFrameSends.cpp:445
+#: app/src/MainFrame.cpp:3617 app/src/MainFrameSends.cpp:445
 #: app/src/SendsFrame.cpp:664 app/src/SendsFrame.cpp:743
 msgid "Keep as a Send..."
 msgstr "Guardar como envío..."
 
-#: app/src/MainFrame.cpp:3617
+#: app/src/MainFrame.cpp:3628
 #, c-format
 msgid "Receive %s from %s"
 msgstr "Recibir %s de %s"
 
-#: app/src/MainFrame.cpp:3692
+#: app/src/MainFrame.cpp:3703
 #, c-format
 msgid "%s from %s"
 msgstr "%s de %s"
 
-#: app/src/MainFrame.cpp:3694
+#: app/src/MainFrame.cpp:3705
 #, c-format
 msgid "The %d of %d pieces here are thrown away."
 msgstr "Se descartan los %d de %d fragmentos que hay aquí."
 
-#: app/src/MainFrame.cpp:3696
+#: app/src/MainFrame.cpp:3707
 #, c-format
 msgid "Reject %s?"
 msgstr "¿Rechazar %s?"
 
-#: app/src/MainFrame.cpp:3697
+#: app/src/MainFrame.cpp:3708
 #, c-format
 msgid ""
 "Ragtime stops asking for it, and it can't be received again unless %s "
@@ -3077,135 +3029,135 @@ msgstr ""
 "Ragtime deja de pedirlo, y no podrá recibirse de nuevo salvo que %s lo "
 "difunda otra vez."
 
-#: app/src/MainFrame.cpp:3700
+#: app/src/MainFrame.cpp:3711
 msgid "Reject file"
 msgstr "Rechazar archivo"
 
-#: app/src/MainFrame.cpp:3701 app/src/MainFrame.cpp:5731
+#: app/src/MainFrame.cpp:3712 app/src/MainFrame.cpp:5737
 #: app/src/PluginsDialog.cpp:395
 msgid "Keep it"
 msgstr "Conservarlo"
 
-#: app/src/MainFrame.cpp:3701
+#: app/src/MainFrame.cpp:3712
 msgid "Reject"
 msgstr "Rechazar"
 
-#: app/src/MainFrame.cpp:3720
+#: app/src/MainFrame.cpp:3731
 msgid "Keep repairs open"
 msgstr "Mantener abiertas las reparaciones"
 
-#: app/src/MainFrame.cpp:3720 app/src/MainFrame.cpp:3746
+#: app/src/MainFrame.cpp:3731 app/src/MainFrame.cpp:3757
 msgid "Re-open repairs"
 msgstr "Reabrir reparaciones"
 
-#: app/src/MainFrame.cpp:3722
+#: app/src/MainFrame.cpp:3733
 msgid "Re-open repairs until (your local time, such as 18:30):"
 msgstr "Reabrir reparaciones hasta (su hora local, como 18:30):"
 
-#: app/src/MainFrame.cpp:3723
+#: app/src/MainFrame.cpp:3734
 msgid "Keep repairs open until (your local time, such as 18:30):"
 msgstr "Mantener abiertas las reparaciones hasta (su hora local, como 18:30):"
 
-#: app/src/MainFrame.cpp:3730
+#: app/src/MainFrame.cpp:3741
 #, c-format
 msgid "\"%s\" isn't a time of day, such as 18:30."
 msgstr "\"%s\" no es una hora del día, como 18:30."
 
-#: app/src/MainFrame.cpp:3783
+#: app/src/MainFrame.cpp:3794
 msgid "Repair gear"
 msgstr "Marcha de reparación"
 
-#: app/src/MainFrame.cpp:3784
+#: app/src/MainFrame.cpp:3795
 msgid "Auto, as the stations that ask hear you"
 msgstr "Auto, según le oyen las estaciones que piden"
 
-#: app/src/MainFrame.cpp:3797
+#: app/src/MainFrame.cpp:3808
 msgid "Repair gear for {0}"
 msgstr "Marcha de reparación para {0}"
 
-#: app/src/MainFrame.cpp:3800
+#: app/src/MainFrame.cpp:3811
 msgid "As the file goes (Auto, as {0} hears you)"
 msgstr "Como sale el archivo (Auto, según le oye {0})"
 
-#: app/src/MainFrame.cpp:3801
+#: app/src/MainFrame.cpp:3812
 msgid "As the file goes ({0})"
 msgstr "Como sale el archivo ({0})"
 
-#: app/src/MainFrame.cpp:3807
+#: app/src/MainFrame.cpp:3818
 msgid "Pick a station in the list to give it a repair gear of its own"
 msgstr ""
 "Elija una estación de la lista para darle una marcha de reparación propia"
 
-#: app/src/MainFrame.cpp:3811
+#: app/src/MainFrame.cpp:3822
 msgid ", repairs to {0} in {1}"
 msgstr ", reparaciones para {0} en {1}"
 
-#: app/src/MainFrame.cpp:3843
+#: app/src/MainFrame.cpp:3854
 msgid "{0} is broadcasting {1}"
 msgstr "{0} está difundiendo {1}"
 
-#: app/src/MainFrame.cpp:3848
+#: app/src/MainFrame.cpp:3859
 msgid "Broadcasting {0}"
 msgstr "Difundiendo {0}"
 
-#: app/src/MainFrame.cpp:3851
+#: app/src/MainFrame.cpp:3862
 msgid "Saved {0} from {1}"
 msgstr "Guardado {0} de {1}"
 
-#: app/src/MainFrame.cpp:3862
+#: app/src/MainFrame.cpp:3873
 msgid "Sending repairs of {0}"
 msgstr "Enviando reparaciones de {0}"
 
-#: app/src/MainFrame.cpp:3863
+#: app/src/MainFrame.cpp:3874
 msgid "Sending repairs of {0} to {1}"
 msgstr "Enviando reparaciones de {0} a {1}"
 
-#: app/src/MainFrame.cpp:3869
+#: app/src/MainFrame.cpp:3880
 msgid "Repairs of {0} open again until {1}"
 msgstr "Reparaciones de {0} abiertas de nuevo hasta {1}"
 
-#: app/src/MainFrame.cpp:3874
+#: app/src/MainFrame.cpp:3885
 msgid "{0} opened repairs of {1} again: asking for the rest"
 msgstr "{0} reabrió las reparaciones de {1}: pidiendo el resto"
 
-#: app/src/MainFrame.cpp:3882
+#: app/src/MainFrame.cpp:3893
 msgid "{0} from {1}: {2}"
 msgstr "{0} de {1}: {2}"
 
-#: app/src/MainFrame.cpp:3882
+#: app/src/MainFrame.cpp:3893
 msgid "{0} to {1}: {2}"
 msgstr "{0} para {1}: {2}"
 
-#: app/src/MainFrame.cpp:3921 app/src/MainFrame.cpp:3966
+#: app/src/MainFrame.cpp:3932 app/src/MainFrame.cpp:3977
 #: app/src/MainFrameSends.cpp:349
 msgid "Broadcast a picture"
 msgstr "Difundir una imagen"
 
-#: app/src/MainFrame.cpp:3921 app/src/MainFrame.cpp:3966
+#: app/src/MainFrame.cpp:3932 app/src/MainFrame.cpp:3977
 #: app/src/MainFrameSends.cpp:349
 msgid "Send a picture"
 msgstr "Enviar una imagen"
 
-#: app/src/MainFrame.cpp:3931 app/src/MainFrameSends.cpp:270
+#: app/src/MainFrame.cpp:3942 app/src/MainFrameSends.cpp:270
 #: app/src/MainFrameSends.cpp:361
 msgid "This Ragtime was built without pictures."
 msgstr "Este Ragtime se compiló sin imágenes."
 
-#: app/src/MainFrame.cpp:3937 app/src/MainFrameSends.cpp:366
+#: app/src/MainFrame.cpp:3948 app/src/MainFrameSends.cpp:366
 msgid "Pictures to one station go in a session: call it first."
 msgstr ""
 "Las imágenes para una sola estación van en una sesión: llámela primero."
 
-#: app/src/MainFrame.cpp:3948
+#: app/src/MainFrame.cpp:3959
 msgid "Broadcast a picture to D2G"
 msgstr "Difundir una imagen a D2G"
 
-#: app/src/MainFrame.cpp:3948
+#: app/src/MainFrame.cpp:3959
 #, c-format
 msgid "Send a picture to %s"
 msgstr "Enviar una imagen a %s"
 
-#: app/src/MainFrame.cpp:3972
+#: app/src/MainFrame.cpp:3983
 #, c-format
 msgid ""
 "The session with %s has ended, so the picture wasn't sent. Call %s again, or "
@@ -3214,159 +3166,159 @@ msgstr ""
 "La sesión con %s ha terminado, así que la imagen no se envió. Llame de nuevo "
 "a %s, o difúndala."
 
-#: app/src/MainFrame.cpp:3998
+#: app/src/MainFrame.cpp:4009
 #, c-format
 msgid "The picture couldn't be kept in %s."
 msgstr "La imagen no pudo guardarse en %s."
 
-#: app/src/MainFrame.cpp:4048
+#: app/src/MainFrame.cpp:4059
 msgid "gear {0}"
 msgstr "marcha {0}"
 
-#: app/src/MainFrame.cpp:4061
+#: app/src/MainFrame.cpp:4072
 msgid ", the group's mode"
 msgstr ", el modo del grupo"
 
-#: app/src/MainFrame.cpp:4063
+#: app/src/MainFrame.cpp:4074
 msgid ", Auto's for the weakest path ({0})"
 msgstr ", la de Auto para el trayecto más débil ({0})"
 
-#: app/src/MainFrame.cpp:4064
+#: app/src/MainFrame.cpp:4075
 msgid ", the gear in effect"
 msgstr ", la marcha en vigor"
 
-#: app/src/MainFrame.cpp:4082
+#: app/src/MainFrame.cpp:4093
 msgid "{0}, from how we hear {1} ({2}, {3} burst in 5 min)"
 msgid_plural "{0}, from how we hear {1} ({2}, {3} bursts in 5 min)"
 msgstr[0] "{0}, según oímos a {1} ({2}, {3} ráfaga en 5 min)"
 msgstr[1] "{0}, según oímos a {1} ({2}, {3} ráfagas en 5 min)"
 
-#: app/src/MainFrame.cpp:4092
+#: app/src/MainFrame.cpp:4103
 msgid "{0}, the gear the session sent in last"
 msgstr "{0}, la marcha en que la sesión envió por última vez"
 
-#: app/src/MainFrame.cpp:4113
+#: app/src/MainFrame.cpp:4124
 msgid "{0}, the slowest: the host picks"
 msgstr "{0}, la más lenta: elige el host"
 
-#: app/src/MainFrame.cpp:4114
+#: app/src/MainFrame.cpp:4125
 msgid "{0}, the slowest: the path isn't known yet"
 msgstr "{0}, la más lenta: el trayecto aún no se conoce"
 
-#: app/src/MainFrame.cpp:4117
+#: app/src/MainFrame.cpp:4128
 msgid "the host's gear (planned for the slowest, {0})"
 msgstr "marcha del host (para la más lenta, {0})"
 
-#: app/src/MainFrame.cpp:4118
+#: app/src/MainFrame.cpp:4129
 msgid "a gear not known yet (planned for the slowest, {0})"
 msgstr "marcha aún desconocida (para la más lenta, {0})"
 
-#: app/src/MainFrame.cpp:4132
+#: app/src/MainFrame.cpp:4143
 msgid "Gear {0} · {1} (needs about {2})"
 msgstr "Marcha {0} · {1} (necesita unos {2})"
 
-#: app/src/MainFrame.cpp:4304
+#: app/src/MainFrame.cpp:4315
 #, c-format
 msgid "%s can't be read."
 msgstr "%s no se puede leer."
 
-#: app/src/MainFrame.cpp:4309
+#: app/src/MainFrame.cpp:4320
 #, c-format
 msgid "%s isn't a picture Ragtime can show."
 msgstr "%s no es una imagen que Ragtime pueda mostrar."
 
-#: app/src/MainFrame.cpp:4370
+#: app/src/MainFrame.cpp:4381
 msgid "Set your callsign first (Settings)."
 msgstr "Configure primero su indicativo (Ajustes)."
 
-#: app/src/MainFrame.cpp:4384
+#: app/src/MainFrame.cpp:4395
 msgid "Voice to one station goes in a session: call it first."
 msgstr "La voz para una sola estación va en una sesión: llámela primero."
 
-#: app/src/MainFrame.cpp:4540
+#: app/src/MainFrame.cpp:4551
 msgid "Play the voice message"
 msgstr "Reproducir el mensaje de voz"
 
-#: app/src/MainFrame.cpp:4574
+#: app/src/MainFrame.cpp:4585
 msgid "Nothing of it to play yet."
 msgstr "Aún no hay nada que reproducir."
 
-#: app/src/MainFrame.cpp:4575
+#: app/src/MainFrame.cpp:4586
 msgid "Voice message: {0}"
 msgstr "Mensaje de voz: {0}"
 
-#: app/src/MainFrame.cpp:4585
+#: app/src/MainFrame.cpp:4596
 msgid "Voice messages can't play: {0}"
 msgstr "Los mensajes de voz no pueden reproducirse: {0}"
 
-#: app/src/MainFrame.cpp:4587
+#: app/src/MainFrame.cpp:4598
 msgid ""
 "Voice messages need sotto, the voice codec, and Ragtime couldn't load it:"
 msgstr ""
 "Los mensajes de voz necesitan sotto, el códec de voz, y Ragtime no pudo "
 "cargarlo:"
 
-#: app/src/MainFrame.cpp:4594
+#: app/src/MainFrame.cpp:4605
 msgid "Save as WAV"
 msgstr "Guardar como WAV"
 
-#: app/src/MainFrame.cpp:4601
+#: app/src/MainFrame.cpp:4612
 msgid "Save as WAV: nothing of that voice message can play yet."
 msgstr ""
 "Guardar como WAV: aún no puede reproducirse nada de ese mensaje de voz."
 
-#: app/src/MainFrame.cpp:4608
+#: app/src/MainFrame.cpp:4619
 msgid "Save as WAV: libsotto couldn't make a decoder."
 msgstr "Guardar como WAV: libsotto no pudo crear un decodificador."
 
-#: app/src/MainFrame.cpp:4638
+#: app/src/MainFrame.cpp:4649
 msgid "Save the voice message as WAV"
 msgstr "Guardar el mensaje de voz como WAV"
 
-#: app/src/MainFrame.cpp:4638
+#: app/src/MainFrame.cpp:4649
 msgid "WAV files (*.wav)|*.wav"
 msgstr "Archivos WAV (*.wav)|*.wav"
 
-#: app/src/MainFrame.cpp:4646
+#: app/src/MainFrame.cpp:4657
 msgid "Save as WAV: couldn't write {0}"
 msgstr "Guardar como WAV: no se pudo escribir {0}"
 
-#: app/src/MainFrame.cpp:4650
+#: app/src/MainFrame.cpp:4661
 msgid "Saved the voice message as {0}"
 msgstr "Mensaje de voz guardado como {0}"
 
-#: app/src/MainFrame.cpp:4713
+#: app/src/MainFrame.cpp:4724
 msgid "Voice message: the speaker stopped taking sound, so it stopped."
 msgstr "Mensaje de voz: el altavoz dejó de aceptar sonido, así que se detuvo."
 
-#: app/src/MainFrame.cpp:4714
+#: app/src/MainFrame.cpp:4725
 msgid "Voice message: the speaker ({0}) stopped taking sound, so it stopped."
 msgstr ""
 "Mensaje de voz: el altavoz ({0}) dejó de aceptar sonido, así que se detuvo."
 
-#: app/src/MainFrame.cpp:4840
+#: app/src/MainFrame.cpp:4846
 msgid "data2g-host doesn't offer {0} ({1}), so we can't send in it"
 msgstr ""
 "data2g-host no ofrece {0} ({1}), así que no podemos transmitir en esa marcha"
 
-#: app/src/MainFrame.cpp:4846
+#: app/src/MainFrame.cpp:4852
 msgid "{0} is {1} Hz wide: turn off the 500 Hz switch to send in it"
 msgstr ""
 "{0} ocupa {1} Hz: apague el interruptor de 500 Hz para transmitir en esa "
 "marcha"
 
-#: app/src/MainFrame.cpp:4866
+#: app/src/MainFrame.cpp:4872
 msgid "Sending in {0} from now on (Auto is off)"
 msgstr "Transmitiendo en {0} desde ahora (Auto apagado)"
 
-#: app/src/MainFrame.cpp:4867
+#: app/src/MainFrame.cpp:4873
 msgid ""
 "{0} isn't on the gearshift's map, so broadcasts stay in the gear they were in"
 msgstr ""
 "{0} no está en el mapa de la caja de cambios, así que las difusiones siguen "
 "en su marcha"
 
-#: app/src/MainFrame.cpp:4875
+#: app/src/MainFrame.cpp:4881
 msgid ""
 "This modem isn't data2g-host: it sends in its own mode, set on the modem "
 "itself. Ragtime has no gears for it."
@@ -3374,12 +3326,12 @@ msgstr ""
 "Este módem no es data2g-host: envía en su propio modo, configurado en el "
 "propio módem. Ragtime no tiene marchas para él."
 
-#: app/src/MainFrame.cpp:4881
+#: app/src/MainFrame.cpp:4887
 #, c-format
 msgid "Up to %s. Opens the gearshift: speed, width and path."
 msgstr "Hasta %s. Abre la caja de cambios: velocidad, ancho y trayecto."
 
-#: app/src/MainFrame.cpp:4885
+#: app/src/MainFrame.cpp:4891
 msgid ""
 "No gears yet: the gearshift says why. Until then broadcasts go in the "
 "group's mode as data2g-host has it."
@@ -3387,36 +3339,36 @@ msgstr ""
 "Aún no hay marchas: la caja de cambios explica por qué. Mientras tanto las "
 "difusiones van en el modo del grupo tal como lo tiene data2g-host."
 
-#: app/src/MainFrame.cpp:4890
+#: app/src/MainFrame.cpp:4896
 #, c-format
 msgid "Gear %s: %s, needs %s on a %s path."
 msgstr "Marcha %s: %s, necesita %s en un trayecto %s."
 
-#: app/src/MainFrame.cpp:4892
+#: app/src/MainFrame.cpp:4898
 #, c-format
 msgid "%s, Data2G's %s"
 msgstr "%s, %s de Data2G"
 
-#: app/src/MainFrame.cpp:4897
+#: app/src/MainFrame.cpp:4903
 msgid ""
 "data2g-host doesn't offer this mode, so broadcasts go in the group's mode."
 msgstr ""
 "data2g-host no ofrece este modo, así que las difusiones van en el modo del "
 "grupo."
 
-#: app/src/MainFrame.cpp:5044
+#: app/src/MainFrame.cpp:5050
 msgid "The clip couldn't be kept in {0}"
 msgstr "El clip no pudo guardarse en {0}"
 
-#: app/src/MainFrame.cpp:5113
+#: app/src/MainFrame.cpp:5119
 msgid "Phones can't sit here: {0}"
 msgstr "Los teléfonos no pueden sentarse aquí: {0}"
 
-#: app/src/MainFrame.cpp:5138
+#: app/src/MainFrame.cpp:5144
 msgid "ragtimectl can't reach Ragtime: {0}"
 msgstr "ragtimectl no puede llegar a Ragtime: {0}"
 
-#: app/src/MainFrame.cpp:5518
+#: app/src/MainFrame.cpp:5524
 msgid ""
 "Keeps the rig's ALC near 55% by moving data2g-host's TX level (TXPOWER) "
 "after each burst, from the middle of its ALC readings with the audio on: "
@@ -3438,13 +3390,13 @@ msgstr ""
 "por encima, nunca más de {1} dB por debajo, y restaura ese nivel cuando lo "
 "desmarca o cierra Ragtime (data2g-host conserva un nivel tras irse Ragtime)."
 
-#: app/src/MainFrame.cpp:5527
+#: app/src/MainFrame.cpp:5533
 msgid ""
 "It needs data2g-host connected, and one that takes TXPOWER (Data2G PR #122)."
 msgstr ""
 "Necesita data2g-host conectado, y uno que acepte TXPOWER (PR #122 de Data2G)."
 
-#: app/src/MainFrame.cpp:5529
+#: app/src/MainFrame.cpp:5535
 msgid ""
 "It needs the rig's ALC: read the rig through rigctld or Hamlib (Settings > "
 "Rig), with a rig that reports it."
@@ -3452,26 +3404,26 @@ msgstr ""
 "Necesita el ALC del equipo: lea el equipo mediante rigctld o Hamlib (Ajustes "
 "> Equipo), con un equipo que lo informe."
 
-#: app/src/MainFrame.cpp:5535
+#: app/src/MainFrame.cpp:5541
 msgid "TX level now {0} dB, {1} dB under the {2} dB set."
 msgstr "Nivel de TX ahora {0} dB, {1} dB por debajo de los {2} dB fijados."
 
-#: app/src/MainFrame.cpp:5536
+#: app/src/MainFrame.cpp:5542
 msgid "TX level now {0} dB, {1} dB over the {2} dB set."
 msgstr "Nivel de TX ahora {0} dB, {1} dB por encima de los {2} dB fijados."
 
-#: app/src/MainFrame.cpp:5539
+#: app/src/MainFrame.cpp:5545
 msgid "TX level now {0} dB."
 msgstr "Nivel de TX ahora {0} dB."
 
-#: app/src/MainFrame.cpp:5541
+#: app/src/MainFrame.cpp:5547
 msgid ""
 "Auto ALC has gone as far down as it will: check the rig's drive and ALC."
 msgstr ""
 "El ALC auto ha bajado todo lo que puede: revise la excitación y el ALC del "
 "equipo."
 
-#: app/src/MainFrame.cpp:5543
+#: app/src/MainFrame.cpp:5549
 msgid ""
 "The ALC still wants more: raise the TX level in Settings, or check the rig's "
 "drive and ALC."
@@ -3479,7 +3431,7 @@ msgstr ""
 "El ALC aún pide más: suba el nivel de TX en Ajustes, o revise la excitación "
 "y el ALC del equipo."
 
-#: app/src/MainFrame.cpp:5555
+#: app/src/MainFrame.cpp:5561
 msgid ""
 "Auto ALC moves data2g-host's TX level to keep the ALC near {0}%: see its own "
 "tooltip."
@@ -3487,7 +3439,7 @@ msgstr ""
 "El ALC auto mueve el nivel de TX de data2g-host para mantener el ALC cerca "
 "del {0}%: vea su propia ayuda emergente."
 
-#: app/src/MainFrame.cpp:5558
+#: app/src/MainFrame.cpp:5564
 msgid ""
 "Auto ALC needs a data2g-host that takes TXPOWER (Data2G PR #122), since "
 "data2g-host alone sets the transmit audio."
@@ -3495,21 +3447,21 @@ msgstr ""
 "El ALC auto necesita un data2g-host que acepte TXPOWER (PR #122 de Data2G), "
 "ya que solo data2g-host fija el audio de transmisión."
 
-#: app/src/MainFrame.cpp:5565
+#: app/src/MainFrame.cpp:5571
 msgid ""
 "The rig's ALC while transmitting, once Ragtime has the rig open with Hamlib."
 msgstr ""
 "El ALC del equipo al transmitir, cuando Ragtime tiene el equipo abierto con "
 "Hamlib."
 
-#: app/src/MainFrame.cpp:5566
+#: app/src/MainFrame.cpp:5572
 msgid ""
 "The rig's SWR while transmitting, once Ragtime has the rig open with Hamlib."
 msgstr ""
 "La ROE del equipo al transmitir, cuando Ragtime tiene el equipo abierto con "
 "Hamlib."
 
-#: app/src/MainFrame.cpp:5570
+#: app/src/MainFrame.cpp:5576
 msgid ""
 "The rig's ALC while transmitting, once rigctld has answered for it (not "
 "every rig reports its meters)."
@@ -3517,7 +3469,7 @@ msgstr ""
 "El ALC del equipo al transmitir, cuando rigctld ha respondido por él (no "
 "todos los equipos informan sus medidores)."
 
-#: app/src/MainFrame.cpp:5572
+#: app/src/MainFrame.cpp:5578
 msgid ""
 "The rig's SWR while transmitting, once rigctld has answered for it (not "
 "every rig reports its meters)."
@@ -3525,7 +3477,7 @@ msgstr ""
 "La ROE del equipo al transmitir, cuando rigctld ha respondido por él (no "
 "todos los equipos informan sus medidores)."
 
-#: app/src/MainFrame.cpp:5577
+#: app/src/MainFrame.cpp:5583
 msgid ""
 "The rig's ALC while transmitting, when Ragtime reads the rig through rigctld "
 "or Hamlib (Settings > Rig)."
@@ -3533,7 +3485,7 @@ msgstr ""
 "El ALC del equipo al transmitir, cuando Ragtime lee el equipo mediante "
 "rigctld o Hamlib (Ajustes > Equipo)."
 
-#: app/src/MainFrame.cpp:5579
+#: app/src/MainFrame.cpp:5585
 msgid ""
 "The rig's SWR while transmitting, when Ragtime reads the rig through rigctld "
 "or Hamlib (Settings > Rig)."
@@ -3541,7 +3493,7 @@ msgstr ""
 "La ROE del equipo al transmitir, cuando Ragtime lee el equipo mediante "
 "rigctld o Hamlib (Ajustes > Equipo)."
 
-#: app/src/MainFrame.cpp:5590
+#: app/src/MainFrame.cpp:5596
 msgid ""
 "The rig's ALC, read through {0} while data2g-host transmits, as a share of "
 "the rig's ALC scale."
@@ -3549,7 +3501,7 @@ msgstr ""
 "El ALC del equipo, leído mediante {0} mientras data2g-host transmite, como "
 "fracción de la escala de ALC del equipo."
 
-#: app/src/MainFrame.cpp:5593
+#: app/src/MainFrame.cpp:5599
 msgid ""
 "This rig doesn't report its ALC through {0}; its other transmit meters are "
 "read while data2g-host transmits."
@@ -3557,19 +3509,19 @@ msgstr ""
 "Este equipo no informa su ALC mediante {0}; sus otros medidores de "
 "transmisión se leen mientras data2g-host transmite."
 
-#: app/src/MainFrame.cpp:5608
+#: app/src/MainFrame.cpp:5614
 msgid "Now: {0}"
 msgstr "Ahora: {0}"
 
-#: app/src/MainFrame.cpp:5617
+#: app/src/MainFrame.cpp:5623
 msgid "Last burst, {0}."
 msgstr "Última ráfaga, {0}."
 
-#: app/src/MainFrame.cpp:5618
+#: app/src/MainFrame.cpp:5624
 msgid "The number beside the meter is its ALC peak."
 msgstr "El número junto al medidor es su pico de ALC."
 
-#: app/src/MainFrame.cpp:5629
+#: app/src/MainFrame.cpp:5635
 msgid ""
 "Under {0}%: Auto ALC turns data2g-host's TX level up, but it is at its most "
 "over the level set in Settings."
@@ -3577,15 +3529,15 @@ msgstr ""
 "Por debajo del {0}%: el ALC auto sube el nivel de TX de data2g-host, pero ya "
 "está en su máximo sobre el nivel fijado en Ajustes."
 
-#: app/src/MainFrame.cpp:5633
+#: app/src/MainFrame.cpp:5639
 msgid "Over {0}%: Auto ALC turns data2g-host's TX level down."
 msgstr "Por encima del {0}%: el ALC auto baja el nivel de TX de data2g-host."
 
-#: app/src/MainFrame.cpp:5634
+#: app/src/MainFrame.cpp:5640
 msgid "Under {0}%: Auto ALC turns data2g-host's TX level up."
 msgstr "Por debajo del {0}%: el ALC auto sube el nivel de TX de data2g-host."
 
-#: app/src/MainFrame.cpp:5638
+#: app/src/MainFrame.cpp:5644
 msgid ""
 "Over {0}%: Auto ALC would turn the TX level down {1} dB; tick it, or set the "
 "level in Settings."
@@ -3593,7 +3545,7 @@ msgstr ""
 "Por encima del {0}%: el ALC auto bajaría el nivel de TX {1} dB; márquelo, o "
 "fije el nivel en Ajustes."
 
-#: app/src/MainFrame.cpp:5641
+#: app/src/MainFrame.cpp:5647
 msgid ""
 "Under {0}%: Auto ALC would turn the TX level up {1} dB; tick it, or set the "
 "level in Settings."
@@ -3601,17 +3553,17 @@ msgstr ""
 "Por debajo del {0}%: el ALC auto subiría el nivel de TX {1} dB; márquelo, o "
 "fije el nivel en Ajustes."
 
-#: app/src/MainFrame.cpp:5648
+#: app/src/MainFrame.cpp:5654
 msgid "Under {0}%, but too short a burst to raise the TX level by."
 msgstr ""
 "Por debajo del {0}%, pero la ráfaga es demasiado corta para subir el nivel "
 "de TX."
 
-#: app/src/MainFrame.cpp:5650
+#: app/src/MainFrame.cpp:5656
 msgid "Between {0}% and {1}%: just right."
 msgstr "Entre el {0}% y el {1}%: justo."
 
-#: app/src/MainFrame.cpp:5659
+#: app/src/MainFrame.cpp:5665
 msgid ""
 "The rig's SWR, read through {0} while data2g-host transmits. The marks are "
 "at 1, 1.5, 2 and 3: green under 1.5, yellow to 2, orange to 3, red over 3."
@@ -3620,19 +3572,19 @@ msgstr ""
 "marcas están en 1, 1,5, 2 y 3: verde por debajo de 1,5, amarillo hasta 2, "
 "naranja hasta 3, rojo por encima de 3."
 
-#: app/src/MainFrame.cpp:5662
+#: app/src/MainFrame.cpp:5668
 msgid "This rig doesn't report its SWR through {0}."
 msgstr "Este equipo no informa su ROE mediante {0}."
 
-#: app/src/MainFrame.cpp:5671
+#: app/src/MainFrame.cpp:5677
 msgid "Now: {0}."
 msgstr "Ahora: {0}."
 
-#: app/src/MainFrame.cpp:5677
+#: app/src/MainFrame.cpp:5683
 msgid "The last burst's peak, beside the bar: {0}."
 msgstr "El pico de la última ráfaga, junto a la barra: {0}."
 
-#: app/src/MainFrame.cpp:5684
+#: app/src/MainFrame.cpp:5690
 msgid ""
 "SWR trip: {0}. Ragtime told data2g-host to stop (ABORT), holds sending, and "
 "won't key the rig until you clear the trip: click this bar, or Settings > "
@@ -3642,16 +3594,16 @@ msgstr ""
 "retiene el envío y no manipulará el equipo hasta que rearme el disparo: haga "
 "clic en esta barra, o Ajustes > Rearmar el disparo por ROE."
 
-#: app/src/MainFrame.cpp:5689
+#: app/src/MainFrame.cpp:5695
 msgid "Check the antenna before you do."
 msgstr "Revise la antena antes de hacerlo."
 
-#: app/src/MainFrame.cpp:5690
+#: app/src/MainFrame.cpp:5696
 msgid "Turn the power back up on the rig yourself; Ragtime never puts it back."
 msgstr ""
 "Vuelva a subir usted la potencia en el equipo; Ragtime nunca la restaura."
 
-#: app/src/MainFrame.cpp:5694
+#: app/src/MainFrame.cpp:5700
 msgid ""
 "The SWR trip is on (Settings > Rig): two readings in a row over 3:1, and "
 "Ragtime tells data2g-host to stop. Through rigctld it never unkeys the rig "
@@ -3661,7 +3613,7 @@ msgstr ""
 "por encima de 3:1, y Ragtime pide a data2g-host que pare. Mediante rigctld "
 "nunca desmanipula el equipo ni baja su potencia."
 
-#: app/src/MainFrame.cpp:5699
+#: app/src/MainFrame.cpp:5705
 msgid ""
 "The SWR trip is on (Settings > Rig): two readings in a row over 3:1, and "
 "Ragtime unkeys the rig, turns its power to 0 and tells data2g-host to stop."
@@ -3670,12 +3622,12 @@ msgstr ""
 "por encima de 3:1, y Ragtime desmanipula el equipo, pone su potencia a 0 y "
 "pide a data2g-host que pare."
 
-#: app/src/MainFrame.cpp:5713
+#: app/src/MainFrame.cpp:5719
 msgid "SWR trip: {0}. Sending is held until you clear the trip."
 msgstr ""
 "Disparo por ROE: {0}. El envío queda retenido hasta que rearme el disparo."
 
-#: app/src/MainFrame.cpp:5724
+#: app/src/MainFrame.cpp:5730
 msgid ""
 "Clear the SWR trip?\n"
 "\n"
@@ -3693,7 +3645,7 @@ msgstr ""
 "manipular el equipo. La potencia del equipo queda donde la dejó el disparo: "
 "súbala en el equipo."
 
-#: app/src/MainFrame.cpp:5727
+#: app/src/MainFrame.cpp:5733
 msgid ""
 "Clear the SWR trip?\n"
 "\n"
@@ -3709,70 +3661,71 @@ msgstr ""
 "Revise antes la antena y el acoplador. Ragtime volverá a enviar y a "
 "manipular el equipo."
 
-#: app/src/MainFrame.cpp:5730
+#: app/src/MainFrame.cpp:5736
 msgid "SWR trip"
 msgstr "Disparo por ROE"
 
-#: app/src/MainFrame.cpp:5731
+#: app/src/MainFrame.cpp:5737
 msgid "Clear the trip"
 msgstr "Rearmar el disparo"
 
-#: app/src/MainFrame.cpp:5741
+#: app/src/MainFrame.cpp:5747
 msgid "SWR trip cleared: sending allowed again"
 msgstr "Disparo por ROE rearmado: envío permitido de nuevo"
 
-#: app/src/MainFrame.cpp:5765
+#: app/src/MainFrame.cpp:5771
 msgid "outside the bands"
 msgstr "fuera de las bandas"
 
-#: app/src/MainFrame.cpp:5769
+#: app/src/MainFrame.cpp:5775
 msgid "Dial not read"
 msgstr "Dial sin leer"
 
-#: app/src/MainFrame.cpp:5771
+#: app/src/MainFrame.cpp:5777
 msgid "Receive only"
 msgstr "Solo recepción"
 
-#: app/src/MainFrame.cpp:5774
-msgid "Tuning to {0}"
-msgstr "Sintonizando {0}"
+#: app/src/MainFrame.cpp:5780
+msgid "Changing to {0}"
+msgstr "Cambiando a {0}"
 
-#: app/src/MainFrame.cpp:5774
-msgid "Tuning to {0} once this burst ends"
-msgstr "Sintonizando {0} cuando termine esta ráfaga"
+#: app/src/MainFrame.cpp:5780
+msgid "Changing to {0} once this burst ends"
+msgstr "Cambiando a {0} cuando termine esta ráfaga"
 
-#: app/src/MainFrame.cpp:5777
-msgid "QSY to {0} going out first; the rig tunes once it has gone"
-msgstr "QSY a {0} sale primero; el equipo sintoniza cuando haya salido"
+#: app/src/MainFrame.cpp:5783
+msgid "QSY to {0} going out first; the rig changes frequency once it has gone"
+msgstr ""
+"QSY a {0} sale primero; el equipo cambia de frecuencia cuando haya salido"
 
-#: app/src/MainFrame.cpp:5813
+#: app/src/MainFrame.cpp:5819
 msgid ""
 "Tuning: the rig's tuner is matching the antenna; Ragtime's bursts wait {0} s"
 msgstr ""
 "Sintonía: el acoplador del equipo está ajustando la antena; las ráfagas de "
 "Ragtime esperan {0} s"
 
-#: app/src/MainFrame.cpp:5822
+#: app/src/MainFrame.cpp:5828
 msgid "This rig has no tuner Ragtime can start (Settings > Rig)"
 msgstr ""
 "Este equipo no tiene un acoplador que Ragtime pueda arrancar (Ajustes > "
 "Equipo)"
 
-#: app/src/MainFrame.cpp:5823
+#: app/src/MainFrame.cpp:5829
 msgid "The tuner was started just now"
 msgstr "El acoplador se acaba de arrancar"
 
-#: app/src/MainFrame.cpp:5824
+#: app/src/MainFrame.cpp:5830
 msgid "Not while transmitting"
 msgstr "No mientras se transmite"
 
-#: app/src/MainFrame.cpp:5825
+#: app/src/MainFrame.cpp:5831
 msgid "Not while the SWR trip holds: clear it first (click the SWR bar)"
 msgstr ""
 "No mientras dure el disparo por ROE: rearme primero (haga clic en la barra "
 "de ROE)"
 
-#: app/src/MainFrame.cpp:5840
+#: app/src/MainFrame.cpp:5846
 msgid ""
 "Tune: start the rig's antenna tuner (Hamlib's TUNE operation, G TUNE through "
 "rigctld). The rig keys itself while the tuner matches the antenna; Ragtime's "
@@ -3782,11 +3735,11 @@ msgstr ""
 "Hamlib, G TUNE por rigctld). El equipo transmite por sí mismo mientras el "
 "acoplador ajusta la antena; las ráfagas de Ragtime esperan mientras tanto"
 
-#: app/src/MainFrame.cpp:5843
+#: app/src/MainFrame.cpp:5849
 msgid "Tuning: Ragtime's bursts wait {0} s more"
 msgstr "Sintonía: las ráfagas de Ragtime esperan {0} s más"
 
-#: app/src/MainFrame.cpp:5855
+#: app/src/MainFrame.cpp:5861
 msgid ""
 "the SWR went over 3:1 ({0}). Clear the trip once the antenna is fixed: click "
 "the SWR bar, or Settings > Clear the SWR trip"
@@ -3794,7 +3747,7 @@ msgstr ""
 "la ROE pasó de 3:1 ({0}). Rearme el disparo cuando la antena esté arreglada: "
 "haga clic en la barra de ROE, o Ajustes > Rearmar el disparo por ROE"
 
-#: app/src/MainFrame.cpp:5861
+#: app/src/MainFrame.cpp:5867
 msgid ""
 "Ragtime doesn't know the dial frequency, so it can't tell whether a burst "
 "would be inside a US data segment. {0}."
@@ -3802,59 +3755,59 @@ msgstr ""
 "Ragtime no conoce la frecuencia del dial, así que no puede saber si una "
 "ráfaga caería dentro de un segmento de datos de EE. UU. {0}."
 
-#: app/src/MainFrame.cpp:5886
+#: app/src/MainFrame.cpp:5892
 msgid "Sending allowed again"
 msgstr "Envío permitido de nuevo"
 
-#: app/src/MainFrame.cpp:6060
+#: app/src/MainFrame.cpp:6066
 msgid "{0} heard on D2G"
 msgstr "{0} oído en D2G"
 
-#: app/src/MainFrame.cpp:6060
+#: app/src/MainFrame.cpp:6066
 msgid "{0} is QRV"
 msgstr "{0} está QRV"
 
-#: app/src/MainFrame.cpp:6062
+#: app/src/MainFrame.cpp:6068
 msgid "Free for a session now. {0}"
 msgstr "Libre para una sesión ahora. {0}"
 
-#: app/src/MainFrame.cpp:6062
+#: app/src/MainFrame.cpp:6068
 msgid "Free for a session. {0}"
 msgstr "Libre para una sesión. {0}"
 
-#: app/src/MainFrame.cpp:6065
+#: app/src/MainFrame.cpp:6071
 msgid "Bell: {0} ({1})"
 msgstr "Campana: {0} ({1})"
 
-#: app/src/MainFrame.cpp:6074
+#: app/src/MainFrame.cpp:6080
 #, c-format
 msgid "%s just sent QRV: it's free for a session. Call it now?"
 msgstr "%s acaba de enviar QRV: está libre para una sesión. ¿Llamarle ahora?"
 
-#: app/src/MainFrame.cpp:6077
+#: app/src/MainFrame.cpp:6083
 msgid "Not now"
 msgstr "Ahora no"
 
-#: app/src/MainFrame.cpp:6275
+#: app/src/MainFrame.cpp:6282
 msgid "PSKReporter reports now go from {0}, until it stops or Ragtime closes"
 msgstr ""
 "Los informes a PSKReporter salen ahora desde {0}, hasta que se detenga o se "
 "cierre Ragtime"
 
-#: app/src/MainFrame.cpp:6276
+#: app/src/MainFrame.cpp:6283
 msgid "PSKReporter reports go from {0} again"
 msgstr "Los informes a PSKReporter vuelven a salir desde {0}"
 
-#: app/src/MainFrame.cpp:6277
+#: app/src/MainFrame.cpp:6284
 msgid "your locator"
 msgstr "su locator"
 
-#: app/src/MainFrame.cpp:6456
+#: app/src/MainFrame.cpp:6463
 #, c-format
 msgid "Start %s"
 msgstr "Iniciar %s"
 
-#: app/src/MainFrame.cpp:6464
+#: app/src/MainFrame.cpp:6471
 #, c-format
 msgid "Show %s"
 msgstr "Mostrar %s"
@@ -4088,7 +4041,7 @@ msgstr ""
 msgid "Paired phones"
 msgstr "Teléfonos emparejados"
 
-#: app/src/PhonesDialog.cpp:67 app/src/SettingsDialog.cpp:1076
+#: app/src/PhonesDialog.cpp:67 app/src/SettingsDialog.cpp:1077
 msgid "Forget"
 msgstr "Olvidar"
 
@@ -4148,7 +4101,7 @@ msgstr "Vista previa de recepción"
 msgid "Reading the picture..."
 msgstr "Leyendo la imagen..."
 
-#: app/src/PictureDialog.cpp:152 app/src/PictureDialog.cpp:607
+#: app/src/PictureDialog.cpp:152 app/src/PictureDialog.cpp:606
 msgid "Encode"
 msgstr "Codificar"
 
@@ -4238,38 +4191,35 @@ msgstr "Cool-chic (más nítida, tarda minutos)"
 msgid ""
 "How the picture is coded. JPEG 2000 is made at once. Cool-chic fits a small "
 "network to this one picture, which takes this computer a few minutes, and "
-"sends the network with it: about 2 dB sharper for the same bytes. Ragtime "
-"0.2 and older can't show a Cool-chic picture, only save it as a file"
+"sends the network with it: about 2 dB sharper for the same bytes"
 msgstr ""
 "Cómo se codifica la imagen. JPEG 2000 se hace al instante. Cool-chic ajusta "
 "una pequeña red a esta imagen concreta, lo que lleva unos minutos a este "
-"ordenador, y envía la red con ella: unos 2 dB más nítida con los mismos "
-"bytes. Ragtime 0.2 y anteriores no pueden mostrar una imagen Cool-chic, solo "
-"guardarla como archivo"
+"ordenador, y envía la red con ella: unos 2 dB más nítida con los mismos bytes"
 
-#: app/src/PictureDialog.cpp:239 app/src/SendEditor.cpp:178
+#: app/src/PictureDialog.cpp:238 app/src/SendEditor.cpp:178
 msgid "Codec:"
 msgstr "Códec:"
 
-#: app/src/PictureDialog.cpp:248
+#: app/src/PictureDialog.cpp:247
 msgid "none"
 msgstr "ninguna"
 
-#: app/src/PictureDialog.cpp:249
+#: app/src/PictureDialog.cpp:248
 msgid ""
 "A line of chat sent with the picture. Empty it to send the picture alone"
 msgstr ""
 "Una línea de chat enviada con la imagen. Vacíela para enviar la imagen sola"
 
-#: app/src/PictureDialog.cpp:250 app/src/SendEditor.cpp:195
+#: app/src/PictureDialog.cpp:249 app/src/SendEditor.cpp:195
 msgid "Caption:"
 msgstr "Leyenda:"
 
-#: app/src/PictureDialog.cpp:261 app/src/SendsFrame.cpp:699
+#: app/src/PictureDialog.cpp:260 app/src/SendsFrame.cpp:699
 msgid "Make it again for this gear"
 msgstr "Rehacerlo para esta marcha"
 
-#: app/src/PictureDialog.cpp:264
+#: app/src/PictureDialog.cpp:263
 msgid ""
 "Make a copy of this Send fitted whole to this time in this gear, in the "
 "background. This one goes cut short now, or you can wait for the new one"
@@ -4277,24 +4227,24 @@ msgstr ""
 "Hacer en segundo plano una copia de este envío ajustada entera a este tiempo "
 "en esta marcha. Este sale recortado ahora, o puede esperar al nuevo"
 
-#: app/src/PictureDialog.cpp:289
+#: app/src/PictureDialog.cpp:288
 msgid "Being made: see Sends..."
 msgstr "En preparación: vea Envíos..."
 
-#: app/src/PictureDialog.cpp:399 app/src/SendEditor.cpp:243
+#: app/src/PictureDialog.cpp:398 app/src/SendEditor.cpp:243
 msgid "Pick a picture"
 msgstr "Elegir una imagen"
 
-#: app/src/PictureDialog.cpp:418 app/src/PictureDialog.cpp:443
+#: app/src/PictureDialog.cpp:417 app/src/PictureDialog.cpp:442
 msgid "No picture"
 msgstr "Sin imagen"
 
-#: app/src/PictureDialog.cpp:461 app/src/PictureDialog.cpp:573
-#: app/src/PictureDialog.cpp:645 app/src/SendEditor.cpp:337
+#: app/src/PictureDialog.cpp:460 app/src/PictureDialog.cpp:572
+#: app/src/PictureDialog.cpp:644 app/src/SendEditor.cpp:337
 msgid "this gear"
 msgstr "esta marcha"
 
-#: app/src/PictureDialog.cpp:465
+#: app/src/PictureDialog.cpp:464
 #, c-format
 msgid ""
 "Too slow: even cut short, this picture doesn't fit in %s in %s. Allow more "
@@ -4303,27 +4253,27 @@ msgstr ""
 "Demasiado lenta: ni recortada cabe esta imagen en %s en %s. Permita más "
 "tiempo, o elija una marcha más rápida."
 
-#: app/src/PictureDialog.cpp:478
+#: app/src/PictureDialog.cpp:477
 #, c-format
 msgid "%s, made ahead: %s"
 msgstr "%s, hecha de antemano: %s"
 
-#: app/src/PictureDialog.cpp:480
+#: app/src/PictureDialog.cpp:479
 #, c-format
 msgid "Cut to fit: %s of the %s made, a little softer: %s"
 msgstr "Recortada para caber: %s de los %s hechos, algo más suave: %s"
 
-#: app/src/PictureDialog.cpp:556
+#: app/src/PictureDialog.cpp:555
 #, c-format
 msgid "%s, %d × %d, sent at %d × %d, %s"
 msgstr "%s, %d × %d, enviada a %d × %d, %s"
 
-#: app/src/PictureDialog.cpp:568
+#: app/src/PictureDialog.cpp:567
 msgid "data2g-host hasn't listed its gears yet: connect, then try again."
 msgstr ""
 "data2g-host aún no ha listado sus marchas: conecte y vuelva a intentarlo."
 
-#: app/src/PictureDialog.cpp:574
+#: app/src/PictureDialog.cpp:573
 #, c-format
 msgid ""
 "Too slow: in %s not even a small picture fits in %s. Allow more time, or "
@@ -4332,7 +4282,7 @@ msgstr ""
 "Demasiado lenta: en %s ni siquiera una imagen pequeña cabe en %s. Permita "
 "más tiempo, o elija una marcha más rápida."
 
-#: app/src/PictureDialog.cpp:588
+#: app/src/PictureDialog.cpp:587
 #, c-format
 msgid ""
 "Then its seal: about %s more, then repairs for stations that miss pieces, "
@@ -4341,12 +4291,12 @@ msgstr ""
 "Después su sello: unos %s más, y luego reparaciones para las estaciones que "
 "pierdan fragmentos, que también ocupan tiempo en el aire."
 
-#: app/src/PictureDialog.cpp:591
+#: app/src/PictureDialog.cpp:590
 msgid "Then its seal, and repairs for stations that miss pieces."
 msgstr ""
 "Después su sello, y reparaciones para las estaciones que pierdan fragmentos."
 
-#: app/src/PictureDialog.cpp:595
+#: app/src/PictureDialog.cpp:594
 #, c-format
 msgid ""
 "%s sees it as it comes, and can stop it with the stop sign once they have "
@@ -4355,75 +4305,75 @@ msgstr ""
 "%s la ve según llega, y puede detenerla con la señal de stop cuando tenga "
 "suficiente."
 
-#: app/src/PictureDialog.cpp:608
+#: app/src/PictureDialog.cpp:607
 msgid "Fit the picture with Cool-chic again"
 msgstr "Ajustar de nuevo la imagen con Cool-chic"
 
-#: app/src/PictureDialog.cpp:647
+#: app/src/PictureDialog.cpp:646
 #, c-format
 msgid "about %s on the air in %s"
 msgstr "unos %s en el aire en %s"
 
-#: app/src/PictureDialog.cpp:648
+#: app/src/PictureDialog.cpp:647
 #, c-format
 msgid "about %s in the session in %s"
 msgstr "unos %s en la sesión en %s"
 
-#: app/src/PictureDialog.cpp:657
+#: app/src/PictureDialog.cpp:656
 msgid "Allow more time, or a smaller side."
 msgstr "Permita más tiempo, o un lado más pequeño."
 
-#: app/src/PictureDialog.cpp:663
+#: app/src/PictureDialog.cpp:662
 #, c-format
 msgid "%s in %d quality layer: %s"
 msgid_plural "%s in %d quality layers: %s"
 msgstr[0] "%s en %d capa de calidad: %s"
 msgstr[1] "%s en %d capas de calidad: %s"
 
-#: app/src/PictureDialog.cpp:681
+#: app/src/PictureDialog.cpp:680
 #, c-format
 msgid "%s, fitted in %s: %s"
 msgstr "%s, ajustada en %s: %s"
 
-#: app/src/PictureDialog.cpp:696
+#: app/src/PictureDialog.cpp:695
 msgid "Cool-chic stopped. Encode fits it again; so does changing a setting."
 msgstr ""
 "Cool-chic se detuvo. Codificar la ajusta de nuevo; también cambiar un ajuste."
 
-#: app/src/PictureDialog.cpp:701
+#: app/src/PictureDialog.cpp:700
 #, c-format
 msgid "Fitting to at most %s: %s"
 msgstr "Ajustando a %s como máximo: %s"
 
-#: app/src/PictureDialog.cpp:767
+#: app/src/PictureDialog.cpp:766
 #, c-format
 msgid "Encoding: %d%%"
 msgstr "Codificando: %d%%"
 
-#: app/src/PictureDialog.cpp:770 app/src/SendsFrame.cpp:583
+#: app/src/PictureDialog.cpp:769 app/src/SendsFrame.cpp:583
 #, c-format
 msgid ", about %s left"
 msgstr ", quedan unos %s"
 
-#: app/src/PictureDialog.cpp:775
+#: app/src/PictureDialog.cpp:774
 msgid "Stop Cool-chic fitting the picture (it asks first)"
 msgstr "Detener el ajuste de la imagen con Cool-chic (pregunta antes)"
 
-#: app/src/PictureDialog.cpp:827
+#: app/src/PictureDialog.cpp:826
 #, c-format
 msgid "Cool-chic couldn't make it: %s. Allow more time, or a smaller side."
 msgstr ""
 "Cool-chic no pudo hacerla: %s. Permita más tiempo, o un lado más pequeño."
 
-#: app/src/PictureDialog.cpp:849
+#: app/src/PictureDialog.cpp:848
 msgid "Stop encoding and close?"
 msgstr "¿Detener la codificación y cerrar?"
 
-#: app/src/PictureDialog.cpp:849
+#: app/src/PictureDialog.cpp:848
 msgid "Stop encoding?"
 msgstr "¿Detener la codificación?"
 
-#: app/src/PictureDialog.cpp:851
+#: app/src/PictureDialog.cpp:850
 #, c-format
 msgid ""
 "Cool-chic is %d%% of the way through fitting this picture. Stopping throws "
@@ -4432,11 +4382,11 @@ msgstr ""
 "Cool-chic lleva el %d%% del ajuste de esta imagen. Detenerlo descarta ese "
 "trabajo."
 
-#: app/src/PictureDialog.cpp:854
+#: app/src/PictureDialog.cpp:853
 msgid "Keep encoding"
 msgstr "Seguir codificando"
 
-#: app/src/PictureDialog.cpp:854
+#: app/src/PictureDialog.cpp:853
 msgid "Stop encoding"
 msgstr "Detener la codificación"
 
@@ -4501,8 +4451,8 @@ msgstr "Ragtime no conoce este tipo de imagen."
 msgid "Pictures (%s)|%s|All files (*)|*"
 msgstr "Imágenes (%s)|%s|Todos los archivos (*)|*"
 
-#: app/src/PluginHost.cpp:135 app/src/SettingsDialog.cpp:575
-#: app/src/SettingsDialog.cpp:576 app/src/VoiceDeck.cpp:371
+#: app/src/PluginHost.cpp:135 app/src/SettingsDialog.cpp:576
+#: app/src/SettingsDialog.cpp:577 app/src/VoiceDeck.cpp:371
 #: app/src/VoiceDeck.cpp:382
 msgid "Off"
 msgstr "Desactivado"
@@ -4571,15 +4521,15 @@ msgstr "; Reiniciar lo inicia de nuevo"
 msgid "it wrote too many lines that weren't JSON-RPC"
 msgstr "escribió demasiadas líneas que no eran JSON-RPC"
 
-#: app/src/PluginTabs.cpp:1112 app/src/PluginsDialog.cpp:105
+#: app/src/PluginTabs.cpp:1113 app/src/PluginsDialog.cpp:105
 msgid "Plugin"
 msgstr "Complemento"
 
-#: app/src/PluginTabs.cpp:1389
+#: app/src/PluginTabs.cpp:1390
 msgid "not a PNG"
 msgstr "no es un PNG"
 
-#: app/src/PluginTabs.cpp:1391
+#: app/src/PluginTabs.cpp:1392
 msgid "a picture is 4096 pixels a side at most"
 msgstr "una imagen tiene como máximo 4096 píxeles de lado"
 
@@ -4639,8 +4589,8 @@ msgstr "App"
 msgid "Problem"
 msgstr "Problema"
 
-#: app/src/PluginsDialog.cpp:116 app/src/SettingsDialog.cpp:575
-#: app/src/SettingsDialog.cpp:576
+#: app/src/PluginsDialog.cpp:116 app/src/SettingsDialog.cpp:576
+#: app/src/SettingsDialog.cpp:577
 msgid "On"
 msgstr "Activado"
 
@@ -5772,8 +5722,8 @@ msgstr "Reaccionar (el Ragtime de %s no acepta reacciones)"
 msgid "Re-send (no session up)"
 msgstr "Reenviar (no hay sesión)"
 
-#: app/src/SettingsDialog.cpp:90 app/src/SettingsDialog.cpp:573
-#: app/src/SettingsDialog.cpp:574
+#: app/src/SettingsDialog.cpp:90 app/src/SettingsDialog.cpp:574
+#: app/src/SettingsDialog.cpp:575
 msgid "Rig's own"
 msgstr "Por defecto"
 
@@ -5785,7 +5735,7 @@ msgstr "Ajustes"
 msgid "Station"
 msgstr "Estación"
 
-#: app/src/SettingsDialog.cpp:130 app/src/SettingsDialog.cpp:594
+#: app/src/SettingsDialog.cpp:130 app/src/SettingsDialog.cpp:595
 msgid "Rig"
 msgstr "Equipo"
 
@@ -5997,17 +5947,17 @@ msgstr "Ofrecer enviar un QSY al elegir una frecuencia"
 msgid ""
 "Picking a frequency from the dial's list, or Custom..., asks whether to tell "
 "the net where you are going. The QSY goes on the old frequency, and the rig "
-"tunes once it has gone."
+"changes frequency once it has gone."
 msgstr ""
 "Elegir una frecuencia de la lista del dial, o Personalizada..., pregunta si "
 "avisar a la red de adónde va. El QSY sale en la frecuencia anterior, y el "
-"equipo sintoniza cuando haya salido."
+"equipo cambia de frecuencia cuando haya salido."
 
-#: app/src/SettingsDialog.cpp:370
+#: app/src/SettingsDialog.cpp:371
 msgid "A notification for each message heard on D2G"
 msgstr "Un aviso por cada mensaje oído en D2G"
 
-#: app/src/SettingsDialog.cpp:372
+#: app/src/SettingsDialog.cpp:373
 msgid ""
 "While Ragtime is in the background, a desktop notification says who sent a "
 "message on D2G and what it says. Unticked, only messages addressed to you (@ "
@@ -6018,7 +5968,7 @@ msgstr ""
 "a usted (@ su indicativo) lo generan. Los mensajes de una sesión siempre lo "
 "hacen."
 
-#: app/src/SettingsDialog.cpp:378
+#: app/src/SettingsDialog.cpp:379
 msgid ""
 "A station that asks for repairs says how well it hears you, and what it "
 "lacks goes again in a gear it can copy. Repairs in gears slower than the "
@@ -6031,19 +5981,19 @@ msgstr ""
 "ronda; el resto sale en la ronda siguiente, para que otros puedan hablar "
 "entre medias."
 
-#: app/src/SettingsDialog.cpp:383
+#: app/src/SettingsDialog.cpp:384
 msgid "Maximum time spent in repairs per round:"
 msgstr "Máx. en reparaciones por ronda:"
 
-#: app/src/SettingsDialog.cpp:387
+#: app/src/SettingsDialog.cpp:388
 msgid "minutes"
 msgstr "minutos"
 
-#: app/src/SettingsDialog.cpp:392
+#: app/src/SettingsDialog.cpp:393
 msgid "None: as slow as a station needs"
 msgstr "Ninguna: la que pida la estación"
 
-#: app/src/SettingsDialog.cpp:411
+#: app/src/SettingsDialog.cpp:412
 msgid ""
 "Repairs never go in a slower gear than this, even for a station that says it "
 "hears you worse: it still gains from what it copies, and the rest of the net "
@@ -6055,15 +6005,15 @@ msgstr ""
 "la red no queda retenido por la marcha más lenta. La Marcha de reparación "
 "propia de un archivo (su menú de clic derecho) tiene prioridad."
 
-#: app/src/SettingsDialog.cpp:416
+#: app/src/SettingsDialog.cpp:417
 msgid "Slowest repair gear:"
 msgstr "Marcha de reparación más lenta:"
 
-#: app/src/SettingsDialog.cpp:422
+#: app/src/SettingsDialog.cpp:423
 msgid "Close a file's repairs after"
 msgstr "Cerrar las reparaciones tras"
 
-#: app/src/SettingsDialog.cpp:427
+#: app/src/SettingsDialog.cpp:428
 msgid ""
 "Once a file's repairs have taken this much airtime in all, they close, and "
 "stations that ask hear that they have. Re-open repairs on its right-click "
@@ -6073,19 +6023,19 @@ msgstr ""
 "aire, se cierran, y las estaciones que piden oyen que así es. Reabrir "
 "reparaciones en su menú de clic derecho le da otro tanto."
 
-#: app/src/SettingsDialog.cpp:435
+#: app/src/SettingsDialog.cpp:436
 msgid "minutes of repair airtime"
 msgstr "min en el aire de reparación"
 
-#: app/src/SettingsDialog.cpp:439
+#: app/src/SettingsDialog.cpp:440
 msgid "Phones and ragtimectl"
 msgstr "Teléfonos y ragtimectl"
 
-#: app/src/SettingsDialog.cpp:441
+#: app/src/SettingsDialog.cpp:442
 msgid "Let phones sit at this station"
 msgstr "Dejar que los teléfonos se sienten en esta estación"
 
-#: app/src/SettingsDialog.cpp:443
+#: app/src/SettingsDialog.cpp:444
 msgid ""
 "A phone running Raggety, paired with a code in Phones..., shows this "
 "station's chat, ragchews and files and sends through it, over your own "
@@ -6097,7 +6047,7 @@ msgstr ""
 "ella, por su propia red: este Ragtime conserva data2g-host y el equipo. Nada "
 "va cifrado, así que solo en una red de confianza."
 
-#: app/src/SettingsDialog.cpp:448
+#: app/src/SettingsDialog.cpp:449
 msgid ""
 "The TCP port phones connect to. Raggety finds it by itself on the network "
 "(mDNS)."
@@ -6105,25 +6055,25 @@ msgstr ""
 "El puerto TCP al que se conectan los teléfonos. Raggety lo encuentra solo en "
 "la red (mDNS)."
 
-#: app/src/SettingsDialog.cpp:449
+#: app/src/SettingsDialog.cpp:450
 msgid "Phones..."
 msgstr "Teléfonos..."
 
-#: app/src/SettingsDialog.cpp:450
+#: app/src/SettingsDialog.cpp:451
 msgid "Pair a phone with a code, and see or forget the phones paired"
 msgstr ""
 "Emparejar un teléfono con un código, y ver u olvidar los teléfonos "
 "emparejados"
 
-#: app/src/SettingsDialog.cpp:457 app/src/SettingsDialog.cpp:596
+#: app/src/SettingsDialog.cpp:458 app/src/SettingsDialog.cpp:597
 msgid "Port"
 msgstr "Puerto"
 
-#: app/src/SettingsDialog.cpp:464
+#: app/src/SettingsDialog.cpp:465
 msgid "Let programs on this computer drive Ragtime (ragtimectl)"
 msgstr "Dejar que los programas de este ordenador manejen Ragtime (ragtimectl)"
 
-#: app/src/SettingsDialog.cpp:466
+#: app/src/SettingsDialog.cpp:467
 msgid ""
 "A local socket only you can open: scripts and ragtimectl can read the "
 "station and do what a seated phone can, sending included. "
@@ -6133,42 +6083,42 @@ msgstr ""
 "leer la estación y hacer lo que puede un teléfono conectado, incluido "
 "transmitir. RAGTIME_CONTROL_SOCKET tiene prioridad sobre esta casilla."
 
-#: app/src/SettingsDialog.cpp:499
+#: app/src/SettingsDialog.cpp:500
 msgid "No rig: Ragtime doesn't know the band"
 msgstr "Sin equipo: Ragtime no conoce la banda"
 
-#: app/src/SettingsDialog.cpp:501
+#: app/src/SettingsDialog.cpp:502
 msgid "Read the dial from rigctld, already running"
 msgstr "Leer el dial desde rigctld, ya en marcha"
 
-#: app/src/SettingsDialog.cpp:502
+#: app/src/SettingsDialog.cpp:503
 msgid ""
 "Once a second Ragtime asks rigctld the radio's frequency, and while data2g-"
 "host transmits the rig's ALC, SWR and power. It never keys the radio, and "
-"tunes it only when you pick a frequency on the dial, since rigctld is often "
-"shared (fldigi). Ragtime never starts rigctld: you run it."
+"changes its frequency only when you pick one on the dial, since rigctld is "
+"often shared (fldigi). Ragtime never starts rigctld: you run it."
 msgstr ""
 "Una vez por segundo Ragtime pregunta a rigctld la frecuencia de la radio, y "
 "mientras data2g-host transmite el ALC, la ROE y la potencia del equipo. "
-"Nunca manipula la radio, y solo la sintoniza cuando elige una frecuencia en "
-"el dial, ya que rigctld suele compartirse (fldigi). Ragtime nunca inicia "
+"Nunca manipula la radio, y solo cambia su frecuencia cuando elige una en el "
+"dial, ya que rigctld suele compartirse (fldigi). Ragtime nunca inicia "
 "rigctld: lo ejecuta usted."
 
-#: app/src/SettingsDialog.cpp:507
+#: app/src/SettingsDialog.cpp:508
 msgid "The computer rigctld runs on"
 msgstr "El ordenador donde se ejecuta rigctld"
 
-#: app/src/SettingsDialog.cpp:510
+#: app/src/SettingsDialog.cpp:511
 msgid "rigctld's port, 4532 unless you started it with another"
 msgstr "El puerto de rigctld, 4532 salvo que lo iniciara con otro"
 
-#: app/src/SettingsDialog.cpp:511 app/src/SettingsDialog.cpp:584
-#: app/src/SettingsDialog.cpp:1027 app/src/SettingsDialog.cpp:1049
-#: app/src/SettingsDialog.cpp:1280 app/src/SettingsDialog.cpp:1293
+#: app/src/SettingsDialog.cpp:512 app/src/SettingsDialog.cpp:585
+#: app/src/SettingsDialog.cpp:1028 app/src/SettingsDialog.cpp:1050
+#: app/src/SettingsDialog.cpp:1281 app/src/SettingsDialog.cpp:1294
 msgid "Test"
 msgstr "Probar"
 
-#: app/src/SettingsDialog.cpp:512
+#: app/src/SettingsDialog.cpp:513
 msgid ""
 "Connects to rigctld as Ragtime would, trying IPv4 and IPv6, asks which "
 "transmit meters the rig reports, and asks the dial frequency once. It sets "
@@ -6178,12 +6128,12 @@ msgstr ""
 "qué medidores de transmisión informa el equipo, y pregunta una vez la "
 "frecuencia del dial. No ajusta nada."
 
-#: app/src/SettingsDialog.cpp:515
+#: app/src/SettingsDialog.cpp:516
 #, c-format
 msgid "Open the rig with Hamlib (%s)"
 msgstr "Abrir el equipo con Hamlib (%s)"
 
-#: app/src/SettingsDialog.cpp:516
+#: app/src/SettingsDialog.cpp:517
 msgid ""
 "Ragtime opens the rig itself, as other ham programs do, and reads its dial. "
 "It keys the rig only if you tick Key the rig below. Nothing else may hold "
@@ -6194,47 +6144,47 @@ msgstr ""
 "el equipo abajo. Nada más puede tener el puerto del equipo mientras tanto, "
 "salvo que su controlador pueda abrirse dos veces."
 
-#: app/src/SettingsDialog.cpp:530
+#: app/src/SettingsDialog.cpp:531
 msgid "at"
 msgstr "en"
 
-#: app/src/SettingsDialog.cpp:532
+#: app/src/SettingsDialog.cpp:533
 msgid "port"
 msgstr "puerto"
 
-#: app/src/SettingsDialog.cpp:541
+#: app/src/SettingsDialog.cpp:542
 msgid "Hamlib"
 msgstr "Hamlib"
 
-#: app/src/SettingsDialog.cpp:573
+#: app/src/SettingsDialog.cpp:574
 msgid "Even"
 msgstr "Par"
 
-#: app/src/SettingsDialog.cpp:573
+#: app/src/SettingsDialog.cpp:574
 msgid "Mark"
 msgstr "Marca"
 
-#: app/src/SettingsDialog.cpp:573 app/src/SettingsDialog.cpp:574
+#: app/src/SettingsDialog.cpp:574 app/src/SettingsDialog.cpp:575
 msgid "None"
 msgstr "Ninguna"
 
-#: app/src/SettingsDialog.cpp:573
+#: app/src/SettingsDialog.cpp:574
 msgid "Odd"
 msgstr "Impar"
 
-#: app/src/SettingsDialog.cpp:573
+#: app/src/SettingsDialog.cpp:574
 msgid "Space"
 msgstr "Espacio"
 
-#: app/src/SettingsDialog.cpp:574
+#: app/src/SettingsDialog.cpp:575
 msgid "Hardware"
 msgstr "Hardware"
 
-#: app/src/SettingsDialog.cpp:575 app/src/SettingsDialog.cpp:576
+#: app/src/SettingsDialog.cpp:576 app/src/SettingsDialog.cpp:577
 msgid "Left alone"
 msgstr "Sin tocar"
 
-#: app/src/SettingsDialog.cpp:577
+#: app/src/SettingsDialog.cpp:578
 msgid ""
 "Held on or off while the rig is open: some CAT interfaces draw their power "
 "from it"
@@ -6242,55 +6192,55 @@ msgstr ""
 "Mantenido activo o no mientras el equipo está abierto: algunas interfaces "
 "CAT se alimentan de él"
 
-#: app/src/SettingsDialog.cpp:583
+#: app/src/SettingsDialog.cpp:584
 msgid "Never while keyed: some radios answer CAT slowly while they transmit"
 msgstr ""
 "Nunca al transmitir: algunas radios responden CAT despacio mientras "
 "transmiten"
 
-#: app/src/SettingsDialog.cpp:585
+#: app/src/SettingsDialog.cpp:586
 msgid ""
 "Opens the rig with these settings and reads its dial. It never keys the rig."
 msgstr ""
 "Abre el equipo con estos ajustes y lee su dial. Nunca manipula el equipo."
 
-#: app/src/SettingsDialog.cpp:598
+#: app/src/SettingsDialog.cpp:599
 msgid "Serial"
 msgstr "Serie"
 
-#: app/src/SettingsDialog.cpp:607
+#: app/src/SettingsDialog.cpp:608
 msgid "Baud"
 msgstr "Baudios"
 
-#: app/src/SettingsDialog.cpp:608
+#: app/src/SettingsDialog.cpp:609
 msgid "Data bits"
 msgstr "Bits de datos"
 
-#: app/src/SettingsDialog.cpp:609
+#: app/src/SettingsDialog.cpp:610
 msgid "Stop bits"
 msgstr "Bits de parada"
 
-#: app/src/SettingsDialog.cpp:610
+#: app/src/SettingsDialog.cpp:611
 msgid "Parity"
 msgstr "Paridad"
 
-#: app/src/SettingsDialog.cpp:611
+#: app/src/SettingsDialog.cpp:612
 msgid "Handshake"
 msgstr "Control de flujo"
 
-#: app/src/SettingsDialog.cpp:615
+#: app/src/SettingsDialog.cpp:616
 msgid "Backend settings"
 msgstr "Ajustes del backend"
 
-#: app/src/SettingsDialog.cpp:622
+#: app/src/SettingsDialog.cpp:623
 msgid "Read the dial every"
 msgstr "Leer el dial cada"
 
-#: app/src/SettingsDialog.cpp:628
+#: app/src/SettingsDialog.cpp:629
 msgid "Key the rig when data2g-host keys"
 msgstr "Manipular el equipo cuando data2g-host manipula"
 
-#: app/src/SettingsDialog.cpp:630
+#: app/src/SettingsDialog.cpp:631
 msgid ""
 "data2g-host says PTT ON on its command port when it starts a burst and PTT "
 "OFF when it ends, even when it keys nothing itself. With this ticked Ragtime "
@@ -6300,7 +6250,7 @@ msgstr ""
 "OFF al terminarla, aunque no manipule nada él mismo. Con esto marcado "
 "Ragtime manipula el equipo en PTT ON y lo desmanipula en PTT OFF."
 
-#: app/src/SettingsDialog.cpp:636
+#: app/src/SettingsDialog.cpp:637
 msgid ""
 "CAT keys the rig by a command on its port; data audio takes the sound from "
 "the rear data port (USB on most rigs). DTR and RTS key it with a line of a "
@@ -6310,11 +6260,11 @@ msgstr ""
 "sonido del puerto de datos trasero (USB en la mayoría de equipos). DTR y RTS "
 "lo manipulan con una línea de un puerto serie, el del equipo u otro."
 
-#: app/src/SettingsDialog.cpp:641
+#: app/src/SettingsDialog.cpp:642
 msgid "the rig's port"
 msgstr "el puerto del equipo"
 
-#: app/src/SettingsDialog.cpp:642
+#: app/src/SettingsDialog.cpp:643
 msgid ""
 "The serial port whose DTR or RTS line keys the rig. Empty: the rig's own "
 "port."
@@ -6322,15 +6272,15 @@ msgstr ""
 "El puerto serie cuya línea DTR o RTS manipula el equipo. Vacío: el puerto "
 "propio del equipo."
 
-#: app/src/SettingsDialog.cpp:643
+#: app/src/SettingsDialog.cpp:644
 msgid "PTT by"
 msgstr "PTT por"
 
-#: app/src/SettingsDialog.cpp:644
+#: app/src/SettingsDialog.cpp:645
 msgid "on"
 msgstr "en"
 
-#: app/src/SettingsDialog.cpp:646
+#: app/src/SettingsDialog.cpp:647
 msgid ""
 "Start data2g-host with --no-rig, so it leaves the rig to Ragtime, and --ptt-"
 "on-delay-ms 300, so the rig is keyed before its audio starts. Ragtime unkeys "
@@ -6341,7 +6291,7 @@ msgstr ""
 "on-delay-ms 300, para manipular antes del audio. Ragtime desmanipula en PTT "
 "OFF, si cae el enlace, si falla el equipo, al cerrarse y siempre tras 180 s."
 
-#: app/src/SettingsDialog.cpp:669
+#: app/src/SettingsDialog.cpp:670
 msgid ""
 "Over 3:1 SWR, stop data2g-host; with Hamlib also unkey the rig and turn its "
 "power to 0"
@@ -6349,7 +6299,7 @@ msgstr ""
 "Por encima de 3:1 de ROE, detener data2g-host; con Hamlib también "
 "desmanipular el equipo y poner su potencia a 0"
 
-#: app/src/SettingsDialog.cpp:672
+#: app/src/SettingsDialog.cpp:673
 msgid ""
 "While data2g-host transmits, Ragtime reads the rig's SWR, through rigctld or "
 "Hamlib. With this ticked, two readings in a row over 3:1 and Ragtime tells "
@@ -6369,11 +6319,11 @@ msgstr ""
 "y nunca la restaura: súbala en el equipo. Mediante rigctld no ajusta nada, "
 "ya que rigctld suele compartirse. Para equipos que informan su ROE."
 
-#: app/src/SettingsDialog.cpp:681
+#: app/src/SettingsDialog.cpp:682
 msgid "Receive only outside the US data segments"
 msgstr "Solo recepción fuera de los segmentos de datos de EE. UU."
 
-#: app/src/SettingsDialog.cpp:683
+#: app/src/SettingsDialog.cpp:684
 msgid ""
 "Data2G bursts are data, and US rules allow data only in parts of each band "
 "(47 CFR 97.305). While this is ticked Ragtime hands data2g-host nothing to "
@@ -6390,11 +6340,11 @@ msgstr ""
 "mientras no conozca el dial. Sigue recibiendo. Una sesión ya en curso "
 "conserva su enlace: data2g-host sigue confirmando lo que oye."
 
-#: app/src/SettingsDialog.cpp:692
+#: app/src/SettingsDialog.cpp:693
 msgid "Let the Ear change the rig's filters"
 msgstr "Dejar que el Oído cambie los filtros del equipo"
 
-#: app/src/SettingsDialog.cpp:694
+#: app/src/SettingsDialog.cpp:695
 msgid ""
 "With this ticked, dragging the filter's edges in the Ear sets the rig's "
 "filter width and twin PBT, between bursts and never while data2g-host "
@@ -6411,12 +6361,12 @@ msgstr ""
 "ajuste (M y L PBT_IN, PBT_OUT), que verán todos los programas que lo "
 "compartan."
 
-#: app/src/SettingsDialog.cpp:725
+#: app/src/SettingsDialog.cpp:726
 #, c-format
 msgid "Model %d (not in this Hamlib)"
 msgstr "Modelo %d (no está en este Hamlib)"
 
-#: app/src/SettingsDialog.cpp:756
+#: app/src/SettingsDialog.cpp:757
 msgid ""
 "The backend's own settings, as name=value separated by spaces, as rigctl -C "
 "takes them."
@@ -6424,70 +6374,70 @@ msgstr ""
 "Los ajustes propios del backend, como nombre=valor separados por espacios, "
 "tal como los toma rigctl -C."
 
-#: app/src/SettingsDialog.cpp:760
+#: app/src/SettingsDialog.cpp:761
 #, c-format
 msgid "The %s's:"
 msgstr "Los de %s:"
 
-#: app/src/SettingsDialog.cpp:766
+#: app/src/SettingsDialog.cpp:767
 #, c-format
 msgid "Hamlib model %d"
 msgstr "Modelo Hamlib %d"
 
-#: app/src/SettingsDialog.cpp:817
+#: app/src/SettingsDialog.cpp:818
 msgid "Opening the rig..."
 msgstr "Abriendo el equipo..."
 
-#: app/src/SettingsDialog.cpp:847
+#: app/src/SettingsDialog.cpp:848
 msgid "{0} answered: {1}"
 msgstr "{0} respondió: {1}"
 
-#: app/src/SettingsDialog.cpp:853 rig/src/HamlibRig.cpp:622
+#: app/src/SettingsDialog.cpp:854 rig/src/HamlibRig.cpp:622
 msgid "; trying again"
 msgstr "; reintentando"
 
-#: app/src/SettingsDialog.cpp:859
+#: app/src/SettingsDialog.cpp:860
 msgid "No answer in 15 s"
 msgstr "Sin respuesta en 15 s"
 
-#: app/src/SettingsDialog.cpp:880
+#: app/src/SettingsDialog.cpp:881
 #, c-format
 msgid "Connecting to rigctld at %s..."
 msgstr "Conectando a rigctld en %s..."
 
-#: app/src/SettingsDialog.cpp:899
+#: app/src/SettingsDialog.cpp:900
 msgid "power"
 msgstr "potencia"
 
-#: app/src/SettingsDialog.cpp:900
+#: app/src/SettingsDialog.cpp:901
 msgid "no transmit meters"
 msgstr "sin medidores de transmisión"
 
-#: app/src/SettingsDialog.cpp:901
+#: app/src/SettingsDialog.cpp:902
 msgid "rigctld at {0} answered: {1}; the rig reports {2}"
 msgstr "rigctld en {0} respondió: {1}; el equipo informa {2}"
 
-#: app/src/SettingsDialog.cpp:903
+#: app/src/SettingsDialog.cpp:904
 msgid " (rigctld started with --vfo)"
 msgstr " (rigctld iniciado con --vfo)"
 
-#: app/src/SettingsDialog.cpp:908
+#: app/src/SettingsDialog.cpp:909
 msgid "Connected to {0}, but {1}"
 msgstr "Conectado a {0}, pero {1}"
 
-#: app/src/SettingsDialog.cpp:917
+#: app/src/SettingsDialog.cpp:918
 msgid "Connected to {0}, but rigctld didn't tell the frequency in 10 s"
 msgstr "Conectado a {0}, pero rigctld no dio la frecuencia en 10 s"
 
-#: app/src/SettingsDialog.cpp:918
+#: app/src/SettingsDialog.cpp:919
 msgid "No answer from rigctld in 10 s"
 msgstr "Sin respuesta de rigctld en 10 s"
 
-#: app/src/SettingsDialog.cpp:952
+#: app/src/SettingsDialog.cpp:953
 msgid "Report the stations I hear to PSKReporter"
 msgstr "Informar a PSKReporter de las estaciones que oigo"
 
-#: app/src/SettingsDialog.cpp:954
+#: app/src/SettingsDialog.cpp:955
 msgid ""
 "Every Data2G station Ragtime decodes is reported to pskreporter.info, at "
 "most once an hour per band, in one batch every 5 to 6 minutes, as WSJT-X and "
@@ -6498,7 +6448,7 @@ msgstr ""
 "hacen WSJT-X y fldigi. El modo aparece como DATA2G, y Ragtime como el "
 "programa."
 
-#: app/src/SettingsDialog.cpp:958
+#: app/src/SettingsDialog.cpp:959
 msgid ""
 "Your callsign, your locator and the stations you hear, with their frequency, "
 "S/N and square, are published on pskreporter.info for anyone to see. Never "
@@ -6508,11 +6458,11 @@ msgstr ""
 "cuadrícula, se publican en pskreporter.info para que cualquiera los vea. "
 "Nunca lo que dijo nadie."
 
-#: app/src/SettingsDialog.cpp:961
+#: app/src/SettingsDialog.cpp:962
 msgid "Send only the first four characters of my locator"
 msgstr "Enviar solo los cuatro primeros caracteres de mi locator"
 
-#: app/src/SettingsDialog.cpp:963
+#: app/src/SettingsDialog.cpp:964
 msgid ""
 "CN87 instead of CN87ux: about 100 by 200 km instead of 5 by 10. Other "
 "stations' locators are always sent as four characters."
@@ -6520,23 +6470,23 @@ msgstr ""
 "CN87 en lugar de CN87ux: unos 100 por 200 km en lugar de 5 por 10. Los "
 "locators de otras estaciones siempre se envían con cuatro caracteres."
 
-#: app/src/SettingsDialog.cpp:967
+#: app/src/SettingsDialog.cpp:968
 msgid "Antenna"
 msgstr "Antena"
 
-#: app/src/SettingsDialog.cpp:969
+#: app/src/SettingsDialog.cpp:970
 msgid "optional, such as EFHW at 30 ft"
 msgstr "opcional, como EFHW a 10 m"
 
-#: app/src/SettingsDialog.cpp:974
+#: app/src/SettingsDialog.cpp:975
 msgid "Who hears me"
 msgstr "Quién me oye"
 
-#: app/src/SettingsDialog.cpp:976
+#: app/src/SettingsDialog.cpp:977
 msgid "Show who hears me, from PSKReporter's live feed"
 msgstr "Mostrar quién me oye, desde el canal en directo de PSKReporter"
 
-#: app/src/SettingsDialog.cpp:978
+#: app/src/SettingsDialog.cpp:979
 msgid ""
 "Ragtime listens to mqtt.pskreporter.info for spots of your callsign. A "
 "station that reports hearing your Data2G bursts goes into the path log and "
@@ -6548,7 +6498,7 @@ msgstr ""
 "de trayectos y en Tráfico reciente, aunque nunca envíe una ráfaga de vuelta. "
 "El canal conoce su indicativo y su dirección por la suscripción."
 
-#: app/src/SettingsDialog.cpp:983
+#: app/src/SettingsDialog.cpp:984
 msgid ""
 "Data from PSK Reporter by Philip Gladstone. Live spots from mqtt.pskreporter."
 "info by Tom Fanning M0LTE."
@@ -6556,16 +6506,16 @@ msgstr ""
 "Datos de PSK Reporter, de Philip Gladstone. Escuchas en directo de mqtt."
 "pskreporter.info, de Tom Fanning M0LTE."
 
-#: app/src/SettingsDialog.cpp:1018 app/src/VoiceDeck.cpp:296
+#: app/src/SettingsDialog.cpp:1019 app/src/VoiceDeck.cpp:296
 msgid "Microphone"
 msgstr "Micrófono"
 
-#: app/src/SettingsDialog.cpp:1021 app/src/SettingsDialog.cpp:1043
-#: app/src/SettingsDialog.cpp:1153 app/src/VoiceDeck.cpp:757
+#: app/src/SettingsDialog.cpp:1022 app/src/SettingsDialog.cpp:1044
+#: app/src/SettingsDialog.cpp:1154 app/src/VoiceDeck.cpp:757
 msgid "System default"
 msgstr "Del sistema"
 
-#: app/src/SettingsDialog.cpp:1025
+#: app/src/SettingsDialog.cpp:1026
 msgid ""
 "Your microphone, for voice messages. The radio's sound card is never "
 "offered: Ragtime never records the band as your voice."
@@ -6573,7 +6523,7 @@ msgstr ""
 "Su micrófono, para los mensajes de voz. La tarjeta de sonido de la radio "
 "nunca se ofrece: Ragtime nunca graba la banda como su voz."
 
-#: app/src/SettingsDialog.cpp:1028
+#: app/src/SettingsDialog.cpp:1029
 msgid ""
 "Records three seconds, says how the level suits sotto, and plays them back "
 "on the speaker below. Say a sentence as you would on the air."
@@ -6581,15 +6531,15 @@ msgstr ""
 "Graba tres segundos, dice qué tal le va el nivel a sotto y los reproduce en "
 "el altavoz de abajo. Diga una frase como lo haría en el aire."
 
-#: app/src/SettingsDialog.cpp:1031
+#: app/src/SettingsDialog.cpp:1032
 msgid "The microphone's loudest 10 ms, from -60 to 0 dBFS, while it tests"
 msgstr "Los 10 ms más fuertes del micrófono, de -60 a 0 dBFS, mientras prueba"
 
-#: app/src/SettingsDialog.cpp:1040 app/src/VoiceDeck.cpp:531
+#: app/src/SettingsDialog.cpp:1041 app/src/VoiceDeck.cpp:531
 msgid "Speaker"
 msgstr "Altavoz"
 
-#: app/src/SettingsDialog.cpp:1047
+#: app/src/SettingsDialog.cpp:1048
 msgid ""
 "Where voice messages play. The radio's sound card is never offered: Ragtime "
 "never plays to the radio."
@@ -6597,24 +6547,24 @@ msgstr ""
 "Dónde suenan los mensajes de voz. La tarjeta de sonido de la radio nunca se "
 "ofrece: Ragtime nunca reproduce hacia la radio."
 
-#: app/src/SettingsDialog.cpp:1050
+#: app/src/SettingsDialog.cpp:1051
 msgid "Plays a short chime"
 msgstr "Reproduce un breve timbre"
 
-#: app/src/SettingsDialog.cpp:1053
+#: app/src/SettingsDialog.cpp:1054
 msgid "The voice messages' volume, in dB; 0 plays them as they came"
 msgstr ""
 "El volumen de los mensajes de voz, en dB; 0 los reproduce tal como llegaron"
 
-#: app/src/SettingsDialog.cpp:1061 app/src/VoiceDeck.cpp:535
+#: app/src/SettingsDialog.cpp:1062 app/src/VoiceDeck.cpp:535
 msgid "Volume"
 msgstr "Volumen"
 
-#: app/src/SettingsDialog.cpp:1068
+#: app/src/SettingsDialog.cpp:1069
 msgid "Left out: the radio's sound card"
 msgstr "Excluida: la tarjeta de sonido de la radio"
 
-#: app/src/SettingsDialog.cpp:1071
+#: app/src/SettingsDialog.cpp:1072
 msgid ""
 "Every card data2g-host records from or plays to is the radio's, with its "
 "other half, and is remembered for when data2g-host isn't running."
@@ -6623,7 +6573,7 @@ msgstr ""
 "de la radio, con su otra mitad, y se recuerda para cuando data2g-host no "
 "está en marcha."
 
-#: app/src/SettingsDialog.cpp:1077
+#: app/src/SettingsDialog.cpp:1078
 msgid ""
 "Forgets the cards remembered from before, for a radio you no longer use. The "
 "ones data2g-host uses now stay left out."
@@ -6631,118 +6581,118 @@ msgstr ""
 "Olvida las tarjetas recordadas de antes, de una radio que ya no usa. Las que "
 "usa ahora data2g-host siguen excluidas."
 
-#: app/src/SettingsDialog.cpp:1115
+#: app/src/SettingsDialog.cpp:1116
 msgid "Looking for the sound cards..."
 msgstr "Buscando las tarjetas de sonido..."
 
-#: app/src/SettingsDialog.cpp:1164
+#: app/src/SettingsDialog.cpp:1165
 #, c-format
 msgid "%s  (not plugged in)"
 msgstr "%s  (no conectada)"
 
-#: app/src/SettingsDialog.cpp:1166
+#: app/src/SettingsDialog.cpp:1167
 #, c-format
 msgid "%s  (the radio's: refused)"
 msgstr "%s  (la de la radio: rechazada)"
 
-#: app/src/SettingsDialog.cpp:1179
+#: app/src/SettingsDialog.cpp:1180
 msgid "data2g-host plays to it"
 msgstr "data2g-host reproduce hacia ella"
 
-#: app/src/SettingsDialog.cpp:1179
+#: app/src/SettingsDialog.cpp:1180
 msgid "data2g-host records from it"
 msgstr "data2g-host graba desde ella"
 
-#: app/src/SettingsDialog.cpp:1181
+#: app/src/SettingsDialog.cpp:1182
 msgid "on the card data2g-host uses"
 msgstr "en la tarjeta que usa data2g-host"
 
-#: app/src/SettingsDialog.cpp:1183
+#: app/src/SettingsDialog.cpp:1184
 msgid "data2g-host used it before"
 msgstr "data2g-host la usó antes"
 
-#: app/src/SettingsDialog.cpp:1185
+#: app/src/SettingsDialog.cpp:1186
 msgid "the other half of data2g-host's card"
 msgstr "la otra mitad de la tarjeta de data2g-host"
 
-#: app/src/SettingsDialog.cpp:1186
+#: app/src/SettingsDialog.cpp:1187
 msgid "{0}, input: {1}"
 msgstr "{0}, entrada: {1}"
 
-#: app/src/SettingsDialog.cpp:1186
+#: app/src/SettingsDialog.cpp:1187
 msgid "{0}, output: {1}"
 msgstr "{0}, salida: {1}"
 
-#: app/src/SettingsDialog.cpp:1210
+#: app/src/SettingsDialog.cpp:1211
 msgid "None seen yet: start data2g-host and it is found"
 msgstr "Ninguna vista aún: inicie data2g-host y se encontrará"
 
-#: app/src/SettingsDialog.cpp:1225
+#: app/src/SettingsDialog.cpp:1226
 msgid "Connecting..."
 msgstr "Conectando..."
 
-#: app/src/SettingsDialog.cpp:1246
+#: app/src/SettingsDialog.cpp:1247
 msgid "Waiting for permission"
 msgstr "Esperando permiso"
 
-#: app/src/SettingsDialog.cpp:1247
+#: app/src/SettingsDialog.cpp:1248
 msgid "Allow microphone access in the macOS prompt to begin the test"
 msgstr ""
 "Permita el acceso al micrófono en el aviso de macOS para empezar la prueba"
 
-#: app/src/SettingsDialog.cpp:1266
+#: app/src/SettingsDialog.cpp:1267
 #, c-format
 msgid "Recording %d"
 msgstr "Grabando %d"
 
-#: app/src/SettingsDialog.cpp:1335
+#: app/src/SettingsDialog.cpp:1336
 msgid "Say a sentence, as you would on the air..."
 msgstr "Diga una frase, como lo haría en el aire..."
 
-#: app/src/SettingsDialog.cpp:1351
+#: app/src/SettingsDialog.cpp:1352
 msgid "Nothing came from the microphone"
 msgstr "No llegó nada del micrófono"
 
-#: app/src/SettingsDialog.cpp:1364
+#: app/src/SettingsDialog.cpp:1365
 msgid "Playing back"
 msgstr "Reproduciendo"
 
-#: app/src/SettingsDialog.cpp:1463
+#: app/src/SettingsDialog.cpp:1464
 #, c-format
 msgid "Session data on %d"
 msgstr "Datos de sesión en %d"
 
-#: app/src/SettingsDialog.cpp:1498
+#: app/src/SettingsDialog.cpp:1499
 msgid "your callsign (Station)"
 msgstr "su indicativo (Estación)"
 
-#: app/src/SettingsDialog.cpp:1499
+#: app/src/SettingsDialog.cpp:1500
 msgid "your locator (Station)"
 msgstr "su locator (Estación)"
 
-#: app/src/SettingsDialog.cpp:1500
+#: app/src/SettingsDialog.cpp:1501
 msgid "the dial, from rigctld or Hamlib (Rig)"
 msgstr "el dial, desde rigctld o Hamlib (Equipo)"
 
-#: app/src/SettingsDialog.cpp:1501
+#: app/src/SettingsDialog.cpp:1502
 msgid "Waiting for {0}."
 msgstr "Esperando {0}."
 
-#: app/src/SettingsDialog.cpp:1514
+#: app/src/SettingsDialog.cpp:1515
 msgid "A callsign is letters, digits, / and -, at most 10 characters."
 msgstr "Un indicativo son letras, dígitos, / y -, como máximo 10 caracteres."
 
-#: app/src/SettingsDialog.cpp:1516
+#: app/src/SettingsDialog.cpp:1517
 msgid "A locator is 4 or 6 characters, such as CN87 or CN87ux."
 msgstr "Un locator tiene 4 o 6 caracteres, como CN87 o CN87ux."
 
-#: app/src/SettingsDialog.cpp:1522
+#: app/src/SettingsDialog.cpp:1523
 #, c-format
 msgid "\"%s\" isn't a callsign: list the stations separated by spaces."
 msgstr ""
 "\"%s\" no es un indicativo: liste las estaciones separadas por espacios."
 
-#: app/src/SettingsDialog.cpp:1528
+#: app/src/SettingsDialog.cpp:1529
 msgid "Pick the rig."
 msgstr "Elija el equipo."
 
@@ -6800,7 +6750,7 @@ msgstr ""
 msgid "The dictionary for your desktop's language"
 msgstr "El diccionario del idioma de su escritorio"
 
-#: app/src/Spelling.cpp:266 app/src/Spelling.cpp:293
+#: app/src/Spelling.cpp:266 app/src/Spelling.cpp:294
 msgid "The system's &language"
 msgstr "El &idioma del sistema"
 
@@ -6820,21 +6770,21 @@ msgstr ""
 msgid "Spe&lling"
 msgstr "&Ortografía"
 
-#: app/src/Spelling.cpp:294
+#: app/src/Spelling.cpp:295
 #, c-format
 msgid "The system's &language (%s)"
 msgstr "El &idioma del sistema (%s)"
 
-#: app/src/Spelling.cpp:353
+#: app/src/Spelling.cpp:356
 msgid "(no guesses)"
 msgstr "(sin sugerencias)"
 
-#: app/src/Spelling.cpp:356
+#: app/src/Spelling.cpp:359
 #, c-format
 msgid "&Add %s to my words"
 msgstr "&Añadir %s a mis palabras"
 
-#: app/src/Spelling.cpp:357
+#: app/src/Spelling.cpp:360
 #, c-format
 msgid "&Ignore %s until Ragtime closes"
 msgstr "&Ignorar %s hasta que se cierre Ragtime"
@@ -6924,21 +6874,6 @@ msgstr ""
 #: app/src/StationList.cpp:312
 msgid "Last heard {0}"
 msgstr "Oída por última vez {0}"
-
-#: app/src/Thresholds.cpp:87
-#, c-format
-msgid "can't open %s"
-msgstr "no se puede abrir %s"
-
-#: app/src/Thresholds.cpp:93
-#, c-format
-msgid "%s is empty or too big to be a thresholds file"
-msgstr "%s está vacío o es demasiado grande para ser un archivo de umbrales"
-
-#: app/src/Thresholds.cpp:99
-#, c-format
-msgid "can't read %s"
-msgstr "no se puede leer %s"
 
 #: app/src/TxLamp.cpp:21
 msgid "Lit while data2g-host is transmitting"
@@ -7521,11 +7456,11 @@ msgstr "PipeWire no quiso reproducir en el altavoz"
 msgid "PipeWire couldn't play to the speaker"
 msgstr "PipeWire no pudo reproducir en el altavoz"
 
-#: audio/src/Sotto.cpp:281
+#: audio/src/Sotto.cpp:270
 msgid "libsotto isn't at {0}"
 msgstr "libsotto no está en {0}"
 
-#: audio/src/Sotto.cpp:284
+#: audio/src/Sotto.cpp:273
 msgid ""
 "sotto.dll isn't installed: put it beside ragtime.exe, or set RAGTIME_SOTTO "
 "to its path"
@@ -7533,11 +7468,11 @@ msgstr ""
 "sotto.dll no está instalado: póngalo junto a ragtime.exe, o defina "
 "RAGTIME_SOTTO con su ruta"
 
-#: audio/src/Sotto.cpp:286
+#: audio/src/Sotto.cpp:275
 msgid "This copy of Raggety was built without libsotto"
 msgstr "Este Raggety se compiló sin libsotto"
 
-#: audio/src/Sotto.cpp:288
+#: audio/src/Sotto.cpp:277
 msgid ""
 "libsotto isn't installed: put libsotto.0.dylib in Ragtime.app/Contents/"
 "Frameworks, or set RAGTIME_SOTTO to its path"
@@ -7545,7 +7480,7 @@ msgstr ""
 "libsotto no está instalado: ponga libsotto.0.dylib en Ragtime.app/Contents/"
 "Frameworks, o defina RAGTIME_SOTTO con su ruta"
 
-#: audio/src/Sotto.cpp:291
+#: audio/src/Sotto.cpp:280
 msgid ""
 "libsotto isn't installed: build it with packaging/build-sotto.sh in "
 "Ragtime's checkout, or set RAGTIME_SOTTO to libsotto.so.0's path"
@@ -7553,11 +7488,11 @@ msgstr ""
 "libsotto no está instalado: compílelo con packaging/build-sotto.sh en la "
 "copia de Ragtime, o defina RAGTIME_SOTTO con la ruta de libsotto.so.0"
 
-#: audio/src/Sotto.cpp:307
+#: audio/src/Sotto.cpp:296
 msgid "libsotto couldn't be loaded ({0})"
 msgstr "libsotto no pudo cargarse ({0})"
 
-#: audio/src/Sotto.cpp:324
+#: audio/src/Sotto.cpp:308
 msgid ""
 "{0} isn't a libsotto Ragtime can use (a function is missing: Ragtime needs "
 "sotto v3.8, which packaging/build-sotto.sh builds)"
@@ -7565,7 +7500,7 @@ msgstr ""
 "{0} no es un libsotto que Ragtime pueda usar (falta una función: Ragtime "
 "necesita sotto v3.8, que compila packaging/build-sotto.sh)"
 
-#: audio/src/Sotto.cpp:367
+#: audio/src/Sotto.cpp:351
 msgid ""
 "{0} speaks {1}, not sotto v3.8 (codec 2): packaging/build-sotto.sh builds "
 "the one Ragtime needs"
@@ -7573,7 +7508,7 @@ msgstr ""
 "{0} habla {1}, no sotto v3.8 (códec 2): packaging/build-sotto.sh compila el "
 "que necesita Ragtime"
 
-#: audio/src/Sotto.cpp:368
+#: audio/src/Sotto.cpp:352
 msgid "an unnamed format"
 msgstr "un formato sin nombre"
 
@@ -7962,122 +7897,122 @@ msgstr ", {0} hasta ahora"
 msgid " (the window's start was missed)"
 msgstr " (se perdió el inicio de la ventana)"
 
-#: core/src/broadcast/BroadcastChat.cpp:702
-#: core/src/broadcast/BroadcastChat.cpp:840
+#: core/src/broadcast/BroadcastChat.cpp:728
+#: core/src/broadcast/BroadcastChat.cpp:866
 msgid "no callsign set"
 msgstr "sin indicativo configurado"
 
-#: core/src/broadcast/BroadcastChat.cpp:703
+#: core/src/broadcast/BroadcastChat.cpp:729
 msgid "this modem has no Hands (KISS without extensions, not data2g-host)"
 msgstr "este módem no tiene Manos (KISS sin extensiones, no data2g-host)"
 
-#: core/src/broadcast/BroadcastChat.cpp:706
+#: core/src/broadcast/BroadcastChat.cpp:732
 msgid "Ragtime isn't connected to data2g-host's command port"
 msgstr "Ragtime no está conectado al puerto de comandos de data2g-host"
 
-#: core/src/broadcast/BroadcastChat.cpp:707
+#: core/src/broadcast/BroadcastChat.cpp:733
 msgid "data2g-host hasn't opened the D2G group yet"
 msgstr "data2g-host aún no ha abierto el grupo D2G"
 
-#: core/src/broadcast/BroadcastChat.cpp:708
+#: core/src/broadcast/BroadcastChat.cpp:734
 msgid "this data2g-host does no Hands: it is older than Data2G PR #146"
 msgstr "este data2g-host no hace Manos: es anterior al PR #146 de Data2G"
 
-#: core/src/broadcast/BroadcastChat.cpp:709
+#: core/src/broadcast/BroadcastChat.cpp:735
 msgid "data2g-host hasn't said yet whether it does Hands (Data2G PR #146)"
 msgstr "data2g-host aún no ha dicho si hace Manos (PR #146 de Data2G)"
 
-#: core/src/broadcast/BroadcastChat.cpp:710
+#: core/src/broadcast/BroadcastChat.cpp:736
 msgid "no Hand channels"
 msgstr "sin canales de Mano"
 
-#: core/src/broadcast/BroadcastChat.cpp:711
+#: core/src/broadcast/BroadcastChat.cpp:737
 msgid "a plugin's Hand window is open"
 msgstr "hay abierta una ventana de Manos de un complemento"
 
-#: core/src/broadcast/BroadcastChat.cpp:716
+#: core/src/broadcast/BroadcastChat.cpp:742
 msgid "you're in a ragchew, whose bursts don't stop for Hands: leave it first"
 msgstr ""
 "está en un ragchew, cuyas ráfagas no se detienen por las Manos: déjelo "
 "primero"
 
-#: core/src/broadcast/BroadcastChat.cpp:717
+#: core/src/broadcast/BroadcastChat.cpp:743
 msgid "a seal's Hand window is waiting to go"
 msgstr "la ventana de Manos de un sello espera para salir"
 
-#: core/src/broadcast/BroadcastChat.cpp:723
+#: core/src/broadcast/BroadcastChat.cpp:749
 msgid "a roll call of ours is still under way"
 msgstr "aún está en curso un pase de lista nuestro"
 
-#: core/src/broadcast/BroadcastChat.cpp:839
+#: core/src/broadcast/BroadcastChat.cpp:865
 msgid "Check in by Hand is off in Settings"
 msgstr "Presentarse por Mano está desactivado en Ajustes"
 
-#: core/src/broadcast/BroadcastChat.cpp:841
+#: core/src/broadcast/BroadcastChat.cpp:867
 msgid "data2g-host gave its burst no Hand reference"
 msgstr "data2g-host no dio a su ráfaga referencia de Mano"
 
-#: core/src/broadcast/BroadcastChat.cpp:843
+#: core/src/broadcast/BroadcastChat.cpp:869
 msgid "we're in a ragchew"
 msgstr "estamos en un ragchew"
 
-#: core/src/broadcast/BroadcastChat.cpp:848
+#: core/src/broadcast/BroadcastChat.cpp:874
 msgid "Heard {0}'s roll call while a plugin's Hand waits to go: one at a time"
 msgstr ""
 "Se oyó el pase de lista de {0} mientras la Mano de un complemento espera "
 "para salir: de uno en uno"
 
-#: core/src/broadcast/BroadcastChat.cpp:849
+#: core/src/broadcast/BroadcastChat.cpp:875
 msgid "a plugin's Hand was still waiting to go"
 msgstr "la Mano de un complemento aún esperaba para salir"
 
-#: core/src/broadcast/BroadcastChat.cpp:854
+#: core/src/broadcast/BroadcastChat.cpp:880
 msgid ""
 "Heard {0}'s roll call while our Hand for {1}'s waits to go: one at a time"
 msgstr ""
 "Se oyó el pase de lista de {0} mientras nuestra Mano para el de {1} espera "
 "para salir: de uno en uno"
 
-#: core/src/broadcast/BroadcastChat.cpp:855
+#: core/src/broadcast/BroadcastChat.cpp:881
 msgid "our Hand for {0}'s roll call was still waiting to go"
 msgstr "nuestra Mano para el pase de lista de {0} aún esperaba para salir"
 
-#: core/src/broadcast/BroadcastChat.cpp:858
+#: core/src/broadcast/BroadcastChat.cpp:884
 msgid "data2g-host has no Hand channels"
 msgstr "data2g-host no tiene canales de Mano"
 
-#: core/src/broadcast/BroadcastChat.cpp:866
+#: core/src/broadcast/BroadcastChat.cpp:892
 msgid "our callsign doesn't fit in a Hand"
 msgstr "nuestro indicativo no cabe en una Mano"
 
-#: core/src/broadcast/BroadcastChat.cpp:869
+#: core/src/broadcast/BroadcastChat.cpp:895
 msgid "data2g-host couldn't take it"
 msgstr "data2g-host no pudo aceptarla"
 
-#: core/src/broadcast/BroadcastChat.cpp:898
+#: core/src/broadcast/BroadcastChat.cpp:924
 msgid "Checked in by Hand to {0}'s roll call"
 msgstr "Presentado por Mano al pase de lista de {0}"
 
-#: core/src/broadcast/BroadcastChat.cpp:903
+#: core/src/broadcast/BroadcastChat.cpp:929
 msgid "Our Hand for {0}'s roll call didn't go: the radio was busy"
 msgstr ""
 "Nuestra Mano para el pase de lista de {0} no salió: la radio estaba ocupada"
 
-#: core/src/broadcast/BroadcastChat.cpp:909
+#: core/src/broadcast/BroadcastChat.cpp:935
 msgid "data2g-host wouldn't send our Hand for {0}'s roll call"
 msgstr "data2g-host no quiso enviar nuestra Mano para el pase de lista de {0}"
 
-#: core/src/broadcast/BroadcastChat.cpp:1037
-#: core/src/broadcast/BroadcastChat.cpp:1727
+#: core/src/broadcast/BroadcastChat.cpp:1063
+#: core/src/broadcast/BroadcastChat.cpp:1771
 msgid "QRT, closing down"
 msgstr "QRT, cerrando"
 
-#: core/src/broadcast/BroadcastChat.cpp:1054
-#: core/src/broadcast/BroadcastChat.cpp:1731
+#: core/src/broadcast/BroadcastChat.cpp:1084
+#: core/src/broadcast/BroadcastChat.cpp:1775
 msgid "QSY to {0}"
 msgstr "QSY a {0}"
 
-#: core/src/broadcast/BroadcastChat.cpp:1494
+#: core/src/broadcast/BroadcastChat.cpp:1524
 msgid ""
 "A station is sending on D2G in a newer Data2G format (version {0}) that this "
 "data2g-host can't read. Update data2g-host to read it."
@@ -8085,7 +8020,7 @@ msgstr ""
 "Una estación transmite en D2G en un formato de Data2G más reciente (versión "
 "{0}) que este data2g-host no puede leer. Actualice data2g-host para leerlo."
 
-#: core/src/broadcast/BroadcastChat.cpp:1497
+#: core/src/broadcast/BroadcastChat.cpp:1527
 msgid ""
 "A station is sending on D2G in a form this data2g-host can't read. Update "
 "data2g-host to read it."
@@ -8093,7 +8028,7 @@ msgstr ""
 "Una estación transmite en D2G de una forma que este data2g-host no puede "
 "leer. Actualice data2g-host para leerla."
 
-#: core/src/broadcast/BroadcastChat.cpp:1500
+#: core/src/broadcast/BroadcastChat.cpp:1530
 msgid ""
 "Sending on D2G in a newer Data2G format (version {0}) that this data2g-host "
 "can't read. Update data2g-host to read it."
@@ -8101,7 +8036,7 @@ msgstr ""
 "Transmite en D2G en un formato de Data2G más reciente (versión {0}) que este "
 "data2g-host no puede leer. Actualice data2g-host para leerlo."
 
-#: core/src/broadcast/BroadcastChat.cpp:1503
+#: core/src/broadcast/BroadcastChat.cpp:1533
 msgid ""
 "Sending on D2G in a form this data2g-host can't read. Update data2g-host to "
 "read it."
@@ -8109,9 +8044,17 @@ msgstr ""
 "Transmite en D2G de una forma que este data2g-host no puede leer. Actualice "
 "data2g-host para leerla."
 
-#: core/src/broadcast/BroadcastChat.cpp:1591
+#: core/src/broadcast/BroadcastChat.cpp:1621
 msgid "the link to data2g-host started again before it went"
 msgstr "el enlace con data2g-host se reinició antes de que saliera"
+
+#: core/src/broadcast/BroadcastChat.cpp:1695
+msgid ""
+"Your data2g-host is {0}. Ragtime needs Data2G 1.0.0 or newer: an older one "
+"may not hear the net, nor be heard. Update data2g-host."
+msgstr ""
+"Su data2g-host es {0}. Ragtime necesita Data2G 1.0.0 o posterior: uno más "
+"antiguo puede no oír la red ni ser oído. Actualice data2g-host."
 
 #: core/src/broadcast/BroadcastFiles.cpp:113
 msgid "Repairing"
@@ -8306,19 +8249,19 @@ msgstr[1] "Reparando, faltan {0} fragmentos"
 msgid "Stalled {0}"
 msgstr "Estancado {0}"
 
-#: core/src/broadcast/Seals.cpp:104
+#: core/src/broadcast/Seals.cpp:106
 msgid "{0} stopped sharing it"
 msgstr "{0} dejó de compartirlo"
 
-#: core/src/broadcast/Seals.cpp:106
+#: core/src/broadcast/Seals.cpp:108
 msgid "{0} cancelled it"
 msgstr "{0} lo canceló"
 
-#: core/src/broadcast/Seals.cpp:108
+#: core/src/broadcast/Seals.cpp:110
 msgid "{0} no longer holds it"
 msgstr "{0} ya no lo conserva"
 
-#: core/src/broadcast/Seals.cpp:110
+#: core/src/broadcast/Seals.cpp:112
 msgid "{0} closed its repairs"
 msgstr "{0} cerró sus reparaciones"
 
@@ -8787,23 +8730,23 @@ msgstr "La sesión con {0} terminó."
 msgid "Gear {0}"
 msgstr "Marcha {0}"
 
-#: core/src/gearbox/Submodes.cpp:19
+#: core/src/gearbox/Submodes.cpp:15
 msgid "Calm"
 msgstr "Calma"
 
-#: core/src/gearbox/Submodes.cpp:20
+#: core/src/gearbox/Submodes.cpp:16
 msgid "Good"
 msgstr "Bueno"
 
-#: core/src/gearbox/Submodes.cpp:21
+#: core/src/gearbox/Submodes.cpp:17
 msgid "Poor"
 msgstr "Pobre"
 
-#: core/src/gearbox/Submodes.cpp:22
+#: core/src/gearbox/Submodes.cpp:18
 msgid "Disturbed"
 msgstr "Perturbado"
 
-#: core/src/gearbox/Submodes.cpp:92
+#: core/src/gearbox/Submodes.cpp:75
 msgid "Other"
 msgstr "Otro"
 
@@ -8811,91 +8754,91 @@ msgstr "Otro"
 msgid "(last contact)"
 msgstr "(último contacto)"
 
-#: core/src/link/HostLink.cpp:1616
+#: core/src/link/HostLink.cpp:1625
 msgid "ack"
 msgstr "confirmación"
 
-#: core/src/link/HostLink.cpp:1616
+#: core/src/link/HostLink.cpp:1625
 msgid "check-in"
 msgstr "presentación"
 
-#: core/src/link/HostLink.cpp:1616
+#: core/src/link/HostLink.cpp:1625
 msgid "roll call"
 msgstr "pase de lista"
 
-#: core/src/link/HostLink.cpp:1616
+#: core/src/link/HostLink.cpp:1625
 msgid "seal"
 msgstr "sello"
 
-#: core/src/link/HostLink.cpp:1616
+#: core/src/link/HostLink.cpp:1625
 msgid "seal again"
 msgstr "sello otra vez"
 
-#: core/src/link/HostLink.cpp:1617
+#: core/src/link/HostLink.cpp:1626
 msgid "repair request"
 msgstr "petición de reparación"
 
-#: core/src/link/HostLink.cpp:1617
+#: core/src/link/HostLink.cpp:1626
 msgid "repairs"
 msgstr "reparaciones"
 
-#: core/src/link/HostLink.cpp:1617
+#: core/src/link/HostLink.cpp:1626
 msgid "repairs refused"
 msgstr "reparaciones rechazadas"
 
-#: core/src/link/HostLink.cpp:1617
+#: core/src/link/HostLink.cpp:1626
 msgid "seal, repairs by Hand"
 msgstr "sello, reparaciones por Mano"
 
-#: core/src/link/HostLink.cpp:1625
+#: core/src/link/HostLink.cpp:1634
 msgid "a burst"
 msgstr "una ráfaga"
 
-#: core/src/link/HostLink.cpp:1629
+#: core/src/link/HostLink.cpp:1638
 msgid "Sending: {0}"
 msgstr "Enviando: {0}"
 
-#: core/src/link/HostLink.cpp:1630
+#: core/src/link/HostLink.cpp:1639
 msgid "Busy, next: {0}"
 msgstr "Ocupado, siguiente: {0}"
 
-#: core/src/link/HostLink.cpp:1630
+#: core/src/link/HostLink.cpp:1639
 msgid "Waiting for a clear channel: {0}"
 msgstr "Esperando un canal libre: {0}"
 
-#: core/src/link/HostLink.cpp:1632
+#: core/src/link/HostLink.cpp:1641
 msgid "Held while the session is busy: {0}"
 msgstr "Retenido mientras la sesión está ocupada: {0}"
 
-#: core/src/link/HostLink.cpp:1632
+#: core/src/link/HostLink.cpp:1641
 msgid "Held: {0}"
 msgstr "Retenido: {0}"
 
-#: core/src/link/HostLink.cpp:1634
+#: core/src/link/HostLink.cpp:1643
 msgid "Paused: {0}"
 msgstr "En pausa: {0}"
 
-#: core/src/link/HostLink.cpp:1634
+#: core/src/link/HostLink.cpp:1643
 msgid "Queued: {0}"
 msgstr "En cola: {0}"
 
-#: core/src/link/HostLink.cpp:1643
+#: core/src/link/HostLink.cpp:1652
 msgid "Channel busy"
 msgstr "Canal ocupado"
 
-#: core/src/link/HostLink.cpp:1643 core/src/link/HostLink.cpp:1651
+#: core/src/link/HostLink.cpp:1652 core/src/link/HostLink.cpp:1660
 msgid "Channel clear"
 msgstr "Canal libre"
 
-#: core/src/link/HostLink.cpp:1651
+#: core/src/link/HostLink.cpp:1660
 msgid "Channel busy: data2g-host hears a signal"
 msgstr "Canal ocupado: data2g-host oye una señal"
 
-#: core/src/link/HostLink.cpp:1653
+#: core/src/link/HostLink.cpp:1662
 msgid "Nothing of ours waits to go on D2G"
 msgstr "Nada nuestro espera para salir en D2G"
 
-#: core/src/link/HostLink.cpp:1656
+#: core/src/link/HostLink.cpp:1665
 msgid "Session: {0} byte not yet acknowledged by {1}"
 msgid_plural "Session: {0} bytes not yet acknowledged by {1}"
 msgstr[0] "Sesión: {0} byte aún sin confirmar por {1}"
@@ -9809,8 +9752,8 @@ msgid "Setting the notch failed: {0}"
 msgstr "Falló el ajuste del notch: {0}"
 
 #: rig/src/HamlibRig.cpp:877
-msgid "Tuning to {0} Hz failed: {1}"
-msgstr "Falló la sintonía a {0} Hz: {1}"
+msgid "Changing frequency to {0} Hz failed: {1}"
+msgstr "Falló el cambio de frecuencia a {0} Hz: {1}"
 
 #: rig/src/HamlibRig.cpp:892
 msgid "Starting the tuner failed: {0}"
@@ -9835,8 +9778,3 @@ msgstr "El equipo dejó de responder: {0}"
 #: rig/src/HamlibRig.cpp:1089
 msgid "Reading the dial failed: {0}"
 msgstr "Falló la lectura del dial: {0}"
-
-#, c-format
-
-#~ msgid "No roll call while receive only: {0}"
-#~ msgstr "Ningún pase de lista en solo recepción: {0}"

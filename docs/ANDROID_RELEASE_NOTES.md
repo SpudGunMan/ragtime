@@ -36,7 +36,7 @@ These notes gather everything since release notes were first kept, with build 0.
 - On Field desk: the gear your broadcasts, files and pictures on D2G go in. Lower gears get through on weaker paths; higher ones are faster.
 - Auto follows the weakest station heard lately. Until one has been heard, Ragtime sends in the mode the modem is set to. Tap a gear to stay in it.
 - Each gear shows its speed, the signal it needs, its time per KB, and how far short the weakest path is for it.
-- It needs a modem that gives thresholds with its modes: Data2G 0.5.1 or later. With an older modem there are no gears and Ragtime sends in the mode the modem is set to.
+- It needs a modem that gives thresholds with its modes, as Data2G does. With another modem there are no gears and Ragtime sends in the mode the modem is set to.
 
 ## Notifications
 

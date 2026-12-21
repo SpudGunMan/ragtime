@@ -240,6 +240,15 @@ int rollCallChannel(const std::string& call, uint16_t round, int channels)
     return (int)(firstWord(hashOf(normalCallsign(call), roundBytes(round))) % (uint32_t)channels);
 }
 
+std::optional<HandWindowChannels> handWindowOf(uint8_t channels)
+{
+    // Data2G's HAND_CHANNELS, then its WIDE ones.
+    constexpr int LAST_WIDE = HAND_BYTE_WIDE + 20;
+    if (channels == 0 || channels > LAST_WIDE) return std::nullopt;
+    if (channels > HAND_BYTE_WIDE) return HandWindowChannels{channels - HAND_BYTE_WIDE, true};
+    return HandWindowChannels{channels, false};
+}
+
 bool rollCallChannelFits(const std::string& call, uint16_t round, int channel, int channels, bool wide)
 {
     // The widths Data2G gives Hands in 500, 1200 and 2400 Hz: 8, 20 and

@@ -176,13 +176,10 @@ length.
 | `0x44` | ItemParity | seal, count, items, index, bytes | no |
 | `0x50` | App | app, flags, [to], [notice], [hands], data | no |
 
-`0x41` was Ragtime 0.1's RepairRequest, which listed the pieces missing.
-It is retired: a newer station skips it as a type it doesn't know, and
-0.1 skips `0x43` and `0x44` the same way. So 0.1 and newer stations
-still chat, but can't repair each other. `0x45` was 0.4's SealRound,
-beside a Seal; the Seal carries its round itself now, and `0x45` is
-skipped the same way. Seals changed shape after 0.4 (below), so 0.4 and
-later stations chat but don't repair each other.
+`0x41` and `0x45` were records of the betas (an early RepairRequest, and
+a seal's round in a record of its own). They are retired: never use them
+for anything else. A station skips them, as it does any type it doesn't
+know.
 
 Square brackets mark optional trailing fields: a record may end before
 them.
@@ -194,9 +191,9 @@ frame as a check-in.
 | --- | --- | --- |
 | version | 1 | The protocol version the sender speaks: 0 |
 | flags | 1 | Bit 0: accepts sessions. Bit 1: automatic (nobody at the controls; Stage 2 gives it its rules). Bit 2: hears calls (its data2g-host takes Hand calls and WIDE Hands, Data2G 1.0.0-beta4 on; Roll calls, below). Other bits 0 |
-| takes | 1 | The records the sender takes. Bit 0: Text and Ack. Bit 1: Status. Bit 2: session files (FileOffer to FileCancel). Bit 3: broadcast files (FileAnnounce, FilePiece). Bit 4: Seal, RepairRequest, RepairRefused and ItemParity. Bit 5: Ping and Pong (0.2.0 on). Bit 6: Reaction (0.2.0 on). Version 0 sends `0x7F`, and sent `0x1F` before 0.2.0 |
+| takes | 1 | The records the sender takes. Bit 0: Text and Ack. Bit 1: Status. Bit 2: session files (FileOffer to FileCancel). Bit 3: broadcast files (FileAnnounce, FilePiece). Bit 4: Seal, RepairRequest, RepairRefused and ItemParity. Bit 5: Ping and Pong. Bit 6: Reaction. A desktop Ragtime sends `0x7F` |
 | locator | 4, optional | Maidenhead, packed (Fields); 0 for none |
-| software | 1 + n, optional | A short string, at most 64 bytes, such as `Ragtime 0.1.0` |
+| software | 1 + n, optional | A short string, at most 64 bytes, such as `Ragtime 1.0.0` |
 | apps | 1 + 2n, optional | The plugins running here: a count, at most 16, then each one's app number (2 bytes; Apps, below). Sent only when there is one, with software before it (empty if need be) |
 
 A station never offers a file to one whose Hello lacks bit 2 of takes;
@@ -227,7 +224,7 @@ reader skips anything after the width.
 A QRL goes as a session starts and a QRV as it ends. A QRT goes when
 Ragtime closes, if the operator says Yes when asked (Settings > Station,
 on by default; closing waits up to 20 s for it to go) and from Station > Close down (QRT). A QSY goes on
-the frequency the net is on, before the rig tunes away: the tune waits
+the frequency the net is on, before the rig leaves it: the change waits
 for it to go, up to a minute. Each goes alone in its burst, never from
 a ragchew, while paused or receive only. A station heard after its QRT
 or QSY is back; until then the station list shows "QRT" or
@@ -329,7 +326,7 @@ need.
 | count | 1 | Items listed, at most 255 |
 | root | 16 | The first 16 bytes of the root hash (below) |
 | entries | 4 each, or 12 when wide | For first item, first item + 1, and so on: the first 4 bytes of its record digest (its **tag**), or all 12 when wide; zeros for an item that never went |
-| round | 2, when flagged | A Hand window after the burst (Repairs by Hand): delay in tenths of a second, then channels. Neither 0 |
+| round | 2, when flagged | A Hand window after the burst (Repairs by Hand): delay in tenths of a second, then channels (Channels in a byte). Neither 0 |
 | apps | when flagged | Sealed App records among the items: how many apps (never 0), then for each, rising by app number: its app number (2), how many places (1, never 0), its places (1 each, rising, counted from 0 at first item, in no other app) and its sub-root (16) |
 | vouches | when flagged | Kept for Stage 2: a count (1) of calls of 4 bytes (kind, round 2, tag), then a count (1) of answers of 7 bytes (kind in the top 4 bits and a 28-bit caller, round 2, channel). Version 0 sends none and reads past them |
 | later | 1 + n, when flagged | A part a later version adds: its length, then its bytes. Version 0 sends none and reads past it |
@@ -409,10 +406,9 @@ each file with a want of 0. A listener sends one when it heard a file
 the seal's sender, so the repairs can go in a gear it can copy. It is the
 mean of the SNRs the asker's data2g-host reported for that sender's
 last 5 bursts in the last 15 minutes, the figure the gearshift's Auto
-shifts for. Until 0.2.0 it was the lowest of the 15 minutes, which in
-Jeff's AG7EW–KC2G test (2026-10-25) put every repair in the slowest
-gear for one deep fade while the path ran up to 10 dB above it; the
-parity covers what a fade takes. Senders read either the same way.
+shifts for. It is the mean, not the lowest: the lowest would put every
+repair in the slowest gear for one deep fade while the path ran up to
+10 dB above it, and the parity covers what a fade takes.
 Code v = 0
 means no figure (a host from before Data2G PR #98, or nothing heard
 lately); 1 to 127 mean −24 + (v − 1) × 0.5 dB, so −24 to +39 dB in
@@ -828,7 +824,7 @@ ways (Jeff, 2026-10-25).
   either order, so it waits up to 3 s for the figure (one under 2 s old
   counts), then answers without one.
 - Every Ping gets its Pong, however soon after the last (Jeff,
-  2026-11-03; 0.2 answered at most one every 15 s): an operator pinging
+  2026-11-03): an operator pinging
   again most likely lost the last Pong to a fade or too fast a gear.
   The same Ping heard twice (sender, number and time) is answered once, and
   a Ping heard while our Pong to its sender is still waiting for its
@@ -885,7 +881,7 @@ station doesn't know is kept and shown as `?`.
   kept for it, for the last 200 such.
 - Reactions aren't items: they carry the newest item's number, no seal
   lists them, they are never repaired, and when signing comes they stay
-  unsigned. A station before 0.2.0 skips them as a type it doesn't know.
+  unsigned.
 
 ### Edits
 
@@ -922,8 +918,6 @@ fix.
   edited too. An addressed fix asks for an Ack as any line does.
 - Each fix is one item, and must fit one frame. A long message split
   into several Texts is fixed a part at a time.
-- Ragtime 0.3.1 and earlier hold the first copy: the fix is a duplicate
-  to them.
 
 ### Seals and repair
 
@@ -1140,7 +1134,7 @@ no dial known nothing here applies.
   on the new dial, so the new over's seal never waits behind it. A QSY
   of our own (a Status record, state 3) carries the seal over what went
   on the old dial, due or not, in a gear no faster than its items',
-  with no Hand window: we tune away once it has gone. A file's flush
+  with no Hand window: the rig moves once it has gone. A file's flush
   copy doesn't go off its dial. A request heard on another dial from a
   station that never heard the seal (seal 0 by the file, or a zero
   digest) is refused with reason 4; one that names the seal by its
@@ -1201,9 +1195,8 @@ x^16 + x^12 + x^3 + x + 1 (`0x1100B`).
   A file's want is capped by the sender at four times its pieces.
 
 On paths where some stations lose most of every burst, this matters
-most: Ragtime 0.1 sent again the union of every piece anyone lacked,
-round after round, and its losers were still missing pieces hours
-later. With parity, a file usually reaches every station in a round or
+most: sending again the union of every piece anyone lacks, round after
+round, leaves the losers still missing pieces hours later. With parity, a file usually reaches every station in a round or
 two.
 
 ### Repairs by Hand
@@ -1273,6 +1266,16 @@ Hand, 10.56 s at -19 dB, in place of a RepairRequest burst.
   ends with the copies as before, and a call the host refuses or can't
   send in 30 s is followed by the copy. The call's window and its
   answers never change what the seal says.
+
+**Channels in a byte.** A seal's round and a plugin's window give their
+channels in one byte, as Data2G's Hand calls do: 1 to 40 are the first
+so many Hand channels, 41 to 60 the first so many less 40 of the WIDE
+ones (`protocol::handWindowOf`). A station answers a WIDE window with a
+WIDE Hand, in a channel picked among the smaller of the window's WIDE
+channels and its own. Ragtime 1.0 answers WIDE windows but opens none of
+these two kinds, so a later version may. 61 up is kept for later: a
+window with it can't be answered by Hand, so what a seal's round asks
+for goes by burst.
 
 **What a repair Hand says.** 63 bits, most significant first:
 
@@ -1440,28 +1443,23 @@ time order:
 | Field | Bytes | Meaning |
 | --- | --- | --- |
 | magic | 2 | `So` (`0x53 0x6F`) |
-| codec | 1 | `0x02`: sotto v3.8, 2,400 bit/s, what Ragtime sends by default; `0x03`: sotto 1200; `0x04`: sotto 600; `0x05`: sotto 400; `0x01`: sotto v3.6, still played (below) |
+| codec | 1 | `0x02`: sotto v3.8, 2,400 bit/s, what Ragtime sends by default; `0x03`: sotto 1200; `0x04`: sotto 600; `0x05`: sotto 400; `0x01` was sotto v3.6, which no release sent: retired, not to be used again |
 | flags | 1 | `0x00`; a reader refuses a file with a flag it doesn't know |
 | length | 3 | The clip's length in the codec's frames (20 ms at 2,400, 40 ms at 1,200, 80 ms at 600, 120 ms at 400), every silent frame a run stands for counted |
 | frames | the rest | 6 bytes each |
 
-**Codec 1 is sotto v3.6** (Jeff, 2026-10-31), frozen as text table 0
-is: its frame, its codebook (shape 9-9-8-8), its energy from the
-spectral envelope, its postfilter and its concealment, for 8 kHz speech.
-
-**Codec 2 is sotto v3.8** (Jeff, 2026-11-02), what Ragtime sends since
-then: codec 1's frame and codebook, coded from 16 kHz speech, with a
-4-8 kHz hiss band. In a frame that is unvoiced in both halves the pitch
+**Codec 2 is sotto v3.8** (Jeff, 2026-11-02), what Ragtime sends unless
+the deck's Rate says otherwise, frozen as text table 0 is: its frame,
+its codebook (shape 9-9-8-8), its energy from the spectral envelope, its
+postfilter and its concealment, coded from 16 kHz speech, with a 4-8 kHz
+hiss band. In a frame that is unvoiced in both halves the pitch
 field carries no pitch, so v3.8 puts a 6-bit index of that frame's hiss
 shape there, and one bit of a speaker-shape side channel (12 bits and a
 CRC-4, a bit an unvoiced frame). sotto's 16 kHz decoder adds the band;
-its 8 kHz decoder plays codec 2 as codec 1, without it. The other way
-round does not work: a codec 1 frame's pitch field read as a hiss index
-gives a loud wrong band (about 20 dB too loud on the test clip), which
-is why codec 2 has its own number. A library that speaks both says
+its 8 kHz decoder plays codec 2 without it. The library says
 `sotto v3.8, shape 9-9-8-8` from `sotto_format()`, and Ragtime needs
-one: it plays a codec 1 clip through the 8 kHz decoder and doubles the
-rate, and a codec 2 clip through the 16 kHz one, five frames behind.
+one that does: it plays a clip through the 16 kHz decoder, five frames
+behind.
 
 **Codecs 3, 4 and 5 are sotto 1200, 600 and 400 with v3.8's hiss band**
 (Jeff, 2026-11-07): v3.7's core codes 0-4 kHz, from 16 kHz speech with
@@ -1475,8 +1473,8 @@ unvoiced frame B's pitch step a 2-bit level and a side bit. At 600 and
 its pitch centre and a level slope in its pitch slope, and one with one
 pitched frame a 2-bit level and a side bit in its slope (its pitch is
 then flat). An 8 kHz sotto 1200, 600 or 400 decoder plays them without
-the band; as with codecs 1 and 2, a stream coded without the band would
-read as a wrong one, so those have no number here. Each keeps the 6-byte frame and makes it a superframe of more
+the band; a stream coded without the band would read as a wrong one, so
+those have no number here. Each keeps the 6-byte frame and makes it a superframe of more
 speech, coded together, so a frame no longer decodes alone: sotto
 1200's second 20 ms is coded from the halfway point to the next
 superframe, and 600's and 400's shapes run on straight lines between
@@ -1577,8 +1575,6 @@ receiver keeps what came, and plays it to the end.
 receiver plays the first unbroken run of pieces as it comes, and the
 whole clip again once repair fills the holes.
 
-A receiver from 0.2 or before reads a voice message as a plain `.sot`
-file.
 
 ## Apps
 
@@ -1594,7 +1590,7 @@ D2G or in a ragchew, and shows their notices to people.
 | flags | 1 | Bit 0: a to follows. Bit 1: a notice follows. Bit 2: start wanted, a receiver with the plugin but not running starts it for this record. Bit 3: sealed (below). Bit 4: a Hand window follows ("Plugins' Hands", below). Other bits 0, and a receiver ignores any it doesn't know |
 | to | 2 to 8, when flagged | The station it is for, packed |
 | notice | 1 + n, when flagged | A short string, at most 48 bytes, shown to people: "invites K7ABC to tic-tac-toe" |
-| hands | 4, when flagged | The window: round (2, never 0), delay in tenths of a second (1, never 0) and channels (1, never 0). Never with bit 3 |
+| hands | 4, when flagged | The window: round (2, never 0), delay in tenths of a second (1, never 0) and channels (1, never 0; Channels in a byte). Never with bit 3 |
 | data | the rest | The plugin's bytes, any length from 0 |
 
 An App record is not an item: it carries the newest item's number, is

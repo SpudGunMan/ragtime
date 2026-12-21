@@ -150,6 +150,13 @@ void testChannels()
         CHECK(protocol::rollCallChannelFits(call, 1234, narrow, 40));
     }
     CHECK(used.size() > 15);
+    // A window's channels in a byte: the first so many, then WIDE's.
+    auto window = [](int channels) { return protocol::handWindowOf((uint8_t)channels); };
+    CHECK(!window(0) && !window(61) && !window(255));
+    CHECK(window(8) && window(8)->count == 8 && !window(8)->wide);
+    CHECK(window(40) && window(40)->count == 40 && !window(40)->wide);
+    CHECK(window(41) && window(41)->count == 1 && window(41)->wide);
+    CHECK(window(60) && window(60)->count == 20 && window(60)->wide);
     // Each round shuffles: some call moves.
     bool moved = false;
     for (const char* call : {"W1AW", "KC2G", "AG7EW", "G4XYZ"})
@@ -259,6 +266,8 @@ struct End
     std::vector<std::pair<uint64_t, protocol::Record>> heard;   // every record heard, and when
     // A frame with a record this says is lost isn't heard here.
     std::function<bool(const protocol::Record&)> lose;
+    // A later version of this station: each record as it goes on the air.
+    std::function<void(protocol::Record&)> alter;
     double db;                      // how loud the others hear this station
     bool deaf = false;              // hears nothing on the air
     bool holdBursts = false;        // the host keeps our bursts (the channel busy)
@@ -456,6 +465,13 @@ void step(std::vector<End*> ends)
             {
                 if (f.command != link::KISS_ACKMODE || f.payload.size() < 2) continue;
                 std::vector<uint8_t> data(f.payload.begin() + 2, f.payload.end());
+                if (end->alter)
+                {
+                    std::vector<protocol::Record> records;
+                    protocol::decodeFrame(data, records);
+                    for (protocol::Record& r : records) end->alter(r);
+                    data = protocol::encodeFrame(records);
+                }
                 if (other->lose)
                 {
                     std::vector<protocol::Record> records;
@@ -1353,6 +1369,50 @@ void testRepairsByHandOnTheFloor()
     CHECK_EQ(b.seals.requestsSent(), (size_t)0);
 }
 
+// A seal whose round asks for WIDE Hands (channels 41 to 60), which no
+// Ragtime sends yet but every one from 1.0 answers in kind; one whose
+// channels are past those is answered by burst.
+void testSealRoundWide()
+{
+    for (int channels : {60, 61})
+    {
+        End a("W1AW", "FN31", 9.0);
+        End b("KC2G", "FN20", -6.0);
+        a.seals.setSealText(true);
+        a.alter = [channels](protocol::Record& r) {
+            protocol::Seal* seal = r.as<protocol::Seal>();
+            if (seal != nullptr && seal->round) seal->round->channels = (uint8_t)channels;
+        };
+        std::vector<End*> all{&a, &b};
+        up(all);
+        CHECK(!b.chat.send("Evening all", "", now).empty());
+        settle(all);
+        b.deaf = true;
+        CHECK(!a.chat.send("Heard by A only", "", now).empty());
+        settle(all);
+        b.deaf = false;
+        CHECK(!a.chat.send("Heard by both", "", now).empty());
+        settle(all);
+        std::optional<End::Hand> hand;
+        for (int i = 0; i < 600 && !hand && b.seals.requestsSent() == 0; i++)
+        {
+            now += 1000;
+            step(all);
+            hand = b.hand;
+        }
+        if (channels == 60)
+        {
+            CHECK(hand && hand->wide && hand->channel == protocol::repairChannel("KC2G", 1, 20));
+            CHECK_EQ(b.seals.requestsSent(), (size_t)0);
+        }
+        else
+        {
+            CHECK(!hand);
+            CHECK(b.seals.requestsSent() > 0);
+        }
+    }
+}
+
 // A seal over chat, due after a quiet minute, waits for our next line and
 // rides in its burst with its round and window, listing only the
 // lines before it; the line it rides with stays open to a fix until its
@@ -1690,6 +1750,7 @@ int main()
     testRepairHandPayload();
     testRepairsByHand();
     testRepairsByHandOnTheFloor();
+    testSealRoundWide();
     testSealRidesNextLine();
     testHandWindowOutlastsListening();
     testRequestWaitsForHands();

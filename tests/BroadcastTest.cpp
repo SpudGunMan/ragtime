@@ -1561,10 +1561,33 @@ void testNewerFormat()
     CHECK_EQ(b.chat.messages().size(), before + 3);
 }
 
+// A data2g-host from before Data2G 1.0: a note, once a version.
+void testHostTooOld()
+{
+    End a("TEST1", "CN87"), b("TEST2", "FN31");
+    b.link.commandUp(now);
+    settle(a, b);
+    const size_t before = b.chat.messages().size();
+    auto version = [&](const std::string& v) {
+        const std::string line = "VERSION Data2G " + v + "\r";
+        b.link.commandBytes(line.data(), line.size(), now);
+        b.events();
+    };
+    version("1.0.0");
+    CHECK_EQ(b.chat.messages().size(), before);
+    version("0.6.2");
+    CHECK_EQ(b.chat.messages().size(), before + 1);
+    const Message& note = b.chat.messages().back();
+    CHECK(note.kind == Message::Kind::Note && note.text.find("Data2G 0.6.2") != std::string::npos);
+    version("0.6.2");
+    CHECK_EQ(b.chat.messages().size(), before + 1);
+}
+
 int main()
 {
     testAddressee();
     testNewerFormat();
+    testHostTooOld();
     testHeardInAGear();
     testPhrasesTyped();
     testMessageBothWays();

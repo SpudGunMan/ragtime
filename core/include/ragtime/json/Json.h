@@ -1,6 +1,5 @@
-// A small JSON reader and writer: enough of RFC 8259 for the gearbox's
-// thresholds file and the plugins' JSON-RPC lines (docs/PLUGINS.md), with
-// no dependencies.
+// A small JSON reader and writer: enough of RFC 8259 for the plugins'
+// JSON-RPC lines (docs/PLUGINS.md), with no dependencies.
 #ifndef RAGTIME_JSON_JSON_H
 #define RAGTIME_JSON_JSON_H
 

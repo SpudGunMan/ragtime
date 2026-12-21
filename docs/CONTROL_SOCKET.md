@@ -62,7 +62,7 @@ $ printf 'status\n' | nc -U "$XDG_RUNTIME_DIR/ragtime.sock"
 | `narrow on\|off` | `narrow` | 500 Hz modes only |
 | `clear-trip` | `clear-trip` | Clears an SWR trip, as the menu does but without its question: the caller is the one who checked the antenna |
 | `tune` | `atu-tune` | Starts the rig's antenna tuner, as the Tune button does; refused while transmitting or tripped |
-| `qsy MHZ` | `qsy` | Tunes the rig, as a pick on the dial does (`qsy 7.110`), with a QSY sent first when Settings > Station offers one |
+| `qsy MHZ` | `qsy` | Changes the rig's frequency, as a pick on the dial does (`qsy 7.110`), with a QSY sent first when Settings > Station offers one |
 | `autoalc on\|off` | `auto-alc` | The Auto ALC box |
 | `gear [list\|auto\|NAME\|NUMBER]` | `gear`, `gear-auto` | The gearshift: list the ladder, back to Auto, or pick a gear by short name, Data2G mode or number |
 | `desk NAME [VALUE]` | any | Any desk action by its own name, as a phone sends it (`desk call W1AW`, `desk leave`) |

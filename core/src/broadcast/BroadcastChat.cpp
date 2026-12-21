@@ -1687,6 +1687,16 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
             if (event.snr) heardSnr(event.text, *event.snr, nowMs);
             heardCall(event.text, nowMs);
             break;
+        case Event::Type::HostTooOld:
+            // Once a version, not at every reconnect.
+            if (event.text == oldHostNoted_) break;
+            oldHostNoted_ = event.text;
+            addNote(std::string(), std::string(),
+                    subst(tr("Your data2g-host is {0}. Ragtime needs Data2G 1.0.0 or newer: an older one may not hear "
+                             "the net, nor be heard. Update data2g-host."),
+                          {event.text}),
+                    std::string(), false, nowMs);
+            break;
         case Event::Type::Newer:
             noteNewer(event.text, event.count, nowMs);
             break;

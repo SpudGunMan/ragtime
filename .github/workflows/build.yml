@@ -79,7 +79,7 @@ jobs:
       # artifact against before it goes into a release. Every packaging
       # job keeps its one file unzipped (archive: false), so the artifact
       # is the release file itself, named for the version, as the release
-      # takes it (Ragtime-0.6.0-beta-a26e635-x86_64.AppImage).
+      # takes it (Ragtime-1.0.0-1a2b3c4-x86_64.AppImage).
       run: (cd dist && sha256sum *.zip) | tee -a "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-artifact@v7
       with:
@@ -178,7 +178,7 @@ jobs:
         if-no-files-found: error
 
   sums:
-    # SHA256SUMS-<version>-beta over the run's release files, made once
+    # SHA256SUMS-<version> over the run's release files, made once
     # every packaging job has passed, so the run gives the whole release:
     # the AppImage, the Windows zip, both Mac zips, the APK and the sums.
     name: SHA256SUMS

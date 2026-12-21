@@ -83,7 +83,6 @@ add_executable(ragtime WIN32
     src/KeptRowsList.cpp
     src/RecentWorkPane.cpp
     src/StationList.cpp
-    src/Thresholds.cpp
     src/ToggleSwitch.cpp
     src/Theme.cpp
     src/VoiceCards.cpp

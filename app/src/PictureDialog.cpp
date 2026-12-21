@@ -234,8 +234,7 @@ void PictureDialog::build()
     codec_->SetSelection(loadInt(keys::PICTURE_CODEC, JPEG2000) == COOLCHIC ? COOLCHIC : JPEG2000);
     codec_->SetToolTip(_("How the picture is coded. JPEG 2000 is made at once. Cool-chic fits a small network to "
                        "this one picture, which takes this computer a few minutes, and sends the network with "
-                       "it: about 2 dB sharper for the same bytes. Ragtime 0.2 and older can't show a Cool-chic "
-                       "picture, only save it as a file"));
+                       "it: about 2 dB sharper for the same bytes"));
     codecLabel_ = new wxStaticText(panel_, wxID_ANY, _("Codec:"));
     grid->Add(codecLabel_, 0, wxALIGN_CENTER_VERTICAL);
     grid->Add(codec_, 0, wxALIGN_CENTER_VERTICAL);

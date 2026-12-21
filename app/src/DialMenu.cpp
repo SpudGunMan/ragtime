@@ -158,7 +158,7 @@ std::optional<uint64_t> DialMenu::pending(std::optional<uint64_t> dial)
 
 std::string DialMenu::tip() const
 {
-    std::string tip = tr("Click for your hot frequencies and tune the rig to one. Right-click to edit the list or type "
+    std::string tip = tr("Click for your hot frequencies and pick one to go there. Right-click to edit the list or type "
                          "a frequency (Custom). Ctrl with the mouse wheel steps 1 kHz, Shift 10 kHz. A 500 or wide "
                          "after a frequency in the list sets the 500 Hz switch when you pick it.")
                       + "\n"
@@ -196,7 +196,7 @@ void DialMenu::showMenu(bool full)
     {
         if (!can)
         {
-            menu.Append(wxID_ANY, _("The rig isn't answering: Ragtime can't tune it now"))->Enable(false);
+            menu.Append(wxID_ANY, _("The rig isn't answering: Ragtime can't change its frequency now"))->Enable(false);
             menu.AppendSeparator();
         }
         int id = ID_FIRST;
@@ -259,7 +259,7 @@ void DialMenu::custom()
     wxString value = base ? utf8(radio::formatMHz(*base)) : wxString();
     for (;;)
     {
-        wxTextEntryDialog ask(button_, _("Tune the rig to (MHz, or say kHz or Hz):"), _("Custom frequency"), value);
+        wxTextEntryDialog ask(button_, _("Change frequency to (MHz, or say kHz or Hz):"), _("Custom frequency"), value);
         if (ask.ShowModal() != wxID_OK) return;
         value = ask.GetValue();
         if (std::optional<uint64_t> hz = radio::parseFrequency(std::string(value.utf8_str())))
@@ -267,7 +267,7 @@ void DialMenu::custom()
             tuneTo(*hz, "custom");
             return;
         }
-        wxMessageBox(wxString::Format(_("\"%s\" isn't a frequency Ragtime can tune to. Type it in MHz, such as 7.066, or "
+        wxMessageBox(wxString::Format(_("\"%s\" isn't a frequency Ragtime can read. Type it in MHz, such as 7.066, or "
                                         "say kHz or Hz, such as 7066 kHz."),
                                       value),
                      _("Custom frequency"), wxOK | wxICON_WARNING, button_);

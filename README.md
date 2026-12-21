@@ -12,8 +12,9 @@ and on which band, each of your friends gets through, so it can tell you
 who is likely around now, and the best time of day to check in to the
 D2G net to find them.
 
-Status: 0.6.0-beta. Ragtime connects to data2g-host,
-chats on the D2G broadcast group. On a KISS modem that isn't Data2G,
+Ragtime connects to data2g-host and chats on the D2G broadcast group. It
+needs Data2G 1.0 or newer: older ones speak another format on the air,
+and can't hear a 1.0 station nor be heard by one. On a KISS modem that isn't Data2G,
 such as Mercury, it chats, ragchews and sends files too: it broadcasts
 on the modem's port 0 with KISS alone, without Data2G's extensions
 (docs/PROTOCOL.md, "KISS without extensions"), set
@@ -24,8 +25,7 @@ modem. Current features include:
    on a globe,
 - "Gearshift," a graphical representation of different Data2G modes,
   which aids in the selection of the optimal rate for chatting with
-  the group. It takes Data2G's thresholds from data2g-host itself,
-  or with an older host from mode_thresholds.json (see below).
+  the group.
 - Peer-to-peer sessions, which feature automatic rate negotiation and
   file transfer.
 - Plain text with stations that aren't running Ragtime: a terminal or
@@ -171,7 +171,7 @@ shows no button.
 
 **Hot frequencies.** With the rig read through rigctld or Hamlib, the
 dial beside the ear is a dropdown: click it for your own short list of
-frequencies and the rig tunes to the one you pick. Right-click it for
+frequencies and the rig goes to the one you pick. Right-click it for
 Edit... (the list, opened in your `$EDITOR` in a terminal) or Custom...
 (type a frequency). Ctrl with the mouse wheel over it steps the rig
 1 kHz, Shift 10 kHz. The list is a plain text file, one frequency in MHz
@@ -184,12 +184,13 @@ is the likelier to be copied, and wide on the other bands. The file is `frequenc
 Ragtime's other files
 (`~/.local/share/ragtime` on Linux, `%APPDATA%\Ragtime` on Windows,
 `~/Library/Application Support/Ragtime` on a Mac). Ragtime reads it
-again whenever it changes. A tune waits until a burst has gone.
+again whenever it changes. A frequency picked during a burst waits
+until the burst has gone.
 
 **QSY and QRT.** Picking a frequency from the list (or Custom...) asks
-whether to tell the net where you're going: Send QSY, then tune sends
-a QSY naming the new frequency on the one the net is on, and the rig
-tunes once it has gone. Station > Change frequency (QSY)... does the
+whether to tell the net where you're going: Send QSY, then change
+frequency sends a QSY naming the new frequency on the one the net is on,
+and the rig changes frequency once it has gone. Station > Change frequency (QSY)... does the
 same from the menu. "Don't ask again" stops the question, and
 Settings > Station brings it back. Closing Ragtime asks whether to send a
 QRT first, so others see you've closed down. Yes, the default, sends
@@ -197,10 +198,10 @@ it and closes once it has gone (close again to quit without waiting);
 No, exit immediately closes at once. Settings > Station turns the
 question off. Station > Close down (QRT) sends one without closing. Other stations show yours as "QSY 7.110" or
 "QRT" until they hear you again, with a line in the Broadcast tab. A
-QSY's line has a Follow link (Ben K1PDX's idea): with a rig Ragtime can
-tune, a click asks "Follow AG7EW to 7.105 MHz?" (Cancel is the default,
-so a stray click changes nothing) and tunes there, with the 500 Hz
-switch as the QSY had it, sending a QSY of your own first if you tick
+QSY's line has a Follow link (Ben K1PDX's idea): with a rig whose
+frequency Ragtime can change, a click asks "Follow AG7EW to 7.105 MHz?"
+(Cancel is the default, so a stray click changes nothing) and takes the
+rig there, with the 500 Hz switch as the QSY had it, sending a QSY of your own first if you tick
 it.
 
 **The gearshift.** Data2G's modes as gears, plotted by speed and the
@@ -211,29 +212,23 @@ the band's noise from the rig's S-meter, with an axis on the right
 saying what each gear's station reads on your S-meter; the blue
 shading is "under the needle", stations you can copy but the S-meter
 can't show.
-A line heard shows on the right the gear it came in (from a
-data2g-host with Data2G PR #455); click it to send in that gear too.
+A line heard shows on the right the gear it came in; click it to send in
+that gear too.
 
 ![The gearshift](docs/images/readme/gearshift.png)
 
 ## Downloads
 
 Releases carry a Linux AppImage (x86_64, glibc 2.39 or newer, as on
-Ubuntu 24.04) and a portable Windows zip (64-bit); from 0.4.0-beta on
-they add macOS zips for Apple Silicon and Intel (macOS 14.2 or newer;
-the app isn't signed by an Apple developer, and its `README.txt` says
-how to open it the first time). Ragtime needs a
+Ubuntu 24.04), a portable Windows zip (64-bit), and macOS zips for Apple
+Silicon and Intel (macOS 14.2 or newer; the app isn't signed by an Apple
+developer, and its `README.txt` says how to open it the first time). Ragtime needs a
 [data2g-host](https://github.com/arodland/Data2G) running on your
 computer or your network; it never bundles or starts one. Give its
 address and ports in Settings > Station.
 
-The gearshift takes Data2G's thresholds from data2g-host's `MODES`
-answer when the host gives them (Data2G v0.5.1 or newer), so no
-file is needed. With an older host it reads Data2G's
-`data2g/codes_data/mode_thresholds.json` from your Data2G clone: from `$DATA2G_HOME`, or a `Data2G` or `data2g`
-folder in your home folder or its `src`, `git`, `code`, `projects`,
-`Projects`, `repos` or `dev` folder. Otherwise load the file with **Load
-thresholds...** in the gearshift. See [docs/GEARBOX.md](docs/GEARBOX.md).
+The gearshift takes the modes' thresholds from data2g-host when it
+connects ([docs/GEARBOX.md](docs/GEARBOX.md)).
 
 **A FlexRadio 6000 over the network.** In Settings > Rig, pick Hamlib,
 maker FlexRadio, model SmartSDR Slice A (or the letter of the slice you
@@ -270,8 +265,8 @@ two setups, so that one program holds the port and the other asks it.
   drops, if the rig fails, when Ragtime closes, and after 180 s keyed
   in any case.
 
-This gives Ragtime everything it does with a rig: the dial, tuning
-from the dial, the tune button, Auto ALC, the SWR trip, the QRN line
+This gives Ragtime everything it does with a rig: the dial, changing
+frequency from it, the tune button, Auto ALC, the SWR trip, the QRN line
 and the Ear's filter. The catch: Data2G transmits only while Ragtime
 is running, so another program using Data2G (a mail client, say)
 can't key the radio with Ragtime closed. And beware: with your radio
@@ -385,8 +380,7 @@ Ragtime loads it at run time as a shared library and never links it, so
 it builds without it: with no libsotto the voice cards still draw, and
 Play and the deck say libsotto is missing. Ragtime needs sotto v3.8,
 at the commit pinned in `packaging/sotto.sh`: it codes 16 kHz speech
-with a 4-8 kHz hiss band (codec 2), and plays clips from the earlier
-v3.6 (codec 1) too. An older libsotto (v3.6 or v3.7) is passed over.
+with a 4-8 kHz hiss band (codec 2). An older libsotto is passed over.
 From the pinned commit it also codes sotto 1200, 600 and 400 with the
 hiss band (codecs 3, 4 and 5), from and to 16 kHz.
 
@@ -428,8 +422,7 @@ The AppImage carries libsotto (`make-appimage.sh` runs
 `build-sotto.sh`). The Windows zip carries `sotto.dll` beside
 `ragtime.exe`: `make-zip.sh` cross-builds it
 with `packaging/windows/build-sotto.sh` at the same pinned commit, or
-takes it from `RAGTIME_SOTTO_DLL_DIR`. (Zips up to 0.3.1-beta had none, so
-they couldn't record or play voice: issue #166.) The macOS zip carries `libsotto.0.dylib`
+takes it from `RAGTIME_SOTTO_DLL_DIR`. The macOS zip carries `libsotto.0.dylib`
 in `Ragtime.app/Contents/Frameworks`, built by
 `packaging/macos/build-sotto.sh`; the app looks there after
 `$RAGTIME_SOTTO` ([docs/MACOS.md](docs/MACOS.md)).
@@ -598,8 +591,8 @@ microphone and speaker, never the radio's card (Settings > Voice).
 It reads the radio's dial from rigctld, or opens the rig itself with
 Hamlib (Settings > Rig), and can key it when data2g-host does, for rigs
 whose drivers can't be opened twice (off by default; see "Sharing the
-radio with Data2G"). It tunes the rig
-only when you pick a frequency on the dial, and starts the rig's
+radio with Data2G"). It changes the rig's
+frequency only when you pick one on the dial, and starts the rig's
 antenna tuner only when you press the tune button. Through Hamlib or
 rigctld, the Ear can also set the rig's receive filter: drag the edges
 on the waterfall, or the notch out of its bay, and the change goes back

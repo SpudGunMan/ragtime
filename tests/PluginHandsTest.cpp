@@ -259,6 +259,7 @@ struct Air
         double delayS;
         int channel;
         uint64_t payload;
+        bool wide;
     };
     std::vector<Raised> raised;
     std::string raiseWhy;
@@ -278,9 +279,10 @@ struct Air
         };
         a.windowFree = [this](uint64_t) { return free; };
         a.handChannels = []() { return 40; };
-        a.raise = [this](int ref, int tag, double delayS, int channel, uint64_t payload, uint64_t) {
+        a.wideHandChannels = []() { return 20; };
+        a.raise = [this](int ref, int tag, double delayS, int channel, uint64_t payload, uint64_t, bool wide) {
             if (!raiseWhy.empty()) return raiseWhy;
-            raised.push_back({ref, tag, delayS, channel, payload});
+            raised.push_back({ref, tag, delayS, channel, payload, wide});
             return std::string();
         };
         a.findCall = [](uint32_t hash) {
@@ -425,7 +427,7 @@ void testTheirWindow()
     if (pretend.raised.size() == 1)
     {
         const Air::Raised& x = pretend.raised[0];
-        CHECK(x.ref == 17 && x.delayS == 5.0 && x.tag == protocol::appHandTag("AG7EW", 7, 4242)
+        CHECK(x.ref == 17 && !x.wide && x.delayS == 5.0 && x.tag == protocol::appHandTag("AG7EW", 7, 4242)
               && x.channel == protocol::appHandChannel("W1AW", 7, 4242, 40));
         std::optional<protocol::AppHand> h = protocol::unpackAppHand(x.payload);
         CHECK(h && h->call == "W1AW" && h->value == 0xFFFFFFFFu);
@@ -461,6 +463,31 @@ void testTheirWindow()
     msgs = p.all("message");
     w = msgs.empty() ? nullptr : msgs.back()->objectAt("hands");
     CHECK(w != nullptr && !w->member("can_raise")->boolean && *w->stringAt("why") == "no_reference");
+
+    // A WIDE window (channels 41 to 60) is answered WIDE, in one of its
+    // own; one whose channels we can't read can't be answered.
+    a.hands->round = 4302;
+    a.hands->channels = 60;
+    r.header.time++;
+    r.body = a;
+    board.heard(Path::Broadcast, r, (uint32_t)(now / 1000), -9.0, "CN85", now + 1000, false, ref);
+    msgs = p.all("message");
+    w = msgs.empty() ? nullptr : msgs.back()->objectAt("hands");
+    CHECK(w != nullptr && w->member("can_raise")->boolean && *w->numberAt("channels") == 20.0);
+    pretend.raised.clear();
+    link.onLine(R"({"jsonrpc":"2.0","id":11,"method":"hands.raise","params":{"from":"AG7EW","round":4302,"value":1}})",
+                now + 1600);
+    CHECK(pretend.raised.size() == 1 && pretend.raised[0].wide
+          && pretend.raised[0].channel == protocol::appHandChannel("W1AW", 7, 4302, 20));
+    board.onEvent(event(Type::HandSent), now + 5000);
+    a.hands->round = 4303;
+    a.hands->channels = 61;
+    r.header.time++;
+    r.body = a;
+    board.heard(Path::Broadcast, r, (uint32_t)(now / 1000), -9.0, "CN85", now + 1000, false, ref);
+    msgs = p.all("message");
+    w = msgs.empty() ? nullptr : msgs.back()->objectAt("hands");
+    CHECK(w != nullptr && !w->member("can_raise")->boolean && *w->stringAt("why") == "hands_unavailable");
 
     // A plugin that may not: the window shows, but it can't raise.
     link.setHands(false);

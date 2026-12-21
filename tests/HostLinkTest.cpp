@@ -741,6 +741,11 @@ void testTimeoutAndTxPower()
     std::vector<HostLink::Event> events = link.takeEvents();
     CHECK(!hasEvent(events, Type::Refused));
     CHECK(!link.handsSeen() && link.handsMissing());
+    // Older than Data2G 1.0's format: said, with the version.
+    int tooOld = 0;
+    for (const HostLink::Event& e : events)
+        if (e.type == Type::HostTooOld && e.text == "Data2G 0.5.1") tooOld++;
+    CHECK_EQ(tooOld, 1);
     CHECK(link.idleTimeout() && *link.idleTimeout() == 86400.0);
     CHECK(link.txPower() && *link.txPower() == -3.0);
     int timeouts = 0;
@@ -788,7 +793,9 @@ void testTimeoutAndTxPower()
                                        "TXPOWER", "HAND CANCEL", "VERSION"}));
     say(ion, "OK\rOK\rBCAST PORT 2\rOK\rTIMEOUT 300.0\rTXPOWER 0.0\rOK\rVERSION Ion HF 0.3\r", 20);
     CHECK(ion.groupOpen() && ion.handsSeen() && ion.idleTimeout() && ion.txPower());
-    CHECK(!hasEvent(ion.takeEvents(), Type::Refused));
+    const std::vector<HostLink::Event> ionEvents = ion.takeEvents();
+    CHECK(!hasEvent(ionEvents, Type::Refused));
+    CHECK(!hasEvent(ionEvents, Type::HostTooOld));  // Data2G's versions, not Ion HF's
     ion.commandDown(30);
     CHECK(!ion.ionhf() && !ion.data2g());
 

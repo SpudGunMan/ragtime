@@ -2,7 +2,7 @@
 // (CI has none) only the refusals are checked; with one (RAGTIME_SOTTO, or
 // -DRAGTIME_SOTTO_TEST_LIB=... at configure time) a clip goes through the
 // 16 kHz encoder and decoder (codec 2) and comes back at about its level,
-// a codec 1 clip plays through the 8 kHz decoder, doubled, and speech goes
+// a clip of real speech does too, and that speech goes
 // through each slower rate the library sends (1,200, and 600 and 400 once
 // it has their decoder), in time with what went in.
 #include <algorithm>
@@ -104,10 +104,10 @@ double highBandDb(const std::vector<int16_t>& x)
     return 10.0 * std::log10(std::max(1e-12, all - below) / std::max(1e-12, below));
 }
 
-// The test clip from sotto v3.6's encoder: codec 1's frames.
-std::vector<voice::SottoFrame> codec1Clip()
+// The test clip, codec 2's frames.
+std::vector<voice::SottoFrame> speechClip()
 {
-    std::ifstream in(std::string(RAGTIME_SOURCE_DIR) + "/tests/data/voice/libri198-v36.bit", std::ios::binary);
+    std::ifstream in(std::string(RAGTIME_SOURCE_DIR) + "/tests/data/voice/libri198-2400.bit", std::ios::binary);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::vector<voice::SottoFrame> frames;
     for (size_t i = 0; i + voice::SOTTO_FRAME_BYTES <= bytes.size(); i += voice::SOTTO_FRAME_BYTES)
@@ -289,7 +289,8 @@ int main()
     CHECK_EQ((int)lib.info().codec, (int)voice::CODEC_SOTTO_V38);
     CHECK(!lib.decoder(0));
     CHECK(!lib.decoder(6));
-    CHECK(!lib.encoder(voice::CODEC_SOTTO_V36));
+    CHECK(!lib.encoder(1));
+    CHECK(!lib.decoder(1));
     std::string sends;
     for (uint8_t c : lib.info().sends) sends += " " + std::string(voice::codecOf(c)->name);
     std::printf("sends:%s\n", sends.c_str());
@@ -352,20 +353,16 @@ int main()
     std::printf("lost frames: loudest %.0f 240 ms in\n", tail);
     CHECK(tail < 50.0);
 
-    // A codec 1 clip plays through the 8 kHz decoder, doubled: about its
-    // level, and no loud hiss band (sotto_decode16 would read its unvoiced
-    // frames' pitch as hiss).
-    std::vector<voice::SottoFrame> old = codec1Clip();
-    CHECK(old.size() > 600);
-    auto dec1 = lib.decoder(voice::CODEC_SOTTO_V36);
-    CHECK(dec1 != nullptr);
-    CHECK_EQ(dec1->delay(), 1);
-    std::vector<int16_t> heard = dec1->decodeClip(old, {});
-    CHECK_EQ(heard.size(), old.size() * voice::SOTTO_SAMPLES);
-    const double oldDb = activeDbfs(heard), oldHigh = highBandDb(heard);
-    std::printf("codec 1 clip: active level %.1f dBFS, above 4 kHz %.1f dB\n", oldDb, oldHigh);
-    CHECK(oldDb > -35.0 && oldDb < -15.0);
-    CHECK(oldHigh < -25.0);
+    // Real speech, coded by sotto itself, plays at about its level, with a
+    // hiss band well under the rest.
+    const std::vector<voice::SottoFrame> speech = speechClip();
+    CHECK(speech.size() > 600);
+    std::vector<int16_t> heard = dec->decodeClip(speech, {});
+    CHECK_EQ(heard.size(), speech.size() * voice::SOTTO_SAMPLES);
+    const double heardDb = activeDbfs(heard), heardHigh = highBandDb(heard);
+    std::printf("speech clip: active level %.1f dBFS, above 4 kHz %.1f dB\n", heardDb, heardHigh);
+    CHECK(heardDb > -35.0 && heardDb < -15.0);
+    CHECK(heardHigh < -5.0);
 
     // Played as it arrives, all of it in at once, the clip sounds as
     // decodeClip gives it: the player takes the decoder's five frames of
@@ -373,11 +370,6 @@ int main()
     {
         voice::PauseGate gate;
         gate.enabled = false;
-        // Speech: the codec 1 clip's sound coded again as codec 2.
-        auto enc2 = lib.encoder();
-        std::vector<voice::SottoFrame> speech;
-        enc2->push(heard.data(), heard.size(), speech);
-        enc2->flush(speech);
         std::vector<voice::Frame> plain(speech.begin(), speech.end());
         std::vector<uint8_t> sot = voice::makeSot(plain, gate);
         voice::Clip clip;
@@ -422,7 +414,7 @@ int main()
         CHECK_EQ(player.playedFrames(), (uint32_t)expanded.size());
     }
 
-    // The slower rates, on the codec 1 clip's speech with an "s" of hiss
+    // The slower rates, on the clip's speech with an "s" of hiss
     // above 4 kHz every second, for the hiss band to carry.
     std::vector<int16_t> hissy = heard;
     {

@@ -25,7 +25,7 @@ namespace
 
 std::vector<Frame> loadClip()
 {
-    std::ifstream in(std::string(RAGTIME_SOURCE_DIR) + "/tests/data/voice/libri198-v36.bit", std::ios::binary);
+    std::ifstream in(std::string(RAGTIME_SOURCE_DIR) + "/tests/data/voice/libri198-2400.bit", std::ios::binary);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::vector<Frame> frames(bytes.size() / voice::FRAME_BYTES);
     for (size_t i = 0; i < frames.size(); i++)
@@ -291,12 +291,8 @@ void testRefusals()
     bad = good;
     bad[2] = 6;
     CHECK(voice::readSot(bad, clip) == voice::ReadResult::UnknownCodec);
-    // Codec 1 (sotto v3.6's frames, from before 2026-11-02) still reads.
-    bad = good;
-    bad[2] = voice::CODEC_SOTTO_V36;
-    CHECK(voice::readSot(bad, clip) == voice::ReadResult::Ok);
-    CHECK_EQ((int)clip.codec, (int)voice::CODEC_SOTTO_V36);
-    CHECK(voice::isSot(bad.data(), bad.size()));
+    bad[2] = 1;  // retired (sotto v3.6)
+    CHECK(voice::readSot(bad, clip) == voice::ReadResult::UnknownCodec);
     bad = good;
     bad[3] = 0x01;
     CHECK(voice::readSot(bad, clip) == voice::ReadResult::UnknownFlags);

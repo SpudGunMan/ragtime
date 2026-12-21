@@ -14,11 +14,9 @@
 #include <wx/choice.h>
 #include <wx/dcbuffer.h>
 #include <wx/display.h>
-#include <wx/filedlg.h>
 #include <wx/filename.h>
 #include <wx/graphics.h>
 #include <wx/listctrl.h>
-#include <wx/msgdlg.h>
 #include <wx/panel.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
@@ -29,7 +27,6 @@
 #include "DrawnIcon.h"
 #include "Html.h"
 #include "Language.h"
-#include "Thresholds.h"
 #include "ragtime/radio/Noise.h"
 
 using namespace ragtime::gearbox;
@@ -97,27 +94,16 @@ int columnWidth(const wxWindow* list, int drawn, const wxString& text)
     return std::max(drawn, w + list->FromDIP(16));
 }
 
-// Why there are no gears to draw, or empty when there are: no thresholds
-// found at all, or thresholds with no widths and speeds yet (data2g-host's
-// own file has none; its MODES list gives them). A host since Data2G PR
-// #186 gives the thresholds too, so no file is asked for.
+// Why there are no gears to draw, or empty when there are: no MODES from
+// the host yet, or a modem whose MODES gives no S/N thresholds.
 wxString whyNoGears(const Gearshift& shift)
 {
-    if (shift.table().empty() && !shift.hostThresholds())
-    {
-        return _("No gears yet: data2g-host gives them once Ragtime is connected.\n"
-               "With a data2g-host older than Data2G 0.5.1, Ragtime reads\n"
-               "data2g/codes_data/mode_thresholds.json from a Data2G checkout,\n"
-               "or Load thresholds... below picks the file.");
-    }
-    for (const Submode& mode : shift.usable().modes())
-    {
-        if (mode.hasFacts())
-            return wxString();
-    }
-    return wxString::Format(_("Thresholds loaded for %d modes. Their widths and speeds\n"
-                            "come from data2g-host: the gears appear once it is connected."),
-                            static_cast<int>(shift.table().modes().size()));
+    if (shift.usable().empty())
+        return _("No gears yet: data2g-host gives them once Ragtime is connected.");
+    if (!shift.hostThresholds())
+        return _("This modem doesn't say what S/N its modes need, so there are\n"
+                 "no gears: Ragtime sends in the mode the modem is set to.");
+    return wxString();
 }
 
 // Text of several lines, measured and drawn a line at a time. A graphics
@@ -874,15 +860,11 @@ GearshiftDialog::GearshiftDialog(wxWindow* owner, bool onTop, Gearshift& shift, 
     body->Add(side, 0, wxEXPAND);
     top->Add(body, 1, wxEXPAND | wxALL, 10);
 
-    // Where the thresholds came from.
+    // How many modes the host gave thresholds for.
     auto* foot = new wxBoxSizer(wxHORIZONTAL);
     source_ = new wxStaticText(panel, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
                                wxST_ELLIPSIZE_MIDDLE);
     foot->Add(source_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
-    load_ = new wxButton(panel, wxID_ANY, _("Load thresholds..."));
-    load_->SetToolTip(_("Data2G's data2g/codes_data/mode_thresholds.json, or the Submode Map's file"));
-    load_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { loadFile(); });
-    foot->Add(load_, 0, wxRIGHT, 6);
     // Done with a green check, not "X Close": every change has already
     // gone to the gearshift, so there is nothing to save or cancel (Jeff,
     // 2026-10-25: "X Close implies that you cancel something").
@@ -1050,24 +1032,11 @@ void GearshiftDialog::refresh()
             anyMode_->SetSelection(static_cast<int>(anyModes_.size()) - 1);
     }
 
-    const wxArrayString sources = loadedThresholdSources();
-    const int count = static_cast<int>(shift_.table().modes().size());
-    if (load_->Show(!shift_.hostThresholds()))
-        load_->GetContainingSizer()->Layout();
-    if (shift_.hostThresholds())
-        source_->SetLabel(wxString::Format(_("Thresholds from data2g-host (%d modes)"),
-                                           static_cast<int>(shift_.usable().modes().size())));
-    else if (shift_.table().empty())
-        source_->SetLabel(_("No thresholds found"));
-    else if (sources.empty())
-        source_->SetLabel(wxString::Format(_("Thresholds for %d modes"), count));
-    else
-        source_->SetLabel(wxString::Format(_("Thresholds from %s (%d modes)"),
-                                           wxJoin(sources, ';', '\0'), count));
-    source_->SetToolTip(shift_.hostThresholds() ? wxString(_("From data2g-host's MODES list"))
-                        : sources.empty()
-                            ? wxString::Format(_("Looked in %s"), wxJoin(data2gSearchFolders(), ',', '\0'))
-                            : wxJoin(sources, '\n', '\0'));
+    source_->SetLabel(shift_.hostThresholds()
+                          ? wxString::Format(_("Thresholds from data2g-host (%d modes)"),
+                                             static_cast<int>(shift_.usable().modes().size()))
+                          : wxString());
+    source_->SetToolTip(_("From data2g-host's MODES list"));
 
     map_->Refresh();
     refreshing_ = false;
@@ -1079,26 +1048,4 @@ void GearshiftDialog::onGearSelected(wxListEvent& event)
         return;
     if (shift_.selectGear(static_cast<int>(event.GetIndex()) + 1))
         CallAfter([this]() { changed(); });
-}
-
-void GearshiftDialog::loadFile()
-{
-    wxFileDialog picker(this, _("Load Data2G thresholds"), wxEmptyString, "mode_thresholds.json",
-                        _("JSON files (*.json)|*.json|All files|*"),
-                        wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-    if (picker.ShowModal() != wxID_OK)
-        return;
-    SubmodeTable check;
-    wxString error;
-    if (!loadThresholds(picker.GetPath(), check, error))
-    {
-        wxMessageBox(error, _("Thresholds not loaded"), wxOK | wxICON_WARNING, this);
-        return;
-    }
-    // The picked file goes on top of a Data2G checkout's, if one was found.
-    rememberThresholdsPath(picker.GetPath());
-    wxArrayString sources;
-    wxString errors;
-    shift_.setTable(loadAllThresholds(sources, errors));
-    changed();
 }

@@ -1131,7 +1131,7 @@ void SessionPage::showMenu(int row)
     else if (!reviewing && !m->ours && !m->past && m->kind == Message::Kind::Text
              && session_.phase() == SessionChat::Phase::Connected && session_.greeted())
     {
-        // Ragtime before 0.2.0 skips reactions: say so rather than send one.
+        // Its Hello takes none (Raggety's, for one): say so rather than send one.
         menu.Append(ID_REACT, wxString::Format(_("React (%s's Ragtime takes none)"), wxString::FromUTF8(session_.peer())))
             ->Enable(false);
         menu.AppendSeparator();

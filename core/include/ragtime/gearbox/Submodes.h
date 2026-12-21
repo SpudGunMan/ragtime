@@ -1,13 +1,9 @@
 // Data2G's submodes and the S/N each one needs, as the Data2G Submode Map
-// gives them (docs/GEARBOX.md, "The figures"). The gearshift is built on
+// draws them (docs/GEARBOX.md, "The figures"). The gearshift is built on
 // this table.
 //
-// Nothing of Data2G's is built in: whether Ragtime may carry Data2G's
-// figures is Jeff's call. The table is read from a file, either the
-// Submode Map's JSON or data2g-host's own codes_data/mode_thresholds.json,
-// which every operator running data2g-host already has. Widths and speeds
-// also come from the host's MODES list, and its thresholds too from hosts
-// since Data2G PR #186.
+// Nothing of Data2G's is built in (Jeff, 2026-10-22): the widths, speeds
+// and thresholds all come from the host's MODES list.
 #ifndef RAGTIME_GEARBOX_SUBMODES_H
 #define RAGTIME_GEARBOX_SUBMODES_H
 
@@ -52,10 +48,8 @@ enum class Modulation
     Other,
 };
 
-// From the map's "mod" field ("16-FSK", "QPSK", "QAM16", ...), or from the
-// mode's name when that is empty or "Specialty" (the map's word for the
-// polar and ack- modes): fsk16r25-r1/3, n10-64l-r3/4, polar-k96-f4.
-Modulation modulationOf(const std::string& mapModulation, const std::string& modeName);
+// From the mode's name: fsk16r25-r1/3, n10-64l-r3/4, polar-k96-f4.
+Modulation modulationOf(const std::string& modeName);
 // "FSK", "QPSK", "16-QAM", "64-QAM", "256-QAM", "Polar", "Other".
 const char* modulationLabel(Modulation modulation);
 // The map's dot colour, 0xRRGGBB: FSK #0f766e, QPSK #1f5fbf, 16-QAM #7c3aed,
@@ -65,9 +59,8 @@ std::uint32_t modulationColour(Modulation modulation);
 struct Submode
 {
     std::string name;
-    int widthHz = 0;  // 0 until a file or the host's MODES says
+    int widthHz = 0;  // 0 until MODES says
     Modulation modulation = Modulation::Other;
-    std::string rate;  // the code rate as the map writes it, "1/2"
     double bitsPerSecond = 0.0;  // payload rate, no burst overhead; 0 until known
 
     // Per path: the S/N (dB, average transmitted power over noise in
@@ -98,21 +91,6 @@ bool isArqControlMode(const std::string& name);
 class SubmodeTable
 {
 public:
-    // Reads a thresholds file into the table, adding or updating the modes
-    // it names and keeping the rest. Two forms:
-    //
-    // - The Submode Map's: an object mapping each mode name to
-    //   {"hz", "mod", "rate", "bps", "th": {"awgn", "mpg", "mpp", "mpd"}},
-    //   a threshold being a number or null.
-    // - data2g-host's mode_thresholds.json: {"channels": ["awgn", "mpg",
-    //   "mpp", "mpd"], "modes": {name: [dB, ...]}}, 99 meaning never. It has
-    //   no widths or speeds; those come from the host's MODES list.
-    //
-    // Other fields are ignored, and the ack- modes are left out. On bad
-    // input it returns false, says why in *error, and leaves the table as
-    // it was.
-    bool parseJson(const std::string& text, std::string* error = nullptr);
-
     // Adds a mode, replacing one of the same name. ack- modes are refused.
     bool add(Submode mode);
 
@@ -124,13 +102,8 @@ public:
     const std::vector<Submode>& modes() const { return modes_; }
     bool empty() const { return modes_.empty(); }
 
-    // For a MODES report that carries thresholds. False if the mode isn't
-    // in the table.
+    // A threshold MODES gives. False if the mode isn't in the table.
     bool setThreshold(const std::string& name, Path path, std::optional<double> dB);
-
-    // Only the modes data2g-host offers (the names from its MODES list).
-    // An empty list means nothing is listed yet and keeps every mode.
-    SubmodeTable offeredBy(const std::vector<std::string>& names) const;
 
 private:
     std::vector<Submode> modes_;  // sorted by name
