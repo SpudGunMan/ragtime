@@ -77,9 +77,10 @@ add_library(ragtime_core STATIC
     # Ham chat read aloud and dictation made back into ham text.
     src/speech/Lexicon.cpp
     # The radio's dial from rigctld (read only), the US data segments, and
-    # the path log: src/radio/.
+    # the path log, and the position from gpsd: src/radio/.
     src/radio/Bands.cpp
     src/radio/DialReader.cpp
+    src/radio/Gpsd.cpp
     src/radio/HotFrequencies.cpp
     src/radio/Noise.cpp
     src/radio/PathLog.cpp

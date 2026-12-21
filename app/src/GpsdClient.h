@@ -1,51 +1,66 @@
 #ifndef RAGTIME_GPSD_CLIENT_H
 #define RAGTIME_GPSD_CLIENT_H
 
-#include <atomic>
+#include <cstddef>
 #include <functional>
 #include <memory>
-#include <mutex>
+#include <optional>
 #include <string>
-#include <thread>
+#include <vector>
 
 #include <wx/event.h>
+#include <wx/socket.h>
 #include <wx/timer.h>
 
 #include "ragtime/globus/Globe.h"
+#include "ragtime/radio/Gpsd.h"
 
-// A one-shot client for gpsd's JSON stream: one position ask, not a
-// standing connection. Ragtime never starts gpsd; the operator runs it.
+// The socket to gpsd, for one position at a time: start() connects, asks
+// (radio::GpsdAsk has the words), and hangs up once a fix or a reason why
+// not has come. Not a standing connection: MainFrame asks again when it is
+// due, and Settings when its button is pressed. Ragtime never starts
+// gpsd; the operator runs it.
+//
+// The name is looked up on a thread of its own, so a slow DNS never holds
+// the window, and each address it has is tried, IPv4 first; for
+// 127.0.0.1, ::1 or localhost, both loopback addresses, since gpsd may
+// listen on either alone.
 class GpsdClient : public wxEvtHandler
 {
 public:
-    // Called exactly once on success or failure: with a fix and empty why,
-    // or an empty fix and a reason.
-    using Done = std::function<void(const ragtime::globus::LatLon& fix, const std::string& why)>;
+    // Called once for each start() that isn't stopped: a fix, or none and
+    // why.
+    using Done = std::function<void(const std::optional<ragtime::globus::LatLon>& fix, const std::string& why)>;
 
     explicit GpsdClient(Done done);
     ~GpsdClient() override;
 
-    void start(const std::string& host, int port);
+    void start(const ragtime::radio::GpsdAddress& address);
     void stop();
+    bool asking() const { return asking_; }
 
 private:
-    struct Job
-    {
-        std::thread thread;
-        std::atomic<bool> cancel{false};
-        std::atomic<bool> finished{false};
-        std::mutex lock;
-        ragtime::globus::LatLon fix;
-        std::string why;
-    };
+    struct Lookup;
 
-    static void run(Job& job, const std::string& host, int port);
-    void watch();
-    void finish(const ragtime::globus::LatLon& fix, const std::string& why);
+    void connect();
+    void next(const std::string& why);
+    void close();
+    void finish(const std::optional<ragtime::globus::LatLon>& fix, const std::string& why);
+    void onSocket(wxSocketEvent& event);
+    void onTimer(wxTimerEvent& event);
 
     Done done_;
     wxTimer timer_;
-    std::unique_ptr<Job> job_;
+    bool asking_ = false;
+    ragtime::radio::GpsdAddress address_;
+    std::shared_ptr<Lookup> lookup_;
+    std::vector<std::shared_ptr<wxIPaddress>> addresses_;
+    size_t at_ = 0;                 // the address being tried
+    std::string failures_;          // "127.0.0.1 refused, ::1 refused"
+    wxSocketClient* socket_ = nullptr;
+    bool up_ = false;
+    int ticks_ = 0;                 // since this step began
+    ragtime::radio::GpsdAsk ask_;
 };
 
 #endif

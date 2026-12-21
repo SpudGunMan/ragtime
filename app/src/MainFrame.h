@@ -59,6 +59,7 @@ struct DeckTarget;
 class FilesPage;
 class GlobusPanel;
 class GlobusToggle;
+class GpsdClient;
 class HostConnection;
 class PictureFrame;
 class PluginCards;
@@ -414,6 +415,10 @@ private:
     void applyRadioPrefs();
     // Spotting to PSKReporter, and its feed (Settings > Spotting).
     void applySpotting();
+    // The locator from gpsd (Settings > Station): asked for when it is due,
+    // and taken up everywhere when the station has moved to another.
+    void pollGpsd(uint64_t nowMs);
+    void onGpsd(const std::optional<ragtime::globus::LatLon>& fix, const std::string& why);
     void spotHeard(const ragtime::radio::PathEntry& entry);
     void takeFeedSpots();
     void onDial();
@@ -515,6 +520,11 @@ private:
     std::unique_ptr<HostConnection> host_;
     std::unique_ptr<RigControl> rig_;
     std::unique_ptr<SpotConnection> spots_;
+    std::unique_ptr<GpsdClient> gpsd_;
+    uint64_t gpsdDueMs_ = 0;        // the next ask of gpsd; 0: now
+    bool gpsdHeld_ = false;         // Settings is open, with a locator of its own
+    std::string gpsdStatus_;        // how the last ask went, for Settings
+    std::string gpsdProblem_;       // why it failed, when it did
     std::unique_ptr<DialMenu> dialMenu_;
     ragtime::radio::PathLog pathLog_;
     ragtime::broadcast::WatchList watch_;

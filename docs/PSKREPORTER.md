@@ -35,7 +35,8 @@ they were heard.
   nothing is reported: a spot on the wrong frequency is worse than none.
 - **The S/N** is data2g-host's, the pilot's S/N in 2500 Hz, rounded to a
   whole dB. WSJT-X's figures are in 2500 Hz too, so they compare.
-- **Locators.** Ours goes as the operator set it, six characters, or
+- **Locators.** Ours goes as the operator set it (or as gpsd gave it,
+  with "Poll gpsd" ticked in Settings > Station), six characters, or
   four with "Send only the first four characters of my locator" ticked.
   Other stations' squares are always cut to four. A plugin listening
   through a remote receiver may give that receiver's locator instead,

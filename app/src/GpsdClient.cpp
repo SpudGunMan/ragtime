@@ -1,208 +1,42 @@
 #include "GpsdClient.h"
 
-#include <cctype>
-#include <cerrno>
-#include <chrono>
-#include <cmath>
-#include <cstdlib>
-#include <cstring>
+#include <mutex>
+#include <thread>
 #include <utility>
 
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
-#endif
+#include "Language.h"
 
 namespace
 {
 
-// gpsd is local and trusted, so find the wanted JSON values without a full
-// parser. Leave any whitespace around the colon to the protocol reader.
-bool numberAfter(const std::string& line, const char* key, double& out)
-{
-    const std::string needle = std::string("\"") + key + "\"";
-    size_t at = line.find(needle);
-    if (at == std::string::npos) return false;
-    at += needle.size();
-    while (at < line.size() && std::isspace((unsigned char)line[at])) ++at;
-    if (at >= line.size() || line[at++] != ':') return false;
-    while (at < line.size() && std::isspace((unsigned char)line[at])) ++at;
-    const char* begin = line.c_str() + at;
-    char* end = nullptr;
-    const double value = std::strtod(begin, &end);
-    if (end == begin) return false;
-    out = value;
-    return true;
-}
+constexpr int TICK_MS = 100;
+constexpr int LOOKUP_TICKS = 10 * 1000 / TICK_MS;
+constexpr int CONNECT_TICKS = 3 * 1000 / TICK_MS;
+// gpsd wakes a sleeping receiver when someone asks, and a serial one says
+// where it is once a second.
+constexpr int FIX_TICKS = 15 * 1000 / TICK_MS;
 
-bool isTpv(const std::string& line)
+bool loopback(const std::string& host)
 {
-    const std::string key = "\"class\"";
-    size_t at = line.find(key);
-    if (at == std::string::npos) return false;
-    at += key.size();
-    while (at < line.size() && std::isspace((unsigned char)line[at])) ++at;
-    if (at >= line.size() || line[at++] != ':') return false;
-    while (at < line.size() && std::isspace((unsigned char)line[at])) ++at;
-    return line.compare(at, 5, "\"TPV\"") == 0;
-}
-
-using Fix = ragtime::globus::LatLon;
-
-int closeSocket(intptr_t fd)
-{
-#ifdef _WIN32
-    return ::closesocket((SOCKET)fd);
-#else
-    return ::close((int)fd);
-#endif
-}
-
-void timeoutSocket(intptr_t fd, int milliseconds)
-{
-#ifdef _WIN32
-    DWORD value = (DWORD)milliseconds;
-    ::setsockopt((SOCKET)fd, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&value), sizeof value);
-    ::setsockopt((SOCKET)fd, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&value), sizeof value);
-#else
-    timeval value{};
-    value.tv_sec = milliseconds / 1000;
-    value.tv_usec = (milliseconds % 1000) * 1000;
-    ::setsockopt((int)fd, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&value), sizeof value);
-    ::setsockopt((int)fd, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&value), sizeof value);
-#endif
-}
-
-int socketError()
-{
-#ifdef _WIN32
-    return ::WSAGetLastError();
-#else
-    return errno;
-#endif
-}
-
-bool wouldBlock(int error)
-{
-#ifdef _WIN32
-    return error == WSAEWOULDBLOCK || error == WSAETIMEDOUT;
-#else
-    return error == EAGAIN || error == EWOULDBLOCK || error == ETIMEDOUT;
-#endif
-}
-
-bool readFix(std::string& buffer, Fix& fix)
-{
-    size_t at;
-    while ((at = buffer.find('\n')) != std::string::npos)
-    {
-        const std::string line = buffer.substr(0, at);
-        buffer.erase(0, at + 1);
-        double mode = 0.0;
-        double lat = 0.0;
-        double lon = 0.0;
-        if (!isTpv(line) || !numberAfter(line, "mode", mode) || mode < 2.0 || !numberAfter(line, "lat", lat)
-            || !numberAfter(line, "lon", lon) || !std::isfinite(lat) || !std::isfinite(lon) || lat < -90.0
-            || lat > 90.0 || lon < -180.0 || lon > 180.0)
-            continue;
-        fix = {lat, lon};
-        return true;
-    }
-    return false;
+    return host == "localhost" || host == "127.0.0.1" || host == "::1";
 }
 
 } // namespace
 
-void GpsdClient::run(Job& job, const std::string& host, int port)
+// The thread keeps its own share, so quitting never waits for a slow DNS.
+struct GpsdClient::Lookup
 {
-    Fix fix;
-    std::string why;
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_port = htons((unsigned short)port);
-    if (::inet_pton(AF_INET, host.c_str(), &address.sin_addr) != 1)
-        why = "gpsd address must be an IPv4 host:port, such as 127.0.0.1:2948";
-    else
-    {
-        intptr_t fd = (intptr_t)::socket(AF_INET, SOCK_STREAM, 0);
-        if (fd >= 0) timeoutSocket(fd, 1000);
-        const int connected =
-            fd < 0 ? -1 : ::connect((int)fd, reinterpret_cast<sockaddr*>(&address), sizeof address);
-        const int lastError = connected == 0 ? 0 : socketError();
-        if (connected != 0 && fd >= 0)
-        {
-            closeSocket(fd);
-            fd = -1;
-        }
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        if (fd < 0)
-        {
-#ifdef _WIN32
-            (void)lastError;
-            why = "could not connect to gpsd at " + host + ":" + std::to_string(port);
-#else
-            why = "gpsd " + host + ":" + std::to_string(port) + ": "
-                + (lastError == 0 ? std::string("no socket") : std::strerror(lastError));
-#endif
-        }
-        else
-        {
-            const std::string watch = "?WATCH={\"enable\":true,\"json\":true}\n";
-            size_t sent = 0;
-            while (!job.cancel && sent < watch.size() && std::chrono::steady_clock::now() < deadline)
-            {
-                const auto countRaw =
-#ifdef MSG_NOSIGNAL
-                    ::send((int)fd, watch.data() + sent, watch.size() - sent, MSG_NOSIGNAL);
-#else
-                    ::send((int)fd, watch.data() + sent, watch.size() - sent, 0);
-#endif
-                const size_t count = countRaw > 0 ? (size_t)countRaw : 0;
-                if (count == 0 && wouldBlock(socketError())) continue;
-                if (count == 0)
-                {
-                    why = "gpsd closed the connection";
-                    break;
-                }
-                sent += count;
-            }
-            std::string buffer;
-            while (!job.cancel && why.empty() && std::chrono::steady_clock::now() < deadline)
-            {
-                char bytes[512];
-                const auto countRaw = ::recv((int)fd, bytes, sizeof bytes, 0);
-                const size_t count = countRaw > 0 ? (size_t)countRaw : 0;
-                if (count == 0)
-                {
-                    if (wouldBlock(socketError())) continue;
-                    why = "gpsd closed the connection";
-                    break;
-                }
-                buffer.append(bytes, count);
-                if (readFix(buffer, fix)) break;
-            }
-            if (why.empty() && std::chrono::steady_clock::now() >= deadline)
-                why = "gpsd did not answer in time";
-            closeSocket(fd);
-        }
-    }
-    std::lock_guard<std::mutex> guard(job.lock);
-    job.fix = fix;
-    job.why = why;
-    job.finished = true;
-}
+    std::mutex mutex;
+    bool done = false;
+    std::vector<std::shared_ptr<wxIPaddress>> addresses;
+};
 
 GpsdClient::GpsdClient(Done done)
     : done_(std::move(done))
     , timer_(this)
 {
-    Bind(wxEVT_TIMER, [this](wxTimerEvent&) { watch(); });
+    Bind(wxEVT_SOCKET, &GpsdClient::onSocket, this);
+    Bind(wxEVT_TIMER, &GpsdClient::onTimer, this);
 }
 
 GpsdClient::~GpsdClient()
@@ -210,43 +44,137 @@ GpsdClient::~GpsdClient()
     stop();
 }
 
-void GpsdClient::start(const std::string& host, int port)
+void GpsdClient::start(const ragtime::radio::GpsdAddress& address)
 {
     stop();
-    job_ = std::make_unique<Job>();
-    Job* job = job_.get();
-    job->thread = std::thread([job, host, port] { GpsdClient::run(*job, host, port); });
-    timer_.Start(100);
+    asking_ = true;
+    address_ = address;
+    ask_ = ragtime::radio::GpsdAsk();
+    failures_.clear();
+    ticks_ = 0;
+    lookup_ = std::make_shared<Lookup>();
+    std::shared_ptr<Lookup> mine = lookup_;
+    std::thread([mine, address]() {
+        const bool here = loopback(address.host);
+        std::vector<std::shared_ptr<wxIPaddress>> found;
+        auto v4 = std::make_shared<wxIPV4address>();
+        if (v4->Hostname(wxString::FromUTF8(here ? std::string("127.0.0.1") : address.host))) found.push_back(v4);
+#if wxUSE_IPV6
+        auto v6 = std::make_shared<wxIPV6address>();
+        if (v6->Hostname(wxString::FromUTF8(here ? std::string("::1") : address.host))) found.push_back(v6);
+#endif
+        for (const std::shared_ptr<wxIPaddress>& a : found) a->Service((unsigned short)address.port);
+        std::lock_guard<std::mutex> lock(mine->mutex);
+        mine->addresses = std::move(found);
+        mine->done = true;
+    }).detach();
+    timer_.Start(TICK_MS);
 }
 
 void GpsdClient::stop()
 {
+    asking_ = false;
     timer_.Stop();
-    if (job_)
+    lookup_.reset();
+    close();
+}
+
+void GpsdClient::close()
+{
+    up_ = false;
+    if (socket_ == nullptr) return;
+    socket_->Notify(false);
+    socket_->Destroy();
+    socket_ = nullptr;
+}
+
+void GpsdClient::finish(const std::optional<ragtime::globus::LatLon>& fix, const std::string& why)
+{
+    stop();
+    // A copy: what it calls may start the next ask.
+    Done done = done_;
+    if (done) done(fix, why);
+}
+
+void GpsdClient::connect()
+{
+    ticks_ = 0;
+    socket_ = new wxSocketClient(wxSOCKET_NOWAIT);
+    socket_->SetEventHandler(*this);
+    socket_->SetNotify(wxSOCKET_CONNECTION_FLAG | wxSOCKET_INPUT_FLAG | wxSOCKET_LOST_FLAG);
+    socket_->Notify(true);
+    socket_->Connect(*addresses_[at_], false);
+}
+
+void GpsdClient::next(const std::string& why)
+{
+    close();
+    failures_ += (failures_.empty() ? "" : ", ") + std::string(addresses_[at_]->IPAddress().utf8_str()) + " " + why;
+    if (++at_ < addresses_.size())
+        connect();
+    else
+        finish(std::nullopt, subst(tr("no gpsd at {0}: {1}"), {address_.name(), failures_}));
+}
+
+void GpsdClient::onSocket(wxSocketEvent& event)
+{
+    if (socket_ == nullptr || event.GetSocket() != socket_) return;
+    switch (event.GetSocketEvent())
     {
-        job_->cancel = true;
-        if (job_->thread.joinable()) job_->thread.join();
-        job_.reset();
+        case wxSOCKET_CONNECTION:
+        {
+            up_ = true;
+            ticks_ = 0;
+            // One short line on a fresh connection: it goes whole.
+            const std::string request = ragtime::radio::GpsdAsk::request();
+            socket_->Write(request.data(), (wxUint32)request.size());
+            break;
+        }
+        case wxSOCKET_INPUT:
+        {
+            char buffer[4096];
+            while (!ask_.fix())
+            {
+                socket_->Read(buffer, sizeof buffer);
+                size_t n = socket_->LastReadCount();
+                if (n == 0) break;
+                ask_.bytes(buffer, n);
+            }
+            if (ask_.fix()) finish(ask_.fix(), std::string());
+            break;
+        }
+        case wxSOCKET_LOST:
+            if (up_)
+                finish(std::nullopt, subst(tr("gpsd at {0} closed the connection"), {address_.name()}));
+            else
+                next(tr("refused"));
+            break;
+        case wxSOCKET_OUTPUT:
+            break;
     }
 }
 
-void GpsdClient::watch()
+void GpsdClient::onTimer(wxTimerEvent&)
 {
-    if (!job_ || !job_->finished) return;
-    timer_.Stop();
-    job_->thread.join();
-    Fix fix;
-    std::string why;
+    if (!asking_) return;
+    ++ticks_;
+    if (lookup_)
     {
-        std::lock_guard<std::mutex> guard(job_->lock);
-        fix = job_->fix;
-        why = job_->why;
+        {
+            std::lock_guard<std::mutex> lock(lookup_->mutex);
+            if (!lookup_->done && ticks_ <= LOOKUP_TICKS) return;
+            addresses_ = lookup_->done ? lookup_->addresses : std::vector<std::shared_ptr<wxIPaddress>>();
+        }
+        lookup_.reset();
+        at_ = 0;
+        if (addresses_.empty())
+            finish(std::nullopt, subst(tr("can't find {0}"), {address_.host}));
+        else
+            connect();
+        return;
     }
-    job_.reset();
-    finish(fix, why);
-}
-
-void GpsdClient::finish(const ragtime::globus::LatLon& fix, const std::string& why)
-{
-    done_(fix, why);
+    if (!up_ && ticks_ > CONNECT_TICKS)
+        next(tr("didn't answer"));
+    else if (up_ && ticks_ > FIX_TICKS)
+        finish(std::nullopt, ask_.problem());
 }

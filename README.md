@@ -67,6 +67,13 @@ modem. Current features include:
   one picked in Settings > Station > Language (from its next start).
   What goes on the air never changes with it: Q-codes, roll calls and
   the rest stay as every station expects them.
+- A locator that follows you: with "Poll gpsd at ... for position every
+  ... minutes" ticked in Settings > Station (off at first), Ragtime asks
+  [gpsd](https://gpsd.io) where the station is, on this computer or
+  another, and keeps your locator up to date on Globus, in check-ins and
+  in spotting reports. Nothing is sent for a move: the new locator goes
+  with your next check-in. "Get position" asks once. Ragtime never
+  starts gpsd; you run it.
 - Spotting (Settings > Spotting, off until ticked): the Data2G stations
   Ragtime hears are reported to [PSKReporter](https://pskreporter.info)
   as mode DATA2G, at the rig's dial, as WSJT-X and fldigi report theirs.
