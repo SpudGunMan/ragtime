@@ -171,12 +171,13 @@ SettingsDialog::SettingsDialog(wxWindow* parent, const StationPrefs& prefs,
     autoAccept_->Bind(wxEVT_TEXT, changed);
     locator_->Bind(wxEVT_TEXT, changed);
     gpsdPoll_->Bind(wxEVT_CHECKBOX, changed);
-    gpsdAddress_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
-        // An answer from the address before this one says nothing now.
-        if (gpsd_) gpsd_->stop();
-        showGpsd(wxEmptyString, secondaryText());
-        check();
-    });
+    for (wxTextCtrl* part : {gpsdHost_, gpsdPort_})
+        part->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
+            // An answer from the address before this one says nothing now.
+            if (gpsd_) gpsd_->stop();
+            showGpsd(wxEmptyString, secondaryText());
+            check();
+        });
     gpsdGet_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { askGpsd(); });
     commandPort_->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent&) { check(); });
     repairCap_->Bind(wxEVT_CHECKBOX, changed);
@@ -236,10 +237,16 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     // The position from gpsd (SpudGunMan's idea, PR #300): polled, or fetched once.
     gpsdPoll_ = new wxCheckBox(box, wxID_ANY, _("Poll gpsd at"));
     gpsdPoll_->SetValue(prefs.gpsdPoll);
-    gpsdAddress_ = new wxTextCtrl(box, wxID_ANY, wxString::FromUTF8(prefs.gpsdAddress));
-    gpsdAddress_->SetHint(radio::GPSD_HOST);
-    gpsdAddress_->SetToolTip(_("The computer gpsd runs on, a name or an address, with :port after it when it isn't "
-                               "gpsd's usual 2947. Ragtime never starts gpsd: you run it."));
+    const radio::GpsdAddress gpsd = radio::gpsdAddress(prefs.gpsdAddress).value_or(radio::GpsdAddress{radio::GPSD_HOST});
+    gpsdHost_ = new wxTextCtrl(box, wxID_ANY, wxString::FromUTF8(gpsd.host));
+    gpsdHost_->SetHint(radio::GPSD_HOST);
+    gpsdHost_->SetToolTip(_("The computer gpsd runs on, a name or an address. Ragtime never starts gpsd: you run it."));
+    // No spin buttons: they would make the line too long for the box.
+    gpsdPort_ = new wxTextCtrl(box, wxID_ANY, wxString::Format("%d", gpsd.port));
+    gpsdPort_->SetMaxLength(5);
+    gpsdPort_->SetHint(wxString::Format("%d", radio::GPSD_PORT));
+    gpsdPort_->SetMinSize(gpsdPort_->GetSizeFromTextSize(gpsdPort_->GetTextExtent("65535")));
+    gpsdPort_->SetToolTip(_("The TCP port gpsd listens on: 2947 unless it was started with another"));
     gpsdMinutes_ = new wxSpinCtrl(box, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS,
                                   radio::GPSD_MIN_MINUTES, radio::GPSD_MAX_MINUTES, prefs.gpsdMinutes);
     const wxString pollTip = _("For a station on the move: Ragtime asks gpsd where it is as it starts and then this "
@@ -264,7 +271,9 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     // The box's whole width: the words are long in some languages.
     auto* pollRow = new wxBoxSizer(wxHORIZONTAL);
     pollRow->Add(gpsdPoll_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
-    pollRow->Add(gpsdAddress_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+    pollRow->Add(gpsdHost_, 1, wxALIGN_CENTER_VERTICAL);
+    pollRow->Add(new wxStaticText(box, wxID_ANY, ":"), 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 3);
+    pollRow->Add(gpsdPort_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
     pollRow->Add(new wxStaticText(box, wxID_ANY, _("for position every")), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
     pollRow->Add(gpsdMinutes_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
     pollRow->Add(new wxStaticText(box, wxID_ANY, _("minutes")), 0, wxALIGN_CENTER_VERTICAL);
@@ -1476,8 +1485,8 @@ StationPrefs SettingsDialog::prefs() const
     p.gpsdPoll = gpsdPoll_->GetValue();
     // Half typed and then left to gpsd: the one there was.
     if (p.gpsdPoll && p.locator.empty()) p.locator = givenLocator_;
-    p.gpsdAddress = typed(gpsdAddress_);
-    if (p.gpsdAddress.empty()) p.gpsdAddress = radio::GPSD_HOST;
+    // Not polling, boxes that make no address aren't refused: gpsd's own.
+    p.gpsdAddress = gpsdAddress().value_or(radio::GpsdAddress{radio::GPSD_HOST}).name();
     p.gpsdMinutes = gpsdMinutes_->GetValue();
     p.host = typed(host_);
     if (p.host.empty()) p.host = "127.0.0.1";
@@ -1549,7 +1558,7 @@ void SettingsDialog::check()
     usSegmentsOnly_->Enable(rigctld || hamlib);
     // gpsd has the locator while it is polled.
     const bool polling = gpsdPoll_->GetValue();
-    const bool gpsdFound = radio::gpsdAddress(typed(gpsdAddress_)).has_value();
+    const bool gpsdFound = gpsdAddress().has_value();
     locator_->Enable(!polling);
     gpsdMinutes_->Enable(polling);
     gpsdGet_->Enable(gpsdFound && !(gpsd_ && gpsd_->asking()));
@@ -1582,7 +1591,7 @@ void SettingsDialog::check()
     else if (!polling && !locator.empty() && globus::tidyLocator(locator).empty())
         problem = _("A locator is 4 or 6 characters, such as CN87 or CN87ux.");
     else if (polling && !gpsdFound)
-        problem = _("gpsd's address is a name or an address, such as 127.0.0.1 or 127.0.0.1:2947.");
+        problem = _("gpsd's address is a name or an address, such as 127.0.0.1, and its port a number, such as 2947.");
     wxStringTokenizer words(autoAccept_->GetValue(), ", ;");
     while (problem.empty() && words.HasMoreTokens())
     {
@@ -1604,9 +1613,14 @@ void SettingsDialog::check()
     Layout();
 }
 
+std::optional<radio::GpsdAddress> SettingsDialog::gpsdAddress() const
+{
+    return radio::gpsdAddress(typed(gpsdHost_), typed(gpsdPort_));
+}
+
 void SettingsDialog::askGpsd()
 {
-    std::optional<radio::GpsdAddress> address = radio::gpsdAddress(typed(gpsdAddress_));
+    std::optional<radio::GpsdAddress> address = gpsdAddress();
     if (!address) return;
     if (!gpsd_)
         gpsd_ = std::make_unique<GpsdClient>(

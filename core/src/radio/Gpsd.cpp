@@ -87,6 +87,19 @@ std::optional<GpsdAddress> gpsdAddress(const std::string& typed)
     return a;
 }
 
+std::optional<GpsdAddress> gpsdAddress(const std::string& host, const std::string& port)
+{
+    std::optional<GpsdAddress> a = gpsdAddress(host);
+    if (!a) return std::nullopt;
+    // A port after the address too: which of the two is meant?
+    std::string alone = trimmed(host);
+    if (!alone.empty() && alone != a->host && alone != "[" + a->host + "]") return std::nullopt;
+    std::string digits = trimmed(port);
+    a->port = digits.empty() ? GPSD_PORT : portOf(digits);
+    if (a->port == 0) return std::nullopt;
+    return a;
+}
+
 std::string GpsdAsk::request()
 {
     return "?WATCH={\"enable\":true,\"json\":true};\n";

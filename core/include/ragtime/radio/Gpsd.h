@@ -48,6 +48,10 @@ struct GpsdAddress
 // can't be an address.
 std::optional<GpsdAddress> gpsdAddress(const std::string& typed);
 
+// The same from two boxes, as Settings has them: the address alone, and
+// its port (nothing typed is GPSD_PORT).
+std::optional<GpsdAddress> gpsdAddress(const std::string& host, const std::string& port);
+
 // One ask: request() to send, bytes() with what comes, until fix().
 class GpsdAsk
 {

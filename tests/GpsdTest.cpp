@@ -46,6 +46,25 @@ void addresses()
         CHECK_EQ(named(bad), std::string("bad"));
 }
 
+void twoBoxes()
+{
+    auto both = [](const std::string& host, const std::string& port) {
+        std::optional<GpsdAddress> a = gpsdAddress(host, port);
+        return a ? a->name() : std::string("bad");
+    };
+    CHECK_EQ(both("", ""), std::string("127.0.0.1:2947"));
+    CHECK_EQ(both(" shack ", " 2948 "), std::string("shack:2948"));
+    CHECK_EQ(both("::1", "2947"), std::string("[::1]:2947"));
+    CHECK_EQ(both("[::1]", "2948"), std::string("[::1]:2948"));
+    // The port belongs in its own box.
+    CHECK_EQ(both("shack:2948", "2947"), std::string("bad"));
+    CHECK_EQ(both("[::1]:2947", ""), std::string("bad"));
+    for (const char* bad : {"0", "65536", "29x", "-1"}) CHECK_EQ(both("shack", bad), std::string("bad"));
+    // What Settings saves reads back the same.
+    for (const char* host : {"shack", "127.0.0.1", "::1"})
+        CHECK(gpsdAddress(gpsdAddress(host, "2948")->name()) == gpsdAddress(host, "2948"));
+}
+
 void reads()
 {
     GpsdAsk ask;
@@ -140,6 +159,7 @@ void whenNext()
 int main()
 {
     addresses();
+    twoBoxes();
     reads();
     problems();
     holdsStill();
