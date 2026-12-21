@@ -11,6 +11,7 @@
 #include "ragtime/broadcast/Stations.h"
 #include "ragtime/ear/FilterControl.h"
 #include "ragtime/gearbox/Gearbox.h"
+#include "ragtime/radio/Gpsd.h"
 #include "ragtime/radio/RigFilter.h"
 #include "ragtime/radio/RigSettings.h"
 
@@ -36,6 +37,11 @@ struct StationPrefs
 {
     std::string callsign;
     std::string locator;
+    // The locator follows gpsd's position, asked for this often
+    // (radio/Gpsd.h); locator holds the last one it gave.
+    bool gpsdPoll = false;
+    std::string gpsdAddress = ragtime::radio::GPSD_HOST;    // and ":port" if it isn't gpsd's own
+    int gpsdMinutes = ragtime::radio::GPSD_MINUTES;
     std::string host = "127.0.0.1";
     int kissPort = 8100;
     int commandPort = 8300;     // the session data port is the next one

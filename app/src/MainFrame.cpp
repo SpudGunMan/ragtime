@@ -57,6 +57,7 @@
 #include "EarFrame.h"
 #include "FilesPage.h"
 #include "GearshiftDialog.h"
+#include "GpsdClient.h"
 #include "HostConnection.h"
 #include "PathsDialog.h"
 #include "PluginCards.h"
@@ -105,6 +106,7 @@
 #include "ragtime/voice/Voice.h"
 #include "ragtime/voice/Wav.h"
 #include "ragtime/radio/Bands.h"
+#include "ragtime/radio/Gpsd.h"
 #include "ragtime/radio/RigFilter.h"
 
 using namespace ragtime;
@@ -546,6 +548,7 @@ MainFrame::~MainFrame()
     // No callback from the audio thread after this.
     if (voiceAudio_) voiceAudio_->stop();
     dialMenu_.reset();
+    gpsd_.reset();
     rig_.reset();
     host_.reset();
     // The panes go now, while the engines their callbacks read are still
@@ -1218,9 +1221,14 @@ void MainFrame::showSettings(SettingsDialog::Page page)
                               {plugins_->reportLocator(), name});
     }
     dialog.setSpotStatus(spotStatus);
+    if (prefs_.gpsdPoll) dialog.setGpsdStatus(gpsdStatus_, gpsdProblem_.empty());
+    // A position coming now would be lost under the dialog's locator.
+    gpsdHeld_ = true;
+    if (gpsd_) gpsd_->stop();
     std::optional<double> base = autoAlc_.base();
     autoAlc_.hold(true);
     bool ok = dialog.ShowModal() == wxID_OK;
+    gpsdHeld_ = false;
     dialog.finishTxLevel(ok);
     // Cancel puts back the level, and the base Auto ALC had.
     if (!ok && base) autoAlc_.operatorSet(*base, HostConnection::nowMs());
@@ -1232,6 +1240,13 @@ void MainFrame::showSettings(SettingsDialog::Page page)
     StationPrefs next = dialog.prefs();
     bool reconnect = next.callsign != prefs_.callsign || next.host != prefs_.host || next.kissPort != prefs_.kissPort
                      || next.commandPort != prefs_.commandPort || host_->state() == HostConnection::State::Off;
+    if (next.gpsdPoll != prefs_.gpsdPoll || next.gpsdAddress != prefs_.gpsdAddress
+        || next.gpsdMinutes != prefs_.gpsdMinutes)
+    {
+        gpsdDueMs_ = 0;
+        gpsdStatus_.clear();
+        gpsdProblem_.clear();
+    }
     prefs_ = next;
     saveStationPrefs(prefs_);
     applyPrefs(reconnect);
@@ -1484,6 +1499,7 @@ void MainFrame::onClock()
         pathLog_.trim(now);
         trimmedMs_ = now;
     }
+    pollGpsd(now);
     spots_->setBench(link_.bench());
     if (std::optional<uint64_t> hz = rig_->dialHz()) spots_->dial(*hz, now);
     spots_->tick(now);
@@ -5930,6 +5946,51 @@ void MainFrame::logPath(const std::string& call, std::optional<double> snr, bool
     pathLog_.add(e);
     if (!pathLog_.problem().empty()) note_ = pathLog_.problem();
     spotHeard(e);
+}
+
+void MainFrame::pollGpsd(uint64_t nowMs)
+{
+    if (!prefs_.gpsdPoll || gpsdHeld_ || nowMs < gpsdDueMs_ || (gpsd_ && gpsd_->asking())) return;
+    std::optional<radio::GpsdAddress> address = radio::gpsdAddress(prefs_.gpsdAddress);
+    if (!address)
+    {
+        // Only from a settings file edited by hand: Settings takes no such address.
+        gpsdDueMs_ = radio::gpsdNextMs(true, prefs_.gpsdMinutes, nowMs);
+        return;
+    }
+    if (!gpsd_)
+        gpsd_ = std::make_unique<GpsdClient>(
+            [this](const std::optional<globus::LatLon>& fix, const std::string& why) { onGpsd(fix, why); });
+    gpsd_->start(*address);
+}
+
+void MainFrame::onGpsd(const std::optional<globus::LatLon>& fix, const std::string& why)
+{
+    const uint64_t now = HostConnection::nowMs();
+    const std::string at = std::string(wxDateTime::Now().ToUTC().Format("%H:%MZ").utf8_str());
+    gpsdDueMs_ = radio::gpsdNextMs(fix.has_value(), prefs_.gpsdMinutes, now);
+    if (!fix)
+    {
+        gpsdStatus_ = at + " " + why;
+        // Said once, not at every try.
+        if (why == gpsdProblem_) return;
+        gpsdProblem_ = why;
+        host_->recorder().note("gpsd: " + why, now);
+        note_ = subst(tr("Locator not updated: {0}"), {why});
+        showStatus();
+        return;
+    }
+    gpsdProblem_.clear();
+    const std::string locator = radio::locatorAt(*fix, prefs_.locator);
+    gpsdStatus_ = subst(tr("{0} from gpsd at {1}"), {locator, at});
+    if (locator == prefs_.locator) return;
+    host_->recorder().note("gpsd: the locator is now " + locator, now);
+    prefs_.locator = locator;
+    saveStationPrefs(prefs_);
+    applyPrefs(false);
+    applySpotting();
+    note_ = subst(tr("Your locator is now {0}, from gpsd"), {locator});
+    showStatus();
 }
 
 void MainFrame::applySpotting()

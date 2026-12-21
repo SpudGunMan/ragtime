@@ -17,6 +17,7 @@
 #include "Prefs.h"
 #include "RigConnection.h"
 #include "ragtime/audio/VoiceAudio.h"
+#include "ragtime/globus/Globe.h"
 #include "ragtime/rig/HamlibRig.h"
 
 class wxButton;
@@ -32,6 +33,7 @@ class wxSpinCtrl;
 class wxSpinCtrlDouble;
 class wxStaticText;
 class wxTextCtrl;
+class GpsdClient;
 
 // Settings, in four tabs.
 //
@@ -92,6 +94,9 @@ public:
     // How spotting is going, for the Spotting tab: "Sent 12 stations,
     // the last at 16:04Z; the next in 3 minutes."
     void setSpotStatus(const std::string& status);
+    // How polling gpsd is going, for the Station tab: "CN87ux from gpsd at
+    // 16:04Z", or why the last ask failed.
+    void setGpsdStatus(const std::string& status, bool good);
     // Once the dialog has closed: with OK, sends the TX level if the last
     // turn hasn't gone yet; with Cancel, puts back the level it opened
     // with. It is the host's, never kept in Ragtime's settings.
@@ -121,12 +126,23 @@ private:
     void onTestTimer(wxTimerEvent& event);
     void testRigctld();
     void onRigctldTimer();
+    // "Get position": one ask of gpsd.
+    void askGpsd();
+    void onGpsd(const std::optional<ragtime::globus::LatLon>& fix, const std::string& why);
+    void showGpsd(const wxString& text, const wxColour& colour);
     bool TransferDataFromWindow() override;
     void check();
 
     // Station.
     wxTextCtrl* callsign_ = nullptr;
     wxTextCtrl* locator_ = nullptr;
+    std::string givenLocator_;  // as the dialog opened, tidied
+    wxCheckBox* gpsdPoll_ = nullptr;
+    wxTextCtrl* gpsdAddress_ = nullptr;
+    wxSpinCtrl* gpsdMinutes_ = nullptr;
+    wxButton* gpsdGet_ = nullptr;
+    wxStaticText* gpsdStatus_ = nullptr;
+    std::unique_ptr<GpsdClient> gpsd_;
     wxChoice* language_ = nullptr;
     wxTextCtrl* host_ = nullptr;
     wxSpinCtrl* kissPort_ = nullptr;
