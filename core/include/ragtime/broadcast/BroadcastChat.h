@@ -455,6 +455,10 @@ public:
     bool netHearsCalls(uint64_t nowMs) const;
     // A call's form, by the weakest S/N heard in CALL_NET_MS.
     link::CallForm callForm(uint64_t nowMs) const;
+    // Why a roll call now would go as a RollCall record, not by Hand call
+    // (callsRoll): which of its rules fails, in English for the flight
+    // recorder, never translated. Empty when it would go by call.
+    std::string whyNotByCall(uint64_t nowMs) const;
     // Why not, in words for a tooltip; empty when it can.
     std::string whyNoRollCall() const;
     // The stations that checked in by Hand since last asked, with a call
@@ -750,6 +754,7 @@ private:
     struct Peer
     {
         uint64_t lastMs = 0;
+        bool helloHeard = false;    // a Hello of theirs since we started
         bool hearsCalls = false;
     };
     std::map<std::string, Peer> peers_;

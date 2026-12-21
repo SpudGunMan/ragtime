@@ -383,6 +383,8 @@ public:
     // it does Hands), whether or not it has refused one of ours: what our
     // Hello says.
     bool hearsCalls() const;
+    // The host answered a HAND CALL with WRONG since the link came up.
+    bool callsRefused() const { return callsRefused_; }
     // The host has shown it does Hands since the link came up: it answered
     // HAND CANCEL (asked once DATA2G ON is taken) with OK, or a Hand
     // reference has come (a REF line or frame, for any burst it decoded).

@@ -3304,8 +3304,21 @@ std::string MainFrame::checkIn()
                         + (link_.handsSeen() ? ", Hands seen" : link_.handsMissing() ? ", no Hands" : ", Hands unknown")
                         + (held_ ? ", receive only" : "") + (paused_ ? ", paused" : "")
                         + (link_.sessionState() != link::HostLink::SessionState::None ? ", in a ragchew" : "");
+    // And how the roll goes: by Hand call, or as a RollCall record and
+    // which rule of a call's failed.
+    std::string how;
+    if (why.empty())
+    {
+        std::string notByCall = chat_.whyNotByCall(now);
+        if (notByCall.empty())
+            how = std::string(" by Hand call, ") + link::callFormWord(chat_.callForm(now))
+                  + (chat_.rollCallWide(now) ? " WIDE" : "");
+        else
+            how = " by record in " + (broadcastMode().empty() ? std::string("the group's mode") : broadcastMode())
+                  + ", not by Hand call: " + notByCall;
+    }
     host_->recorder().note(std::string(why.empty() ? "Request roll call: roll call" : "Request roll call: plain check-in")
-                               + " (" + facts + ")",
+                               + how + " (" + facts + ")",
                            now);
     if (!chat_.checkIn(broadcastMode(), now)) return std::string();
     host_->flush();
