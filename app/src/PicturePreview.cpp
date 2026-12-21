@@ -1,8 +1,6 @@
 #include "Language.h"
 #include "PicturePreview.h"
 
-#include <wx/filedlg.h>
-
 #if defined(__WXGTK3__)
 
 #include <algorithm>
@@ -244,6 +242,11 @@ PicturePreview::PicturePreview(wxFileDialog& dialog)
     gtk_file_chooser_set_preview_widget(s.chooser, box);
     gtk_file_chooser_set_use_preview_label(s.chooser, FALSE);
     gtk_file_chooser_set_preview_widget_active(s.chooser, FALSE);
+    // wxFD_PREVIEW gave the dialog a pane of wx's own, gone with the line
+    // above that set ours: its handler would write to a freed widget.
+    g_signal_handlers_disconnect_matched(s.chooser, G_SIGNAL_MATCH_ID,
+                                         g_signal_lookup("update-preview", GTK_TYPE_FILE_CHOOSER), 0, nullptr, nullptr,
+                                         nullptr);
     s.handler = g_signal_connect(s.chooser, "update-preview", G_CALLBACK(onUpdatePreview), &s);
     g_signal_connect_after(widget, "realize", G_CALLBACK(fitScreen), nullptr);
 #else

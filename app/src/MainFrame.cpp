@@ -3957,8 +3957,7 @@ void MainFrame::sendPicture(bool broadcast)
     target.gears = pictureGears(broadcast, target.peer, HostConnection::nowMs());
 
     wxFileDialog pick(this, broadcast ? wxString(_("Broadcast a picture to D2G")) : wxString::Format(_("Send a picture to %s"), utf8(target.peer)),
-                      utf8(loadString(keys::PICTURE_FOLDER, "")), "", pictureWildcard(),
-                      wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+                      utf8(loadString(keys::PICTURE_FOLDER, "")), "", pictureWildcard(), PICK_PICTURE_STYLE);
     PicturePreview preview(pick);
     if (pick.ShowModal() != wxID_OK) return;
     saveString(keys::PICTURE_FOLDER, std::string(pick.GetDirectory().utf8_str()));
