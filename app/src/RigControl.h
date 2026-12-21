@@ -145,6 +145,7 @@ private:
     uint64_t seenAlc_ = 0;
     uint64_t seenSwr_ = 0;
     uint64_t seenPower_ = 0;
+    uint64_t seenPtt_ = 0;
     uint64_t seenTrips_ = 0;
     uint64_t seenStrength_ = 0;
 };

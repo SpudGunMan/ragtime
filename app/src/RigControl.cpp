@@ -420,6 +420,8 @@ void RigControl::sync()
     seenAlc_ = s.alcReadings;
     seenSwr_ = s.swrReadings;
     seenPower_ = s.powerReadings;
+    if (s.pttReadings != seenPtt_) fresh.ptt = s.meters.ptt;
+    seenPtt_ = s.pttReadings;
     if (tx) meters_.reading(fresh, now);
     if (s.strengthReadings != seenStrength_)
     {

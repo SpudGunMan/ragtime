@@ -205,6 +205,8 @@ void FakeHost::pollFds(std::vector<pollfd>& fds)
 
 void FakeHost::reply(const std::string& line)
 {
+    if (line == "PTT ON") pttOn_ = true;
+    if (line == "PTT OFF") pttOn_ = false;
     std::string text = line + "\r";
     writeTo(command_, std::vector<uint8_t>(text.begin(), text.end()));
 }

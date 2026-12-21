@@ -43,8 +43,9 @@ struct MeterReading
     std::optional<double> swr;      // 1.0 and up
     std::optional<double> watts;    // RF out, where the backend knows watts
     std::optional<double> power;    // RF out as a share of full power, if not
+    std::optional<bool> ptt;        // the rig says it is transmitting
 
-    bool any() const { return alc || swr || watts || power; }
+    bool any() const { return alc || swr || watts || power || ptt; }
 };
 
 class TxMeters
@@ -70,6 +71,13 @@ public:
     // matters more), and for a step up.
     static constexpr int STEP_READINGS = 1;
     static constexpr int UP_READINGS = 3;
+    // Not keyed takes this many readings of the rig's PTT, all off; silent
+    // a burst this long, with this many readings of both the ALC and the
+    // RF out, all under NOTHING.
+    static constexpr int NOT_KEYED_READINGS = 2;
+    static constexpr uint64_t SILENT_MS = 3000;
+    static constexpr int SILENT_READINGS = 2;
+    static constexpr double NOTHING = 0.005;
 
     // One keying, from PTT on to PTT off.
     struct Burst
@@ -92,6 +100,20 @@ public:
         double alcStepDb = 0;
         // The counted readings asked for a step up, but too few of them.
         bool tooShortToRaise = false;
+        // The rig's own word on transmitting (Hamlib's PTT), where it gives
+        // one: readings, and how many said it was.
+        int pttReadings = 0;
+        int pttOnReadings = 0;
+        // Set when the burst ends. The rig said again and again that it
+        // wasn't transmitting, and no meter showed otherwise: data2g-host
+        // keyed and the rig didn't (Jeff, 2026-12-21: data2g-host had lost
+        // its rigctld after a restart, and keyed nothing for a day).
+        bool notKeyed = false;
+        // The rig transmitted, but the ALC and the RF out read 0 the whole
+        // burst: no audio reached it (a muted card, the wrong card). Either
+        // way Auto ALC takes no step: more drive into nothing would only
+        // come out hot once the audio is back.
+        bool silent = false;
 
         bool overTarget() const { return alcMedian ? *alcMedian > ALC_BAND_HIGH : alcPeak && *alcPeak > ALC_BAND_HIGH; }
         bool swrHigh() const { return swrPeak && *swrPeak > SWR_HIGH; }
@@ -124,6 +146,7 @@ private:
     std::optional<Burst> last_;
     double alcSum_ = 0, wattsSum_ = 0, powerSum_ = 0;
     int alcCount_ = 0, wattsCount_ = 0, powerCount_ = 0;
+    double rfPeak_ = 0;     // watts or share, whichever the rig gives
     std::vector<std::pair<uint64_t, double>> alcReadings_;   // time, ALC
     uint64_t bursts_ = 0;
     uint64_t version_ = 0;
@@ -185,6 +208,12 @@ private:
 
 // "ALC 42%", "SWR 1.3", "38 W", or "31% power", joined with " · ".
 std::string readingText(const MeterReading& reading);
+// What went wrong with a burst (notKeyed, silent), in a few words for the
+// status bar, translated; empty when nothing did.
+std::string burstProblem(const TxMeters::Burst& burst);
+// The same in English for the flight recorder, with the readings behind
+// it: "the rig said it wasn't transmitting (PTT off in 20 readings)".
+std::string burstProblemNote(const TxMeters::Burst& burst);
 // "12 s: ALC peak 61%, mean 44% · SWR 1.3 · 38 W", for the tooltip; the
 // flight recorder, plain ASCII, passes "; " between the meters.
 std::string burstText(const TxMeters::Burst& burst, const std::string& between = " \xc2\xb7 ");

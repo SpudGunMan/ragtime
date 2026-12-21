@@ -10,7 +10,7 @@
 //   ragtime_fake_air [--bots N] [--airtime MS] [--call CALL] [--fade] [--rate BPS]
 //                    [--loss PCT] [--files] [--voice] [--voice-file FILE.sot] [--no-snr] [--no-cut]
 //                    [--no-reasons] [--no-hands] [--no-rxmode] [--no-rxfrom] [--no-calls] [--lose-headers PCT] [--newer PCT] [--status-keys] [--app-bot tictactoe|telautograph] [--plain-kiss [BYTES]]
-//                    [--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-no-tuner] [--rig-swr X]
+//                    [--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-no-tuner] [--rig-unkeyed] [--rig-swr X]
 //                     [--rig-noise DB]] [--pskr PORT]
 //   ragtime_fake_air --replay FILE|FOLDER... [--from TIME] [--speed X]
 //
@@ -91,6 +91,10 @@
 // tune button's "G TUNE", printing it; --rig-no-tuner plays a rig whose
 // list has no TUNE, which refuses it. It
 // prints anything else it is sent (Ragtime should only ever ask those).
+// It answers "+t", the rig's own PTT, with host A's: 1 from its PTT ON to
+// its PTT OFF. --rig-unkeyed plays a rig that never keys when host A says
+// it does (a data2g-host that lost its rigctld): "+t" is always 0, and the
+// ALC and the watts read 0, so Ragtime says the rig isn't transmitting.
 // --rig-vfo plays one started with --vfo: \chk_vfo is 1, and it answers
 // "f currVFO" and "+l currVFO ALC", but not a bare "f".
 // --rig-yaesu plays a Yaesu (an FT-891, say): no PBT and no NOTCHF_RAW,
@@ -244,8 +248,10 @@ class FakeRig
 {
 public:
     // drive: the TX level of the host that keys this rig, dB.
+    // keyed: whether that host says it is transmitting; unkeyed: the rig
+    // never does all the same.
     FakeRig(int port, uint64_t dialHz, bool hop, bool vfo, bool yaesu, bool tuner, double swr, int noise,
-            std::function<double()> drive)
+            std::function<double()> drive, std::function<bool()> keyed, bool unkeyed)
         : dialHz_(dialHz)
         , hop_(hop)
         , vfo_(vfo)
@@ -254,6 +260,8 @@ public:
         , swr_(swr)
         , noise_(noise)
         , drive_(std::move(drive))
+        , keyed_(std::move(keyed))
+        , unkeyed_(unkeyed)
     {
         listener_ = ::socket(AF_INET, SOCK_STREAM, 0);
         int yes = 1;
@@ -296,7 +304,11 @@ public:
                     std::string level = line.substr(line.rfind(' ') + 1);
                     std::string head = "get_level: " + line.substr(3) + "\n";
                     char value[32] = "";
-                    if (level == "ALC")
+                    if ((level == "ALC" || level == "RFPOWER_METER_WATTS") && unkeyed_)
+                    {
+                        std::snprintf(value, sizeof value, "%.6f\n", 0.0);
+                    }
+                    else if (level == "ALC")
                     {
                         // The ALC follows the drive, in voltage.
                         double gain = 1.6 * std::pow(10.0, (drive_ ? drive_() : 0.0) / 20.0);
@@ -319,6 +331,12 @@ public:
                         std::snprintf(value, sizeof value, "%d\n",
                                       ++strengths_ % 6 == 0 ? -10 : noise_ + (int)(nowMs / 5000 % 4));
                     answer = head + (value[0] != 0 ? std::string(value) + "RPRT 0\n" : std::string("RPRT -11\n"));
+                }
+                else if (line == (vfo_ ? "+t currVFO" : "+t"))
+                {
+                    bool on = !unkeyed_ && keyed_ && keyed_();
+                    answer = std::string(vfo_ ? "get_ptt: currVFO\n" : "get_ptt:\n") + "PTT: " + (on ? "1" : "0")
+                             + "\nRPRT 0\n";
                 }
                 else if (line == "+p DSP_IF_NOTCH_W")
                 {
@@ -475,6 +493,8 @@ private:
     double swr_;
     int noise_;
     std::function<double()> drive_;
+    std::function<bool()> keyed_;
+    bool unkeyed_ = false;
     uint64_t strengths_ = 0;
     std::vector<Client> clients_;
 };
@@ -1352,6 +1372,7 @@ int main(int argc, char** argv)
     bool rigYaesu = false;
     bool rigTuner = true;
     double rigSwr = 1.3;
+    bool rigUnkeyed = false;
     int rigNoise = -40;
     std::vector<std::string> replayPaths;
     ReplayHost::Options replayOptions;
@@ -1419,6 +1440,8 @@ int main(int argc, char** argv)
             rigYaesu = true;
         else if (std::strcmp(argv[i], "--rig-no-tuner") == 0)
             rigTuner = false;
+        else if (std::strcmp(argv[i], "--rig-unkeyed") == 0)
+            rigUnkeyed = true;
         else if (std::strcmp(argv[i], "--rig-swr") == 0 && i + 1 < argc)
             rigSwr = std::atof(argv[++i]);
         else if (std::strcmp(argv[i], "--rig-noise") == 0 && i + 1 < argc)
@@ -1439,7 +1462,7 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "usage: ragtime_fake_air [--bots N] [--airtime MS] [--call CALL] [--fade] "
                                  "[--rate BPS] [--loss PCT] [--files] [--voice] [--voice-file FILE.sot] "
                                  "[--no-snr] [--no-cut] [--no-reasons] [--no-hands] [--no-rxmode] [--no-rxfrom] [--no-calls] [--lose-headers PCT] [--newer PCT] [--status-keys] [--app-bot tictactoe|telautograph] [--plain-kiss [BYTES]] "
-                                 "[--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-no-tuner] [--rig-swr X] "
+                                 "[--rig PORT [--dial HZ] [--dial-hop] [--rig-vfo] [--rig-yaesu] [--rig-no-tuner] [--rig-unkeyed] [--rig-swr X] "
                                  "[--rig-noise DB]] [--pskr PORT]\n"
                                  "       ragtime_fake_air --replay FILE|FOLDER... [--from 2026-10-25T16:20] "
                                  "[--speed X]\n");
@@ -1464,7 +1487,8 @@ int main(int argc, char** argv)
         b = std::make_unique<FakeHost>(air, 2, 8110, 8310);
         if (rigPort > 0)
             rig = std::make_unique<FakeRig>(rigPort, dialHz, dialHop, rigVfo, rigYaesu, rigTuner, rigSwr, rigNoise,
-                                            [&a]() { return a->txPowerDb(); });
+                                            [&a]() { return a->txPowerDb(); }, [&a]() { return a->pttOn(); },
+                                            rigUnkeyed);
         if (pskrPort > 0)
         {
             std::vector<FakePskReporter::Station> spotters;

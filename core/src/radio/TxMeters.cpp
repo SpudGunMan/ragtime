@@ -1,8 +1,11 @@
 #include "ragtime/radio/TxMeters.h"
+#include "ragtime/Translate.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 namespace ragtime
 {
@@ -48,6 +51,7 @@ void TxMeters::transmitting(bool on, uint64_t nowMs)
         current_.startMs = nowMs;
         alcSum_ = wattsSum_ = powerSum_ = 0;
         alcCount_ = wattsCount_ = powerCount_ = 0;
+        rfPeak_ = 0;
         alcReadings_.clear();
     }
     else
@@ -72,6 +76,18 @@ void TxMeters::transmitting(bool on, uint64_t nowMs)
             if (step < 0 && current_.alcCounted >= STEP_READINGS) current_.alcStepDb = step;
             if (step > 0 && current_.alcCounted >= UP_READINGS) current_.alcStepDb = step;
             current_.tooShortToRaise = step > 0 && current_.alcCounted < UP_READINGS;
+        }
+        // Whether the rig went on the air at all, and with anything.
+        Burst& b = current_;
+        const bool alcSeen = b.alcPeak && *b.alcPeak >= NOTHING;
+        const bool rfSeen = rfPeak_ >= NOTHING;
+        b.notKeyed = b.pttReadings >= NOT_KEYED_READINGS && b.pttOnReadings == 0 && !alcSeen && !rfSeen;
+        b.silent = !b.notKeyed && nowMs >= b.startMs + SILENT_MS && b.alcReadings >= SILENT_READINGS
+                   && wattsCount_ + powerCount_ >= SILENT_READINGS && !alcSeen && !rfSeen;
+        if (b.notKeyed || b.silent)
+        {
+            b.alcStepDb = 0;
+            b.tooShortToRaise = false;
         }
         if (current_.readings > 0)
         {
@@ -103,6 +119,14 @@ void TxMeters::reading(const MeterReading& reading, uint64_t nowMs)
         latest_.swr = *reading.swr;
         current_.swrPeak = std::max(*reading.swr, current_.swrPeak.value_or(*reading.swr));
     }
+    if (reading.ptt)
+    {
+        latest_.ptt = *reading.ptt;
+        current_.pttReadings++;
+        if (*reading.ptt) current_.pttOnReadings++;
+    }
+    if (reading.watts) rfPeak_ = std::max(rfPeak_, *reading.watts);
+    if (reading.power) rfPeak_ = std::max(rfPeak_, *reading.power);
     if (reading.watts)
     {
         latest_.watts = *reading.watts;
@@ -186,6 +210,25 @@ std::string readingText(const MeterReading& reading)
     else if (reading.power)
         join(text, percent(*reading.power) + " power");
     return text;
+}
+
+std::string burstProblem(const TxMeters::Burst& burst)
+{
+    if (burst.notKeyed)
+        return tr("data2g-host keyed, but the rig said it wasn't transmitting: check how data2g-host keys the rig "
+                  "(its rigctld, its PTT)");
+    if (burst.silent)
+        return tr("The rig transmitted with no ALC and no power out: is data2g-host's audio reaching the rig?");
+    return std::string();
+}
+
+std::string burstProblemNote(const TxMeters::Burst& burst)
+{
+    if (burst.notKeyed)
+        return "the rig said it wasn't transmitting (PTT off in " + std::to_string(burst.pttReadings)
+               + " readings): is data2g-host keying it?";
+    if (burst.silent) return "no ALC and no power out the whole burst: is data2g-host's audio reaching the rig?";
+    return std::string();
 }
 
 std::string burstText(const TxMeters::Burst& burst, const std::string& between)

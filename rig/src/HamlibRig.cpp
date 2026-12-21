@@ -8,6 +8,7 @@
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -237,6 +238,7 @@ struct Meter
     std::optional<double> radio::MeterReading::*field = nullptr;
     uint64_t HamlibRig::Status::*count = nullptr;
     int failures = 0;
+    bool ptt = false;   // not a level: the rig's own PTT, rig_get_ptt
 };
 
 // The meters this rig says it reports: ALC, SWR, and RF power in watts
@@ -338,6 +340,20 @@ std::vector<Meter> metersOf(RIG* rig)
         add(RIG_LEVEL_RFPOWER_METER_WATTS, &radio::MeterReading::watts, &Status::powerReadings);
     else
         add(RIG_LEVEL_RFPOWER_METER, &radio::MeterReading::power, &Status::powerReadings);
+    // Whether the rig says it is transmitting, where it can be asked over
+    // CAT: with PTT by the rig, and a backend that reads it. Otherwise
+    // Hamlib answers with the PTT it set itself, or a serial line's, which
+    // says nothing of a data2g-host keying by VOX.
+    char ptt[32] = "";
+    if (rig->caps->get_ptt != nullptr &&
+        rig_get_conf2(rig, rig_token_lookup(rig, "ptt_type"), ptt, (int)sizeof ptt) == RIG_OK &&
+        (std::strcmp(ptt, "RIG") == 0 || std::strcmp(ptt, "RIGMICDATA") == 0))
+    {
+        Meter m;
+        m.ptt = true;
+        m.count = &Status::pttReadings;
+        meters.push_back(m);
+    }
     return meters;
 }
 
@@ -1038,8 +1054,17 @@ void HamlibRig::run()
             nextMeterMs = now + METER_MS;
             value_t value;
             value.f = 0;
-            int r = rig_get_level(rig, RIG_VFO_CURR, meter.level, &value);
-            if (r == RIG_OK)
+            ptt_t ptt = RIG_PTT_OFF;
+            int r = meter.ptt ? rig_get_ptt(rig, RIG_VFO_CURR, &ptt) : rig_get_level(rig, RIG_VFO_CURR, meter.level, &value);
+            if (r == RIG_OK && meter.ptt)
+            {
+                meter.failures = 0;
+                std::lock_guard<std::mutex> lock(shared->mutex);
+                shared->status.meters.ptt = ptt != RIG_PTT_OFF;
+                shared->status.pttReadings++;
+                shared->status.meterReadings++;
+            }
+            else if (r == RIG_OK)
             {
                 meter.failures = 0;
                 {
