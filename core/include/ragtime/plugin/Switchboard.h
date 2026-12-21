@@ -109,9 +109,12 @@ public:
         std::function<bool(uint64_t nowMs)> windowFree;
         // The Hand channels this station has (8 or 40).
         std::function<int()> handChannels;
-        // HAND SEND for a plugin: "" when the host has it, else why not
+        // And of the WIDE ones (4 or 20), for a window heard that asks for them.
+        std::function<int()> wideHandChannels;
+        // HAND SEND for a plugin, WIDE when its window is: "" when the host has it, else why not
         // ("busy", "in_ragchew", "held", "host").
-        std::function<std::string(int ref, int tag, double delayS, int channel, uint64_t payload, uint64_t nowMs)>
+        std::function<std::string(int ref, int tag, double delayS, int channel, uint64_t payload, uint64_t nowMs,
+                                  bool wide)>
             raise;
         // A call from the 22-bit hash a Hand carries, if we have heard it.
         std::function<std::string(uint32_t hash)> findCall;
@@ -227,6 +230,7 @@ private:
         int ref = -1;               // the burst's Hand reference, -1 for none
         double delayS = 0.0;
         int channels = 0;
+        bool wide = false;
         uint64_t heardMs = 0;
         bool raised = false;
     };

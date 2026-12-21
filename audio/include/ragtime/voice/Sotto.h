@@ -36,12 +36,12 @@ namespace voice
 
 // sotto.h's figures, so callers need no sotto.h. Ragtime's voice is 16 kHz
 // both ways (sotto_encode16 and sotto_decode16, and their 1,200, 600 and
-// 400 kin); codec 1 is decoded at 8 kHz and doubled.
+// 400 kin).
 constexpr int SOTTO_RATE = 16000;
 constexpr int SOTTO_SAMPLES = 320;      // 20 ms at 16 kHz, one 2,400 frame
 constexpr int SOTTO_FRAME_BYTES = 6;
 // The 16 kHz decoder's sound comes this many frames behind
-// (SOTTO_DEC16_DELAY_FRAMES); the 8 kHz one's, one.
+// (SOTTO_DEC16_DELAY_FRAMES).
 constexpr int SOTTO_DEC16_DELAY = 5;
 using SottoFrame = std::array<uint8_t, SOTTO_FRAME_BYTES>;
 
@@ -96,9 +96,7 @@ private:
 // Turns a clip's frames back into 16 kHz speech, frameSamples() a frame,
 // delay() frames behind: the first calls give silence, and flush() gives
 // what it still holds. A codec 2 clip goes through sotto_decode16, with
-// its hiss band, 5 frames behind; a codec 1 clip through the 8 kHz
-// sotto_decode (sotto_decode16 would read its unvoiced frames' pitch as
-// hiss), doubled to 16 kHz, one frame behind. The slower codecs' decoders
+// its hiss band, 5 frames behind. The slower codecs' decoders
 // play a frame once they have the two after it, and the hiss band's layer
 // adds 100 ms: sotto 1200 and 600 come four frames behind, 400 three.
 // A lost frame (good false) is covered as sotto covers one on 2 m:
@@ -130,7 +128,6 @@ public:
 
 private:
     friend class Sotto;
-    struct Doubler;
     SottoDecoder(const SottoApi* api, uint8_t codec);
     void create();
     void destroy();
@@ -143,7 +140,6 @@ private:
     int delay_ = 1;
     size_t frameSamples_ = SOTTO_SAMPLES;
     void* state_ = nullptr;
-    std::unique_ptr<Doubler> doubler_;  // codec 1: 8 kHz to 16 kHz
     std::vector<int16_t> fifo_;         // sound at 16 kHz not yet given
     bool drained_ = false;              // sotto's own flush has given all it had
     int held_ = 0;                      // frames fed whose sound hasn't come out

@@ -85,7 +85,6 @@
 #include "Spelling.h"
 #include "StationList.h"
 #include "Theme.h"
-#include "Thresholds.h"
 #include "ToggleSwitch.h"
 #include "TxLamp.h"
 #include "WatchDialog.h"
@@ -595,7 +594,7 @@ void MainFrame::buildMenus()
                     _("Broadcasts your check-in (callsign, locator and whether you take sessions) and calls the "
                     "roll: every Ragtime that hears it checks in back by Hand"));
     station->Append(ID_QSY, _("Change &frequency (QSY)..."),
-                    _("Tunes the rig to another frequency, telling the net where you went first"));
+                    _("Changes the rig's frequency, telling the net where you went first"));
     station->Append(ID_CLOSE_DOWN, _("Close &down (QRT)"),
                     _("Broadcasts a QRT: other stations show you as closing down until they hear you again"));
     station->AppendSeparator();
@@ -778,7 +777,9 @@ void MainFrame::buildMenus()
         wxAboutDialogInfo info;
         info.SetName("Ragtime");
         info.SetVersion(versionString());
-        info.SetDescription(_("A plain chat and file-transfer client for Data2G.\n"
+        info.SetDescription(_("A plain chat client for Data2G. With file transfers. And images. And voice messages. "
+                              "And plugins. Okay, well, maybe it's not that plain after all.\n"
+                              "Blame Jeff Baitis AG7EW.\n\n"
                               "Welcome to the D2G net. Sometimes we ragchew.\n\n"
                               "Ragtime talks to a data2g-host you run; it never starts one.\n\n"
                               "Spotting: data from PSK Reporter by Philip Gladstone. Live spots from "
@@ -1299,10 +1300,7 @@ void MainFrame::onHostEvents(const std::vector<Event>& events)
                     for (const auto& [channel, dB] : m.thresholds)
                     {
                         if (std::optional<gearbox::Path> path = gearbox::pathFromKey(channel))
-                        {
                             h.threshold[static_cast<int>(*path)] = dB;
-                            h.hasThresholds = true;
-                        }
                     }
                     modes.push_back(h);
                 }
@@ -3142,10 +3140,10 @@ bool MainFrame::dialPicked(uint64_t hz, std::optional<bool> narrow, const std::s
         broadcast::qsyWhere(hz, goNarrow ? protocol::Status::Width::Narrow : protocol::Status::Width::Wide);
     wxRichMessageDialog ask(this,
                             utf8(subst(tr("Tell the net you're moving to {0}?\n\nThe QSY goes on this frequency, "
-                                          "where they hear you now, and the rig tunes once it has gone."),
+                                          "where they hear you now, and the rig changes frequency once it has gone."),
                                        {where})),
                             _("Change frequency (QSY)"), wxYES_NO | wxCANCEL | wxICON_QUESTION);
-    ask.SetYesNoCancelLabels(_("Send QSY, then tune"), _("Just tune"), _("Cancel"));
+    ask.SetYesNoCancelLabels(_("Send QSY, then change frequency"), _("Just change frequency"), _("Cancel"));
     ask.ShowCheckBox(_("Don't ask again (Settings > Station turns it back on)"));
     const int answer = ask.ShowModal();
     if (answer == wxID_CANCEL) return false;
@@ -3168,7 +3166,7 @@ void MainFrame::followQsy(const std::string& call, uint64_t hz, protocol::Status
                                        : width == protocol::Status::Width::Wide ? std::optional<bool>(false)
                                                                                  : std::nullopt;
     wxRichMessageDialog ask(this,
-                            utf8(subst(tr("Follow {0} to {1}?\n\nThis tunes your rig there."),
+                            utf8(subst(tr("Follow {0} to {1}?\n\nThis changes your rig's frequency."),
                                        {call, broadcast::qsyWhere(hz, width)})),
                             _("Follow a QSY"), wxOK | wxCANCEL | wxCANCEL_DEFAULT | wxICON_QUESTION);
     ask.SetOKCancelLabels(_("Follow"), _("Cancel"));
@@ -3202,12 +3200,12 @@ void MainFrame::changeFrequency()
     auto* announce = new wxCheckBox(&dialog, wxID_ANY, _("Send a QSY first, so the net knows where you went"));
     announce->SetValue(why.empty());
     announce->Enable(why.empty());
-    announce->SetToolTip(why.empty() ? _("The QSY goes on this frequency, where the net hears you now; the rig tunes "
-                                         "once it has gone, or after a minute")
+    announce->SetToolTip(why.empty() ? _("The QSY goes on this frequency, where the net hears you now; the rig "
+                                         "changes frequency once it has gone, or after a minute")
                                      : utf8(subst(tr("No QSY can go now: {0}"), {why})));
     top->Add(announce, 0, wxALL, 10);
     wxSizer* buttons = dialog.CreateStdDialogButtonSizer(wxOK | wxCANCEL);
-    if (auto* ok = dynamic_cast<wxButton*>(dialog.FindWindow(wxID_OK))) ok->SetLabel(_("Tune"));
+    if (auto* ok = dynamic_cast<wxButton*>(dialog.FindWindow(wxID_OK))) ok->SetLabel(_("Change frequency"));
     top->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
     dialog.SetSizerAndFit(top);
     dialog.CentreOnParent();
@@ -3233,7 +3231,7 @@ void MainFrame::changeFrequency()
             qsyTo(*hz, narrow, "qsy", announce->IsEnabled() && announce->GetValue());
             return;
         }
-        wxMessageBox(wxString::Format(_("\"%s\" isn't a frequency Ragtime can tune to. Type it in MHz, such as 7.066, or "
+        wxMessageBox(wxString::Format(_("\"%s\" isn't a frequency Ragtime can read. Type it in MHz, such as 7.066, or "
                                         "say kHz or Hz, such as 7066 kHz."),
                                       frequency->GetValue()),
                      _("Change frequency (QSY)"), wxOK | wxICON_WARNING, &dialog);
@@ -3257,15 +3255,15 @@ void MainFrame::qsyTo(uint64_t hz, std::optional<bool> narrow, const std::string
         if (burst != 0)
         {
             qsy_ = PendingQsy{hz, narrow, how, burst, now + QSY_WAIT_MS};
-            host_->recorder().note("QSY to " + std::to_string(hz) + " Hz: tuning once it has gone", now);
+            host_->recorder().note("QSY to " + std::to_string(hz) + " Hz: changing frequency once it has gone", now);
             host_->flush();
-            note_ = subst(tr("Sending QSY to {0}; the rig tunes once it has gone"), {radio::formatMHz(hz)});
+            note_ = subst(tr("Sending QSY to {0}; the rig changes frequency once it has gone"), {radio::formatMHz(hz)});
             tabs_->SetSelection(TAB_BROADCAST);
             refreshMessages();
             showStatus();
             return;
         }
-        note_ = tr("The QSY couldn't be sent; tuned without it");
+        note_ = tr("The QSY couldn't be sent; changed frequency without it");
     }
     tuneRig(hz, how);
     if (narrow)
@@ -3288,8 +3286,8 @@ void MainFrame::finishQsy(const std::string& why)
                                HostConnection::nowMs());
         setNarrow(*q.narrow);
     }
-    note_ = why.empty() ? subst(tr("QSY sent; tuned to {0}"), {radio::formatMHz(q.hz)})
-                        : subst(tr("Tuned to {0}; {1}"), {radio::formatMHz(q.hz), why});
+    note_ = why.empty() ? subst(tr("QSY sent; now on {0}"), {radio::formatMHz(q.hz)})
+                        : subst(tr("Now on {0}; {1}"), {radio::formatMHz(q.hz), why});
     showStatus();
 }
 
@@ -4774,11 +4772,6 @@ void MainFrame::saveBroadcastState()
 
 void MainFrame::loadGearshift()
 {
-    wxArrayString sources;
-    wxString errors;
-    gearbox::SubmodeTable table = loadAllThresholds(sources, errors);
-    if (!errors.empty()) wxLogWarning("Gearshift: %s", errors);
-    gearshift_.setTable(std::move(table));
     ::loadGearshift(gearshift_);
     showGear();
 }
@@ -5277,7 +5270,7 @@ bool MainFrame::deskAction(const std::string& name, const std::string& value, ui
         if (hz < 100000 || hz > 500000000) throw std::invalid_argument("qsy takes the dial in Hz, as 7110000");
         if (!rig_->canTune())
         {
-            error = "Ragtime can't tune the rig now";
+            error = "Ragtime can't change the rig's frequency now";
             return false;
         }
         // Announced as a pick on the dial would be (QRT and QSY): with
@@ -5784,10 +5777,10 @@ void MainFrame::showDial()
     if (held_) text = tr("Receive only") + std::string(DOT) + text;
     std::string tip = rig_->describe();
     if (tuning)
-        tip += "\n" + subst(bar_->tx->isOn() ? tr("Tuning to {0} once this burst ends") : tr("Tuning to {0}"),
+        tip += "\n" + subst(bar_->tx->isOn() ? tr("Changing to {0} once this burst ends") : tr("Changing to {0}"),
                             {radio::formatMHz(*tuning)});
     else if (qsy_)
-        tip += "\n" + subst(tr("QSY to {0} going out first; the rig tunes once it has gone"), {radio::formatMHz(qsy_->hz)});
+        tip += "\n" + subst(tr("QSY to {0} going out first; the rig changes frequency once it has gone"), {radio::formatMHz(qsy_->hz)});
     if (const std::string problem = rig_->tuneProblem(); !problem.empty()) tip += "\n" + problem;
     if (held_)
         tip += "\n\n" + subst(tr("Receive only: {0}"), {heldWhy_});
@@ -5804,7 +5797,7 @@ void MainFrame::tuneRig(uint64_t hz, const std::string& how)
     // holds it until the burst ends.
     rig_->tune(hz);
     if (dialMenu_) dialMenu_->expect(hz);
-    host_->recorder().note("rig tune " + std::to_string(hz) + " Hz (" + how + ")", HostConnection::nowMs());
+    host_->recorder().note("rig frequency " + std::to_string(hz) + " Hz (" + how + ")", HostConnection::nowMs());
     showDial();
 }
 
@@ -6254,13 +6247,14 @@ void MainFrame::setupPlugins()
                && !chat_.rollUnderWay() && !seals_.handRoundOpen(now);
     };
     h.air.handChannels = [this]() { return link_.handChannels(); };
-    h.air.raise = [this](int ref, int tag, double delayS, int channel, uint64_t payload,
-                         uint64_t now) -> std::string {
+    h.air.wideHandChannels = [this]() { return link_.wideHandChannels(); };
+    h.air.raise = [this](int ref, int tag, double delayS, int channel, uint64_t payload, uint64_t now,
+                         bool wide) -> std::string {
         // As a roll call's answer: none from a ragchew, one at a time.
         if (link_.sessionState() != link::HostLink::SessionState::None) return "in_ragchew";
         if (paused_ || held_ || (rig_ && rig_->swrTripped())) return "held";
         if (chat_.handWaiting() || seals_.handWaiting()) return "busy";
-        if (!link_.handSend(ref, tag, delayS, channel, payload, now)) return "host";
+        if (!link_.handSend(ref, tag, delayS, channel, payload, now, wide)) return "host";
         host_->flush();
         return "";
     };

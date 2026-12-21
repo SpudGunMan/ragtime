@@ -1,7 +1,7 @@
 #!/bin/bash -e
 #
 # Cross-compiles Ragtime for 64-bit Windows and zips it as
-# dist/Ragtime-<version>-beta-<hash>-windows-x86_64.zip: ragtime.exe (one
+# dist/Ragtime-<version>-<hash>-windows-x86_64.zip: ragtime.exe (one
 # file, with wxWidgets, Hamlib, the picture codecs and the C++ runtime
 # linked in), sotto.dll for voice, README.txt,
 # LICENSE.txt and the libraries' licences in licences/. There is no

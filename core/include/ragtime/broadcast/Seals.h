@@ -92,6 +92,7 @@
 #include "ragtime/broadcast/BroadcastParts.h"
 #include "ragtime/gearbox/Gearbox.h"
 #include "ragtime/link/HostLink.h"
+#include "ragtime/protocol/Hands.h"
 #include "ragtime/protocol/Records.h"
 
 namespace ragtime
@@ -839,8 +840,8 @@ private:
         uint16_t seal = 0;
     };
     std::optional<OurHand> ourHand_;
-    void answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs,
-                         bool wide = false);
+    void answerSealRound(const std::string& call, uint16_t seal, double delayS,
+                         std::optional<protocol::HandWindowChannels> window, uint64_t nowMs);
     // Our seal's second round by Hand call, when the net and our host
     // take one: false to send its copy instead.
     bool callRound(const OurSeal& seal, uint64_t nowMs);

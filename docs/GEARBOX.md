@@ -105,7 +105,7 @@ bar keeps only the `500 Hz` switch. FSK, PSK and the rest show only in the popup
 
 ## Another station's gear
 
-From a data2g-host with Data2G PR #455, each line, ping and roll call
+Each line, ping and roll call
 heard in the Broadcast tab shows on the right the gear it came in, by
 its short name, as our own lines show the gear they went in
 (DATA2G.md, "The mode heard"). A station's gear is a blue link: a click
@@ -114,8 +114,8 @@ goes off, and the choice holds until another gear is picked;
 `MainFrame::adoptGear`, Jeff 2026-12-07). The width chips widen to take
 it if they must; with the 500 Hz switch on, a wider mode isn't taken,
 and the status bar says why. Lines from before Ragtime last closed keep
-their gear in grey, with no link. From an older host, heard lines show
-no gear.
+their gear in grey, with no link. From a modem that doesn't tell the
+mode (Ion HF, Mercury), heard lines show no gear.
 
 ## How the gears are chosen
 
@@ -168,8 +168,7 @@ mode whose name is taken moves up one letter until it finds a free one,
 so the harder mode is the one that moves and its name never promises more
 than it does. A mode that would move past Z, or has no Calm figure or no
 speed yet, has no short name and shows its Data2G name. Names are worked
-out over every mode Ragtime knows of, not just those the host offers, so
-they don't change with the host's list.
+out over every mode the host lists.
 
 On the Submode Map, 12 of the 45 modes move, most by one letter; the
 farthest is `n10-qpsk-r1/3`, `F2C` to `I2C`. The 2.4 kHz gears read:
@@ -184,9 +183,8 @@ farthest is `n10-qpsk-r1/3`, `F2C` to `I2C`. The 2.4 kHz gears read:
 The letters always follow the Calm path, so on a fading path a gear can
 read a lower letter than the one below it (`H2C` then `G3C`).
 
-Speeds from the host's `MODES` win, so the digits follow the host
-(the map's 32 bit/s may read `A29`), and a newer Data2G's thresholds can
-move a letter by one. If Andrew's `MODES` ever reports these names,
+Speeds and thresholds are the host's, so the digits follow it (the map's
+32 bit/s may read `A29`), and a newer Data2G can move a letter by one. If Andrew's `MODES` ever reports these names,
 Ragtime should take them from there.
 
 ## The figures
@@ -203,53 +201,27 @@ fading path.
 
 ## Where Ragtime gets the figures
 
-Nothing of Data2G's is built in (Jeff, 2026-10-22: "Nothing built in,
-find Data2G"). Ragtime reads the figures at run time, each source adding
-to or updating the one before:
+Nothing of Data2G's is built in (Jeff, 2026-10-22). The host's `MODES`
+list gives everything when Ragtime connects: the modes it offers, their
+widths, their airtimes and, in its `CHANNELS` and `THRESHOLD` lines
+(Data2G PR #186), the S/N each needs on each path, a `-` for a mode that
+never gets through there. The speed is the payload rate from the
+airtimes, each codeword past the first adding
+(time at most codewords − time at one) / (most codewords − 1) seconds
+for its bytes.
 
-1. **A Data2G checkout.** On launch Ragtime looks for data2g-host's own
-   `data2g/codes_data/mode_thresholds.json` under `$DATA2G_HOME`, then
-   under `Data2G` or `data2g` in the home folder or in its `src`, `git`,
-   `code`, `projects`, `Projects`, `repos` or `dev` folder. Data2G is run
-   from a clone (`uv sync`), so every operator running data2g-host has
-   this file. Its form is `{"channels": ["awgn", "mpg", "mpp", "mpd"],
-   "modes": {name: [dB, ...]}}`, 99 for a threshold never reached. It has
-   no widths or speeds; those come from `MODES`.
-2. **A thresholds file** picked with **Load thresholds...** in the popup
-   (remembered as `/Gearshift/ThresholdsFile`), or else
-   `submode_thresholds.json` in Ragtime's data folder
-   (`~/.local/share/ragtime` on Linux, or `$XDG_DATA_HOME/ragtime`;
-   `%APPDATA%\Ragtime` on Windows). Either form works: Data2G's
-   own, or the Submode Map's JSON as `tools/gearbox/gearbox_ladder.py`
-   reads it (`{name: {"hz", "mod", "rate", "bps", "th": {"awgn", ...}}}`,
-   null for never), which carries widths and speeds, so it gives gears
-   before the host connects.
-3. **The host's `MODES` list.** Gears use only the modes the host offers.
-   Its width and speed win over the file's: the speed is the payload rate
-   from its airtimes, each codeword past the first adding
-   (time at most codewords − time at one) / (most codewords − 1) seconds
-   for its bytes. Thresholds in `MODES` (Data2G PR #186: `CHANNELS`,
-   then a `THRESHOLD` line per mode) win too, a `-` there taking away a
-   file's threshold. With them the popup names data2g-host as the source
-   and hides **Load thresholds...**, so no file is needed.
+Until the host is connected there are no gears, and the popup says so. A
+modem that gives no thresholds (Mercury, Ion HF) has none either: Ragtime
+sends in the mode the modem is set to.
 
-With no thresholds found, the popup says where Ragtime looked. With
-Data2G's file but no host yet, it says the gears appear once data2g-host
-is connected.
-
-The figures move as Data2G improves. Data2G's own file at `674c268`
-(2026-10-22) differs from the Submode Map by up to a dB or so, enough to
-change some ladders (with the map's speeds): on a Calm path at 500 Hz and
-wider, `n4-qpsk-r1/3` and `n4-qpsk-r2/3` become gears 2 and 3, and on a
-Good path at 1.2 kHz and wider the ladder starts at `polar-k96-f8`, with
-`polar-k192-f8` in place of `polar-k96-f4`, one gear fewer.
-Reading the operator's own file keeps the gears in step with the host they
-run. The tables below are the Submode Map's.
+The figures move as Data2G improves, and the gears with them. The tables
+below are the Submode Map's, as an example; `tools/gearbox/gearbox_ladder.py`
+works them out from its JSON.
 
 ## In the code
 
-- `core/include/ragtime/gearbox/Submodes.h`: `SubmodeTable` (both file
-  forms, `setFacts` and `setThreshold` for `MODES`),
+- `core/include/ragtime/gearbox/Submodes.h`: `SubmodeTable`
+  (`setFacts` and `setThreshold`, from `MODES`),
   `payloadBitsPerSecond`, paths, modulations and their colours.
 - `core/include/ragtime/gearbox/Gearbox.h`: `bestModes`, `gearLadder`
   (the same ladders as `gearbox_ladder.py`, checked on all 16 gearboxes),
@@ -264,8 +236,7 @@ run. The tables below are the Submode Map's.
   (`chosenMode()`, a `Gear` numbered 0 when off the ladder).
 - `app/src/GearshiftDialog.*`: the popup, opened by the Gear button
   (`GearshiftIcon.*` draws its speedometer and name as one picture) and Settings > Gearshift
-  (Ctrl+G). `ToggleSwitch.*` is the 500 Hz switch. `app/src/Thresholds.*`:
-  finding and reading the file. `Gearshift::shortName` names a mode for
+  (Ctrl+G). `ToggleSwitch.*` is the 500 Hz switch. `Gearshift::shortName` names a mode for
   the status bar and message tooltips.
 - `tests/GearboxTest.cpp` uses made-up placeholder figures, never
   Data2G's.

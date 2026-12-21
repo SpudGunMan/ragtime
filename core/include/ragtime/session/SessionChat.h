@@ -289,7 +289,7 @@ public:
         std::string callsign;
         std::string locator;
         bool acceptsSessions = true;
-        std::string software;       // "Ragtime 0.1.0"
+        std::string software;       // "Ragtime 1.0.0"
         uint8_t takes = protocol::TAKES_ALL_V0;
         std::vector<uint16_t> apps;     // the plugins running here, for the Hello
     };

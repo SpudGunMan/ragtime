@@ -4,7 +4,7 @@ Ragtime sends pictures of two kinds: JPEG 2000 (docs/PROTOCOL.md,
 "Pictures") and the Cool-chic streams this page specifies, built on
 Orange's Cool-chic 5.0.1 and decoded and encoded by Ragtime's own C++
 port (`image/src/coolchic/`). A Cool-chic picture goes as a file of kind
-`0x02`. `tools/codecs/README.md` holds the tests that led to it.
+`0x02`.
 
 ## Why
 

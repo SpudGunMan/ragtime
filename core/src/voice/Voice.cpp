@@ -77,14 +77,13 @@ constexpr int VLR_RUN_SHIFT = 9;
 constexpr uint64_t VLR600_SILENT_RESIDUAL = 12;
 constexpr uint64_t VLR400_SILENT_RESIDUAL = 17;
 
-// Every codec: number, bit/s, frame ms, coded rate, layout, lookahead,
+// Every codec: number, bit/s, frame ms, layout, lookahead,
 // lost frames before quiet, name.
 const Codec CODECS[] = {
-    {CODEC_SOTTO_V36, 2400, 20, 8000, Layout::Frame20, 1, 3, "sotto v3.6"},
-    {CODEC_SOTTO_V38, 2400, 20, 16000, Layout::Frame20, 1, 3, "sotto 2400"},
-    {CODEC_SOTTO_1200, 1200, 40, 16000, Layout::Lr, 2, 2, "sotto 1200"},
-    {CODEC_SOTTO_600, 600, 80, 16000, Layout::Vlr, 2, 1, "sotto 600"},
-    {CODEC_SOTTO_400, 400, 120, 16000, Layout::Vlr, 2, 1, "sotto 400"},
+    {CODEC_SOTTO_V38, 2400, 20, Layout::Frame20, 1, 3, "sotto 2400"},
+    {CODEC_SOTTO_1200, 1200, 40, Layout::Lr, 2, 2, "sotto 1200"},
+    {CODEC_SOTTO_600, 600, 80, Layout::Vlr, 2, 1, "sotto 600"},
+    {CODEC_SOTTO_400, 400, 120, Layout::Vlr, 2, 1, "sotto 400"},
 };
 
 uint64_t vlrSilentResidual(uint8_t codec)

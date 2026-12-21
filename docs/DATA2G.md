@@ -90,7 +90,7 @@ Python host needs only numpy and scipy; torch is for training.
 | `TXPOWER [dB]` | `TXPOWER -1.2` / `OK` / `WRONG` | PR #122, with `DATA2G ON` (else `WRONG`). Bare: the output volume. With `dB`, -60 to 0 (to 20 before Data2G c1a9f15; above 0 only clips): sets it (0 puts a burst's peak at full scale). Not reset when the client goes |
 | `CLEANTXBUFFER [n]` | `CLEANTXBUFFER OK a b c` / `LATE` / `BUFFEREMPTY` / `FAILED` | Then `CLEANTXBUFFER SETTLED a b c [UNKNOWN]` (PROTOCOL.md, "Cuts") |
 | `SN` | `SN snr` | The session partner's last burst, pilot S/N in 2500 Hz. `WRONG` before one |
-| `VERSION` | `VERSION Data2G x.y.z` | No `OK` after it. `HostLink` asks once `DATA2G ON` is taken (`hostVersion`): Hand calls and WIDE Hands came in 1.0.0-beta4 (`link::versionTakesCalls`), and no other command says a host has them |
+| `VERSION` | `VERSION Data2G x.y.z` | No `OK` after it. `HostLink` asks once `DATA2G ON` is taken (`hostVersion`): Hand calls and WIDE Hands came in 1.0.0-beta4 (`link::versionTakesCalls`), and no other command says a host has them. A Data2G older than that can't hear 1.0's bursts, nor be heard by a 1.0 host (the HF format changed), so Ragtime says in the Broadcast tab that it needs updating (`HostTooOld`) |
 | `BCAST OPEN D2G FROM call` | `BCAST PORT n` | A KISS port for the group, each burst naming the sender. Only data2g-host has groups: another modem on the same ports answers `WRONG` (below) |
 | `BCAST MODE n mode` | `OK` / `WRONG` | The port's transmit mode (below) |
 | `MODES` | `MODE ...` lines, then `OK` | `MODE name width-Hz bytes-per-codeword max-codewords seconds-at-1 seconds-at-max`, narrowest first. Since PR #186, `CHANNELS awgn mpg mpp mpd` and one `THRESHOLD name dB...` per mode (same order, `-` for never reached) follow before `OK` |
@@ -150,9 +150,7 @@ a client ignores a word or a key it doesn't know. `Data2GLink`'s
 `HEARD`, `LOST`, `DROPPED` or `MISSED` changes nothing it reads, and an
 unknown word (or `BCAST SOFT ...`) is Other. The bench's
 `--status-keys` puts keys on its lines, and `--newer PCT` plays NEWER.
-Only NEWER's `ver` is sent so far: Data2G keeps keys off `HEARD` until
-a Ragtime release that reads its S/N as the last positional word is
-out, which 0.6.0-beta is.
+Only NEWER's `ver` is sent so far.
 
 When our command connection closes, the host closes our ports, puts
 port 0 back to its defaults, ends a session gracefully and stops
@@ -168,7 +166,7 @@ At 13807c6 `MODES` lists 50 modes at `--kiss-bw 2400` (22 at 500): 200 Hz
 `BCAST MODE` takes. The `ack-*` modes carry 4 bytes a codeword and are
 for session acknowledgements. Since PR #186 `MODES` carries the S/N
 thresholds of `data2g/codes_data/mode_thresholds.json` (GEARBOX.md);
-an older host doesn't, and the gearshift falls back on the file.
+the gearshift's gears come from them.
 
 ## A broadcast burst
 
@@ -276,7 +274,7 @@ instead of every band's preamble and every FSK grid. FM has none.
   each slot with probability (P + 1)/256: P is 63 by default (25%), the
   slot at least 1 s. A client may set P (KISS command 2) and lengthen the
   slot (KISS command 3, in 10 ms units). P is the host's, for every
-  client. Ragtime 0.1 sets neither; PR #64 sends P = 191 (75% a slot).
+  client. Ragtime sends P = 191 (75% a slot).
 - The hold follows a burst being received, from its preamble on. The
   `BUSY` the host reports is that, held only while the burst's pilots
   check out or energy is 3 dB over the noise floor.

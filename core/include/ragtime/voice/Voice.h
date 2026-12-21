@@ -91,22 +91,19 @@ Frame makeFrame(Voicing voicing, int pitchCode, int energyCode, uint64_t shape);
 //-------------------------------------------------------------------------
 
 // The .sot codec numbers (the header's codec byte; docs/PROTOCOL.md,
-// "Voice"). Codec 1 is sotto v3.6 (Jeff, 2026-10-31): its frame, its
+// "Voice"). Codec 2 is sotto v3.8 (Jeff, 2026-11-02): a 48-bit frame, its
 // codebook (shape 9-9-8-8, 8-bit values), its energy from the spectral
-// envelope, its postfilter and its concealment, frozen as text table 0 is:
-// 8 kHz speech. Codec 2 is sotto v3.8 (Jeff, 2026-11-02): the same 48-bit
-// frame and codebook, coded from 16 kHz speech, with a 4-8 kHz hiss band
-// riding in the pitch field of all-unvoiced frames (which carry no pitch)
-// and one bit of a speaker-shape side channel. An 8 kHz decoder plays
-// codec 2 as codec 1 without the band; the 16 kHz decoder must not be given
-// codec 1, whose unvoiced frames' pitch fields would read as loud hiss.
+// envelope, its postfilter and its concealment, frozen as text table 0 is.
+// It codes 16 kHz speech, with a 4-8 kHz hiss band riding in the pitch
+// field of all-unvoiced frames (which carry no pitch) and one bit of a
+// speaker-shape side channel. Number 1 was sotto v3.6, which no release
+// sent: retired, never to be used again.
 // Codecs 3, 4 and 5 are sotto 1200, 600 and 400 with v3.8's hiss band
 // (Jeff, 2026-11-07): v3.7's core codes 0-4 kHz from 16 kHz speech, and
 // the band rides in the pitch fields that carry no pitch, as at codec 2.
 // An 8 kHz sotto 1200, 600 or 400 decoder plays them without the band; a
 // stream without the band would read as a wrong one. A later sotto that changes the
 // bits is a new number; a receiver plays only numbers it knows.
-constexpr uint8_t CODEC_SOTTO_V36 = 1;
 constexpr uint8_t CODEC_SOTTO_V38 = 2;
 constexpr uint8_t CODEC_SOTTO_1200 = 3;
 constexpr uint8_t CODEC_SOTTO_600 = 4;
@@ -127,7 +124,6 @@ struct Codec
     uint8_t number = 0;
     int bitsPerSecond = 0;
     int frameMs = 0;            // speech a 6-byte frame holds
-    int codedRate = 0;          // the sample rate sotto codes: 16000, or 8000 for codec 1
     Layout layout = Layout::Frame20;
     // Frames the decoder must have beyond one to play it: 1 for 2,400
     // (a frame's sound comes once the next is in), 2 for the slower ones
@@ -179,11 +175,8 @@ Frame silentFrame(uint8_t codec);
 constexpr size_t HEADER_BYTES = 7;
 constexpr uint8_t MAGIC_0 = 'S';
 constexpr uint8_t MAGIC_1 = 'o';
-// sotto_format() of the libsotto Ragtime needs: v3.8, which codes codec 2
-// and plays both.
+// sotto_format() of the libsotto Ragtime needs: v3.8 (codec 2).
 constexpr const char* SOTTO_V38_FORMAT = "sotto v3.8, shape 9-9-8-8";
-// And of one that speaks only codec 1, refused (it has no 16 kHz coder).
-constexpr const char* SOTTO_V36_FORMAT = "sotto v3.6, shape 9-9-8-8";
 // Codecs a reader plays.
 inline bool knownCodec(uint8_t codec) { return codecOf(codec) != nullptr; }
 // No flags yet. A reader refuses a file with a flag it doesn't know, since
@@ -201,8 +194,7 @@ constexpr uint32_t MAX_CLIP_FRAMES = MAX_CLIP_SECONDS * FRAMES_PER_SECOND;
 constexpr uint32_t MAX_RUN = 0xFFFF;
 
 // The 2,400 codec a library sends, from its sotto_format(): CODEC_SOTTO_V38
-// for sotto v3.8 (which plays codec 1 too), 0 for any other, v3.6
-// included. Whether it does 1,200, 600 and 400 is in what it exports
+// for sotto v3.8, 0 for any other. Whether it does 1,200, 600 and 400 is in what it exports
 // (voice::SottoInfo).
 uint8_t codecOfFormat(const std::string& format);
 

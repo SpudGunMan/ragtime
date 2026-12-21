@@ -82,6 +82,19 @@ uint64_t packHand(const HandCheckIn& hand);
 // decode. A hashed call comes back with hash set and call empty.
 std::optional<HandCheckIn> unpackHand(uint64_t payload);
 
+// A Hand window's channels, as a Seal's round and an App record's window
+// give them in one byte (docs/PROTOCOL.md, "Channels in a byte"): 1 to 40
+// are the first so many Hand channels, 41 to 60 the first so many less 40
+// of the WIDE ones, as in a Data2G Hand call. None for 0 and for 61 up,
+// which no version uses yet: a window we can't answer.
+struct HandWindowChannels
+{
+    int count = 0;
+    bool wide = false;
+};
+constexpr int HAND_BYTE_WIDE = 40;
+std::optional<HandWindowChannels> handWindowOf(uint8_t channels);
+
 // The channel a station answers a roll call in, of the first `channels`:
 // its call and the round's number, hashed, so each round shuffles who
 // shares a channel.

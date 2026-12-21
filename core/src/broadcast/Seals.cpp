@@ -2432,7 +2432,8 @@ void Seals::heardSeal(const std::string& call, const protocol::Record& record, u
         && std::llabs((long long)record.header.time - (long long)seconds(nowMs)) < (long long)SEAL_ROUND_FRESH_S)
     {
         heardHandWindow(seal->round->delayTenths, nowMs);
-        answerSealRound(call, seal->number, *seal->round, nowMs);
+        answerSealRound(call, seal->number, seal->round->delayTenths / 10.0, protocol::handWindowOf(seal->round->channels),
+                        nowMs);
     }
     version_++;
 }
@@ -2472,7 +2473,7 @@ void Seals::heardRequest(const std::string& from, const protocol::RepairRequest&
     if (found == stations_.end() || found->second.askAtMs == 0) return;
     // It speaks for us only if its asker's gear is no faster than ours:
     // else what it asks for comes again in a gear we may not copy. An S/N
-    // not given (0.1, or no figure) counts as the gear in use.
+    // not given counts as the gear in use.
     std::string ourGear = gearFor(snrOf(request.to, nowMs)).value_or(mode_);
     std::string theirGear = gearFor(request.snr).value_or(mode_);
     if (slower(ourGear, theirGear) != theirGear) return;
@@ -2620,14 +2621,16 @@ void Seals::ask(const std::string& call, Station& station, uint64_t nowMs)
     version_++;
 }
 
-void Seals::answerSealRound(const std::string& call, uint16_t seal, const protocol::SealHands& round, uint64_t nowMs,
-                            bool wide)
+void Seals::answerSealRound(const std::string& call, uint16_t seal, double delayS,
+                            std::optional<protocol::HandWindowChannels> window, uint64_t nowMs)
 {
+    if (!window) return;
+    bool wide = window->wide;
     // One Hand at a time, on the reference of the burst this came in, and
     // none from a station in a ragchew.
     if (!lastRef_ || ourHand_ || chat_.handWaiting() || callsign_.empty()) return;
     if (link_.sessionState() != link::HostLink::SessionState::None) return;
-    int width = std::min<int>(round.channels, wide ? link_.wideHandChannels() : link_.handChannels());
+    int width = std::min(window->count, wide ? link_.wideHandChannels() : link_.handChannels());
     if (width <= 0) return;
     auto found = stations_.find(call);
     if (found == stations_.end()) return;
@@ -2656,7 +2659,7 @@ void Seals::answerSealRound(const std::string& call, uint16_t seal, const protoc
         uint64_t payload = protocol::packRepairHand(hand);
         int channel = protocol::repairChannel(callsign_, seal, width);
         if (payload == 0 || !link_.handSend(lastRef_->id, protocol::repairTag(call, seal),
-                                            round.delayTenths / 10.0, channel, payload, nowMs, wide))
+                                            delayS, channel, payload, nowMs, wide))
             return;
         ourHand_ = OurHand{call, seal};
         // Asked for now: the request waiting for the window holds it back,
@@ -2740,10 +2743,7 @@ void Seals::heardSealCall(const Event& event, uint64_t nowMs)
     // here, in the window it opens, else by burst after it.
     armAsk(call, station, askSpreadMs(), nowMs);
     lastRef_ = event.handRef;
-    protocol::SealHands hands;
-    hands.delayTenths = (uint8_t)std::lround(std::min(c.delayS, 25.0) * 10.0);
-    hands.channels = (uint8_t)c.channels;
-    answerSealRound(call, number, hands, nowMs, c.wide);
+    answerSealRound(call, number, c.delayS, protocol::HandWindowChannels{c.channels, c.wide}, nowMs);
     version_++;
 }
 

@@ -39,7 +39,7 @@ namespace voice
 {
 
 // Voice's sound: 16 kHz, 16-bit, 320 samples a 20 ms frame (sotto v3.8's
-// sotto_decode16; codec 1 is decoded at 8 kHz and doubled).
+// sotto_decode16).
 constexpr int PLAY_RATE = 16000;
 constexpr int FRAME_SAMPLES = PLAY_RATE * FRAME_MS / 1000;
 // A codec's frame of sound: 320 samples at 2,400, up to 1,920 at 400.

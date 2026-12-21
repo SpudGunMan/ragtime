@@ -129,9 +129,9 @@ uploads go to. Its actions are Raggety's (`broadcast`, `session`, `call`,
 `leave`, `abort`, `pause`, `narrow`, `checkin`, the `gear` ones, the file
 ones and the uploads' sends), done as the window's own buttons do them
 but with no box asking: whoever acts is at the desk. A desktop has a rig,
-so it adds four: `qsy` (the dial in Hz, tuned as a hot frequency is,
+so it adds four: `qsy` (the dial in Hz, set as a hot frequency is,
 never while transmitting; with Settings > Station's QSY offer on, a QSY
-goes on the old frequency first and the rig tunes once it has gone, as
+goes on the old frequency first and the rig changes once it has gone, as
 PROTOCOL.md's "Status" has it), `atu-tune` (the rig's antenna tuner, as the
 Tune button by the Ear starts it), `auto-alc` (`true` or `false`, as the
 connection bar's box) and `clear-trip` (Settings > Clear the SWR trip,
@@ -309,10 +309,9 @@ gears a seal's repairs may use. It is fed as the desktop feeds it
 thresholds, the weakest station heard in 15 minutes, and the 500 Hz
 switch. A ragchew's speed is the modem's own affair.
 
-The gears exist only where the modem gives thresholds, Data2G 0.5.1 or
-later. With an older modem there are none, the button says so, and
-Ragtime sends in the mode the modem is set to. There is no thresholds
-file to load on the phone.
+The gears exist only where the modem gives thresholds, as Data2G does.
+With another modem there are none, the button says so, and Ragtime sends
+in the mode the modem is set to.
 
 Auto is on until the operator taps a gear; the choice, Auto and the path
 are kept. Until a station has been heard Auto has nothing to go by, and

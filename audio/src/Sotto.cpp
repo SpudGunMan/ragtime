@@ -38,15 +38,6 @@ namespace voice
 struct SottoApi
 {
     const char* (*format)() = nullptr;
-    void* (*encCreate)() = nullptr;
-    void (*encDestroy)(void*) = nullptr;
-    int (*encode)(void*, const short*, unsigned char*) = nullptr;
-    void (*encodeHalf)(void*, const short*) = nullptr;
-    int (*encFlush)(void*, unsigned char*) = nullptr;
-    void* (*decCreate)() = nullptr;
-    void (*decDestroy)(void*) = nullptr;
-    void (*decode)(void*, const unsigned char*, int, short*) = nullptr;
-    void (*decFlush)(void*, short*) = nullptr;
     // v3.8's 16 kHz coder.
     void* (*enc16Create)() = nullptr;
     void (*enc16Destroy)(void*) = nullptr;
@@ -194,8 +185,6 @@ int vlrRate(uint8_t codec)
     return codec == CODEC_SOTTO_400 ? 400 : 600;
 }
 
-// v3.7's 8 kHz decoder core gives a frame's sound 20 ms late (sotto.h).
-constexpr int CORE_DELAY_8K = 160;
 // The slower decoders' delay in superframes (sotto.h's
 // SOTTO_LR_DEC16_DELAY, sotto_vlr.h's SOTTO_VLR_DEC16_DELAY): their own
 // two, and the hiss band layer's 100 ms, rounded up.
@@ -308,12 +297,7 @@ bool Sotto::open(const std::string& file, std::string& why)
         return false;
     }
     auto api = std::make_unique<SottoApi>();
-    bool ok = bind(lib, "sotto_format", api->format) && bind(lib, "sotto_enc_create", api->encCreate)
-              && bind(lib, "sotto_enc_destroy", api->encDestroy) && bind(lib, "sotto_encode", api->encode)
-              && bind(lib, "sotto_encode_half", api->encodeHalf) && bind(lib, "sotto_enc_flush", api->encFlush)
-              && bind(lib, "sotto_dec_create", api->decCreate) && bind(lib, "sotto_dec_destroy", api->decDestroy)
-              && bind(lib, "sotto_decode", api->decode) && bind(lib, "sotto_dec_flush", api->decFlush)
-              && bind(lib, "sotto_enc16_create", api->enc16Create)
+    bool ok = bind(lib, "sotto_format", api->format) && bind(lib, "sotto_enc16_create", api->enc16Create)
               && bind(lib, "sotto_enc16_destroy", api->enc16Destroy) && bind(lib, "sotto_encode16", api->encode16)
               && bind(lib, "sotto_enc16_flush", api->enc16Flush) && bind(lib, "sotto_dec16_create", api->dec16Create)
               && bind(lib, "sotto_dec16_destroy", api->dec16Destroy) && bind(lib, "sotto_decode16", api->decode16)
@@ -374,7 +358,7 @@ bool Sotto::open(const std::string& file, std::string& why)
     info_.codec = codec;
     info_.path = file;
     info_.why.clear();
-    info_.plays = {CODEC_SOTTO_V36, CODEC_SOTTO_V38};
+    info_.plays = {CODEC_SOTTO_V38};
     info_.sends = {CODEC_SOTTO_V38};
     if (api->lr)
     {
@@ -519,34 +503,6 @@ void SottoEncoder::flush(std::vector<SottoFrame>& out)
 // SottoDecoder
 //-------------------------------------------------------------------------
 
-// Codec 1's 8 kHz sound doubled to 16 kHz.
-struct SottoDecoder::Doubler
-{
-    Resampler up{8000, SOTTO_RATE};
-    std::vector<float> in, out;
-
-    // The filter's delay (about 6 ms), taken off the front: give() makes
-    // it up with silence at the start, so the sound keeps time.
-    size_t skip = up.delayIn() * 2;
-
-    void push(const int16_t* samples, size_t count, std::vector<int16_t>& to)
-    {
-        in.resize(count);
-        for (size_t i = 0; i < count; i++) in[i] = samples[i] / 32768.0f;
-        out.clear();
-        up.process(in.data(), in.size(), out);
-        for (float v : out)
-        {
-            if (skip > 0)
-            {
-                skip--;
-                continue;
-            }
-            to.push_back((int16_t)std::lround(std::max(-1.0f, std::min(1.0f, v)) * 32767.0f));
-        }
-    }
-};
-
 SottoDecoder::SottoDecoder(const SottoApi* api, uint8_t codec) : api_(api), codec_(codec)
 {
     const Codec* c = codecOf(codec);
@@ -564,15 +520,10 @@ void SottoDecoder::create()
     held_ = 0;
     drained_ = false;
     fifo_.clear();
-    doubler_.reset();
     // How far behind sotto's own decoder is, at 16 kHz.
     size_t behind = 0;
     switch (codec_)
     {
-        case CODEC_SOTTO_V36:
-            state_ = api_->decCreate();
-            behind = 2 * CORE_DELAY_8K;
-            break;
         case CODEC_SOTTO_V38:
             state_ = api_->dec16Create();
             behind = (size_t)SOTTO_DEC16_DELAY * SOTTO_SAMPLES;
@@ -586,7 +537,6 @@ void SottoDecoder::create()
             behind = (size_t)vlrDec16Delay(codec_) * frameSamples_;
             break;
     }
-    if (codec_ == CODEC_SOTTO_V36) doubler_ = std::make_unique<Doubler>();
     // Whole frames behind: the part frame is silence ahead of the sound.
     delay_ = (int)((behind + frameSamples_ - 1) / frameSamples_);
     fifo_.assign((size_t)delay_ * frameSamples_ - behind, 0);
@@ -598,9 +548,6 @@ void SottoDecoder::destroy()
     {
         switch (codec_)
         {
-            case CODEC_SOTTO_V36:
-                api_->decDestroy(state_);
-                break;
             case CODEC_SOTTO_V38:
                 api_->dec16Destroy(state_);
                 break;
@@ -613,13 +560,11 @@ void SottoDecoder::destroy()
         }
     }
     state_ = nullptr;
-    doubler_.reset();
 }
 
 void SottoDecoder::take(const int16_t* raw, size_t count)
 {
-    if (doubler_) doubler_->push(raw, count, fifo_);
-    else fifo_.insert(fifo_.end(), raw, raw + count);
+    fifo_.insert(fifo_.end(), raw, raw + count);
 }
 
 void SottoDecoder::give(int16_t* samples)
@@ -637,10 +582,6 @@ void SottoDecoder::decode(const SottoFrame& frame, bool good, int16_t* samples)
     std::vector<int16_t> raw;
     switch (codec_)
     {
-        case CODEC_SOTTO_V36:
-            raw.resize(SOTTO_SAMPLES / 2);
-            api_->decode(state_, frame.data(), ok, reinterpret_cast<short*>(raw.data()));
-            break;
         case CODEC_SOTTO_V38:
             raw.resize(SOTTO_SAMPLES);
             api_->decode16(state_, frame.data(), ok, reinterpret_cast<short*>(raw.data()));
@@ -667,12 +608,6 @@ bool SottoDecoder::flush(int16_t* samples)
         std::vector<int16_t> raw;
         switch (codec_)
         {
-            case CODEC_SOTTO_V36:
-                // sotto_dec_flush gives its last 20 ms once.
-                raw.resize(SOTTO_SAMPLES / 2);
-                api_->decFlush(state_, reinterpret_cast<short*>(raw.data()));
-                drained_ = true;
-                break;
             case CODEC_SOTTO_V38:
                 raw.resize(SOTTO_SAMPLES);
                 if (api_->dec16Flush(state_, reinterpret_cast<short*>(raw.data())) <= 0) raw.clear();

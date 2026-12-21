@@ -15,7 +15,7 @@ seated at Ragtime sends, and every answer comes from the desk's snapshot.
   ragtimectl narrow on|off       500 Hz modes only
   ragtimectl clear-trip          clear the SWR trip (check the antenna first)
   ragtimectl tune                start the rig's antenna tuner
-  ragtimectl qsy 7.110           tune the rig, as the dial does
+  ragtimectl qsy 7.110           change frequency, as the dial does
   ragtimectl autoalc on|off      the Auto ALC box
   ragtimectl gear [list|auto|G2C|3]
   ragtimectl desk NAME [VALUE]   any desk action by name (docs/ANDROID.md)

@@ -5,12 +5,8 @@
 #include <cmath>
 #include <utility>
 
-#include "ragtime/json/Json.h"
-
 namespace ragtime::gearbox
 {
-
-namespace json = ragtime::json;
 
 const char* pathLabel(Path path)
 {
@@ -46,22 +42,9 @@ std::optional<Path> pathFromKey(const std::string& key)
     return std::nullopt;
 }
 
-Modulation modulationOf(const std::string& mapModulation, const std::string& modeName)
+Modulation modulationOf(const std::string& modeName)
 {
-    if (mapModulation.find("FSK") != std::string::npos)
-        return Modulation::Fsk;
-    if (mapModulation == "QPSK")
-        return Modulation::Qpsk;
-    if (mapModulation == "QAM16")
-        return Modulation::Qam16;
-    if (mapModulation == "QAM64")
-        return Modulation::Qam64;
-    if (mapModulation == "QAM256")
-        return Modulation::Qam256;
-    if (!mapModulation.empty() && mapModulation != "Specialty")
-        return Modulation::Other;
-
-    // By name: fsk16r25-r1/3, qpsk-r1/5, n4-16qam-r1/3, w48-64l-r2/3,
+    // fsk16r25-r1/3, qpsk-r1/5, n4-16qam-r1/3, w48-64l-r2/3,
     // n10-256l-r3/4, polar-k96-f4.
     auto has = [&modeName](const char* part) { return modeName.find(part) != std::string::npos; };
     if (modeName.compare(0, 6, "polar-") == 0)
@@ -132,182 +115,7 @@ bool nameBefore(const Submode& mode, const std::string& name)
     return mode.name < name;
 }
 
-// data2g-host's mode_thresholds.json marks a threshold never reached as 99.
-constexpr double NEVER_DB = 99.0;
-
-bool readThreshold(const json::Value& v, std::optional<double>& out)
-{
-    if (v.type == json::Value::Type::Null)
-    {
-        out.reset();
-        return true;
-    }
-    if (v.type != json::Value::Type::Number || !std::isfinite(v.number))
-        return false;
-    if (v.number >= NEVER_DB)
-        out.reset();
-    else
-        out = v.number;
-    return true;
-}
-
-// The Submode Map's form: {name: {"hz", "mod", "rate", "bps", "th": {...}}}.
-bool readMapForm(const json::Value& root, SubmodeTable& table, std::string& error)
-{
-    for (std::size_t i = 0; i < root.keys.size(); i++)
-    {
-        const std::string& name = root.keys[i];
-        const json::Value& entry = root.items[i];
-        if (name.empty())
-        {
-            error = "a mode with no name";
-            return false;
-        }
-        if (isArqControlMode(name))
-            continue;
-        if (entry.type != json::Value::Type::Object)
-        {
-            error = name + ": not an object";
-            return false;
-        }
-
-        const json::Value* hz = entry.member("hz");
-        const json::Value* bps = entry.member("bps");
-        if (!hz || hz->type != json::Value::Type::Number || !(hz->number > 0)
-            || hz->number > 100000)
-        {
-            error = name + ": no width (hz)";
-            return false;
-        }
-        if (!bps || bps->type != json::Value::Type::Number || !(bps->number > 0)
-            || !std::isfinite(bps->number))
-        {
-            error = name + ": no speed (bps)";
-            return false;
-        }
-
-        Submode mode;
-        mode.name = name;
-        mode.widthHz = static_cast<int>(std::lround(hz->number));
-        mode.bitsPerSecond = bps->number;
-        const json::Value* mod = entry.member("mod");
-        mode.modulation = modulationOf(
-            mod && mod->type == json::Value::Type::String ? mod->string : std::string(), name);
-        const json::Value* rate = entry.member("rate");
-        if (rate && rate->type == json::Value::Type::String)
-            mode.rate = rate->string;
-
-        if (const json::Value* th = entry.member("th"))
-        {
-            if (th->type != json::Value::Type::Object)
-            {
-                error = name + ": th is not an object";
-                return false;
-            }
-            for (Path path : ALL_PATHS)
-            {
-                const json::Value* v = th->member(pathKey(path));
-                if (v && !readThreshold(*v, mode.threshold[static_cast<int>(path)]))
-                {
-                    error = name + ": bad threshold for " + pathKey(path);
-                    return false;
-                }
-            }
-        }
-        table.add(std::move(mode));
-    }
-    return true;
-}
-
-// data2g-host's form: {"channels": [...], "modes": {name: [dB, ...]}}.
-bool readHostForm(const json::Value& root, SubmodeTable& table, std::string& error)
-{
-    const json::Value& channels = *root.member("channels");
-    const json::Value& modes = *root.member("modes");
-    if (channels.type != json::Value::Type::Array || modes.type != json::Value::Type::Object)
-    {
-        error = "channels is not a list, or modes not an object";
-        return false;
-    }
-    std::vector<std::optional<Path>> columns;
-    for (const json::Value& c : channels.items)
-    {
-        if (c.type != json::Value::Type::String)
-        {
-            error = "a channel that is not a name";
-            return false;
-        }
-        columns.push_back(pathFromKey(c.string));  // unknown channels are skipped
-    }
-
-    for (std::size_t i = 0; i < modes.keys.size(); i++)
-    {
-        const std::string& name = modes.keys[i];
-        const json::Value& row = modes.items[i];
-        if (name.empty())
-        {
-            error = "a mode with no name";
-            return false;
-        }
-        if (isArqControlMode(name))
-            continue;
-        if (row.type != json::Value::Type::Array || row.items.size() != columns.size())
-        {
-            error = name + ": not one threshold per channel";
-            return false;
-        }
-        if (!table.find(name))
-        {
-            Submode mode;
-            mode.name = name;
-            mode.modulation = modulationOf(std::string(), name);
-            table.add(std::move(mode));
-        }
-        for (std::size_t c = 0; c < columns.size(); c++)
-        {
-            std::optional<double> dB;
-            if (!readThreshold(row.items[c], dB))
-            {
-                error = name + ": bad threshold";
-                return false;
-            }
-            if (columns[c])
-                table.setThreshold(name, *columns[c], dB);
-        }
-    }
-    return true;
-}
-
 } // namespace
-
-bool SubmodeTable::parseJson(const std::string& text, std::string* error)
-{
-    json::Value root;
-    std::string why;
-    if (!json::parse(text, root, &why))
-    {
-        if (error)
-            *error = why;
-        return false;
-    }
-
-    SubmodeTable table = *this;
-    bool ok = false;
-    if (root.type != json::Value::Type::Object)
-        why = "the thresholds file is not a JSON object";
-    else if (root.member("channels") && root.member("modes"))
-        ok = readHostForm(root, table, why);
-    else
-        ok = readMapForm(root, table, why);
-    if (!ok)
-    {
-        if (error)
-            *error = why;
-        return false;
-    }
-    *this = std::move(table);
-    return true;
-}
 
 bool SubmodeTable::setFacts(const std::string& name, int widthHz, double bitsPerSecond)
 {
@@ -317,7 +125,7 @@ bool SubmodeTable::setFacts(const std::string& name, int widthHz, double bitsPer
     {
         Submode mode;
         mode.name = name;
-        mode.modulation = modulationOf(std::string(), name);
+        mode.modulation = modulationOf(name);
         add(std::move(mode));
     }
     auto at = std::lower_bound(modes_.begin(), modes_.end(), name, nameBefore);
@@ -353,19 +161,6 @@ bool SubmodeTable::setThreshold(const std::string& name, Path path, std::optiona
         return false;
     at->threshold[static_cast<int>(path)] = dB;
     return true;
-}
-
-SubmodeTable SubmodeTable::offeredBy(const std::vector<std::string>& names) const
-{
-    if (names.empty())
-        return *this;
-    SubmodeTable out;
-    for (const Submode& mode : modes_)
-    {
-        if (std::find(names.begin(), names.end(), mode.name) != names.end())
-            out.modes_.push_back(mode);
-    }
-    return out;
 }
 
 } // namespace ragtime::gearbox
