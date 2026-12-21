@@ -9,6 +9,10 @@ KeptRowsList::KeptRowsList(wxWindow* parent, long style)
     // for a list's default font by making a GTK tree view and throwing it
     // away, on every GetFont and every GetTextExtent the rows make.
     SetFont(GetFont());
+    // wx leaves its count of visible rows unset until the first
+    // SetItemCount, and a paint or a focus walks that many rows. Cocoa can
+    // send either before the first size event, so the count is set here.
+    SetItemCount(0);
 }
 
 wxString KeptRowsList::OnGetItemMarkup(size_t n) const
