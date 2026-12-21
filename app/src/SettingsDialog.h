@@ -32,6 +32,9 @@ class wxSpinCtrl;
 class wxSpinCtrlDouble;
 class wxStaticText;
 class wxTextCtrl;
+class GpsdClient;
+
+namespace ragtime::globus { struct LatLon; }
 
 // Settings, in four tabs.
 //
@@ -121,12 +124,21 @@ private:
     void onTestTimer(wxTimerEvent& event);
     void testRigctld();
     void onRigctldTimer();
+    // GPS (gpsd): one ask, one fix.
+    void onGpsLocate();
+    void onGpsGet();
+    void onGpsDone(const ragtime::globus::LatLon& fix, const std::string& why);
     bool TransferDataFromWindow() override;
     void check();
 
     // Station.
     wxTextCtrl* callsign_ = nullptr;
     wxTextCtrl* locator_ = nullptr;
+    wxCheckBox* gpsLocate_ = nullptr;
+    wxTextCtrl* gpsdAddress_ = nullptr;
+    wxButton* gpsGet_ = nullptr;
+    wxStaticText* gpsStatus_ = nullptr;
+    std::unique_ptr<GpsdClient> gps_;
     wxChoice* language_ = nullptr;
     wxTextCtrl* host_ = nullptr;
     wxSpinCtrl* kissPort_ = nullptr;

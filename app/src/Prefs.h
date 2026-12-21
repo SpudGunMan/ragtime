@@ -36,6 +36,9 @@ struct StationPrefs
 {
     std::string callsign;
     std::string locator;
+    // Take the locator from gpsd's position, not this field.
+    bool gpsLocate = false;
+    std::string gpsdAddress = "127.0.0.1:2948";
     std::string host = "127.0.0.1";
     int kissPort = 8100;
     int commandPort = 8300;     // the session data port is the next one
@@ -316,6 +319,8 @@ constexpr const char* VOICE_MAX_AIR = "/Voice/MaxAirSeconds";
 constexpr const char* SPOT_REPORT = "/Spotting/Report";
 constexpr const char* SPOT_FEED = "/Spotting/Feed";
 constexpr const char* SPOT_FOUR_CHAR_LOCATOR = "/Spotting/FourCharLocator";
+constexpr const char* GPS_LOCATE = "/Station/GpsLocate";
+constexpr const char* GPSD_ADDRESS = "/Station/GpsdAddress";
 constexpr const char* SPOT_ANTENNA = "/Spotting/Antenna";
 // No window sets these: for development and the bench. Test marks every
 // report a test and sends it to PSKReporter's test listener; the hosts
