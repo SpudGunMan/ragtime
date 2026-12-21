@@ -1230,6 +1230,11 @@ back. Never point them at a modem that is on a radio.
   position from the parent window's corner for a widget with no window of
   its own (a button, a text box), so the menu opens somewhere else. A
   menu at the pointer passes `wxDefaultPosition` (Spud's PR #290).
+- An update-UI handler that calls `Check()` must reach only items that can
+  be ticked: wxWidgets 3.3 asserts (`IsCheckable()` in
+  `Set3StateValue()`) on a plain item, and 3.2 says nothing, so CI won't
+  catch it. Mind id ranges: one bound over a range takes every item whose
+  id falls in it (the Spelling menu's Edit my words did, before #301).
 - Keep socket-free engines separate from wx, with unit tests under ctest,
   as Glissando's engines are. Fake hosts in tests; never a real
   `data2g-host` in CI.
