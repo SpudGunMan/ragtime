@@ -542,6 +542,31 @@ class InTabs(unittest.TestCase):
         self.fake.pump()
         self.assertTrue(board.closed)
 
+    def test_the_right_click_menu_has_the_board_items(self):
+        board, tab = self.open_board()
+
+        def right_click():
+            self.fake.pointer(tab, "down", 400, 400, button="right")
+            self.fake.pump()
+            return [i["label"] for i in self.fake.asks[0].params["items"] if "label" in i]
+
+        self.assertEqual(right_click(), ["Send now", "Lock", "Pin on Globus...", "Close the board"])
+        self.fake.pick(None)
+        self.fake.pump()
+        self.assertFalse(board.locked)
+        right_click()
+        self.fake.pick("lock")
+        self.fake.pump()
+        self.assertTrue(board.locked)
+        self.assertEqual(self.fake.find_control(tab, "board")["items"][0]["label"], "Unlock")
+        self.assertIn("Unlock", right_click())
+        self.fake.pick("close")
+        self.fake.pump()
+        self.assertIn("Nobody can draw", self.fake.asks[0].text)
+        self.fake.answer_ask()
+        self.fake.pump()
+        self.assertTrue(board.closed)
+
     def test_who_hides_here(self):
         board, tab = self.open_board()
         self.fake.drag(tab, [(10, 10), (20, 20)])

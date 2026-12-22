@@ -11,6 +11,7 @@
 #define RAGTIME_APP_PLUGIN_TABS_H
 
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -20,13 +21,15 @@
 
 #include <wx/bitmap.h>
 #include <wx/image.h>
+#include <wx/timer.h>
+#include <wx/weakref.h>
+#include <wx/window.h>
 
 #include "ragtime/plugin/Link.h"
 #include "ragtime/plugin/Tab.h"
 
 class TabBook;
 class wxGraphicsContext;
-class wxWindow;
 class PluginTab;
 
 class PluginTabs
@@ -84,11 +87,27 @@ private:
     PluginTab* find(const std::string& plugin, const std::string& tab) const;
     void remove(const Key& key);
 
+    // A popup menu a plugin asked for, waiting for the mouse button to be
+    // let go.
+    struct PendingPopup
+    {
+        std::string plugin;
+        uint64_t token = 0;
+        std::vector<ragtime::plugin::PopupItem> items;
+        wxWeakRef<wxWindow> over;
+    };
+    static constexpr int POPUP_TICK_MS = 15;
+    void openPopupWhenReleased();
+    void showPopup(const PendingPopup& popup);
+
     TabBook* book_;
     std::function<ragtime::plugin::Link*(const std::string&)> linkOf_;
     std::map<Key, PluginTab*> tabs_;
     std::map<std::string, std::map<std::string, wxBitmap>> images_;
     std::map<std::string, std::vector<wxWindow*>> dialogs_;     // forms up, by plugin
+    std::deque<PendingPopup> popups_;
+    wxTimer popupTimer_;
+    int popupTicksUp_ = 0;      // ticks in a row with no button down
 };
 
 #endif
