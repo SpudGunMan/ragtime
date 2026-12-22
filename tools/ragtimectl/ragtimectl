@@ -2,9 +2,10 @@
 """ragtimectl: drive a running Ragtime from the shell.
 
 Talks to Ragtime's control socket ($XDG_RUNTIME_DIR/ragtime.sock, or
-$RAGTIME_CONTROL_SOCKET), which Settings > Station opens: one command line
-in, one JSON line back. Every command is a desk action, the same a phone
-seated at Ragtime sends, and every answer comes from the desk's snapshot.
+$RAGTIME_CONTROL_SOCKET), which Settings > Station opens: one JSON-RPC 2.0
+request in, one answer back (docs/CONTROL_SOCKET.md). Every command is a
+desk action, the same a phone seated at Ragtime sends, and every answer
+comes from the desk's snapshot. The commands below build the requests.
 
   ragtimectl status              dial, gear, path, trip, pause, Auto ALC
   ragtimectl stations            stations heard, newest first
@@ -19,10 +20,12 @@ seated at Ragtime sends, and every answer comes from the desk's snapshot.
   ragtimectl autoalc on|off      the Auto ALC box
   ragtimectl gear [list|auto|G2C|3]
   ragtimectl desk NAME [VALUE]   any desk action by name (docs/ANDROID.md)
+  ragtimectl call METHOD [JSON]  any method, with its params as a JSON object
+  ragtimectl methods             the socket's methods
   ragtimectl log [N]             the last N Broadcast lines (read from disk;
                                  $RAGTIME_BROADCAST_LOG moves it)
 
---json prints Ragtime's answer as it came.
+--json prints Ragtime's answer as it came, the whole JSON-RPC line.
 """
 import json
 import os
@@ -41,7 +44,11 @@ def socket_path():
     return os.path.expanduser("~/.local/state/ragtime.sock")
 
 
-def ask(line):
+def ask(method, params=None):
+    request = {"jsonrpc": "2.0", "id": 1, "method": method}
+    if params is not None:
+        request["params"] = params
+    line = json.dumps(request, ensure_ascii=False)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(15)
     try:
@@ -57,6 +64,8 @@ def ask(line):
             break
         data += chunk
     s.close()
+    if not data:
+        sys.exit("ragtimectl: Ragtime closed the socket without answering")
     return json.loads(data.decode("utf-8"))
 
 
@@ -95,10 +104,55 @@ def show_log(n):
         print(r)
 
 
+ON = {"on": True, "1": True, "true": True, "yes": True,
+      "off": False, "0": False, "false": False, "no": False}
+
+
+def request(argv):
+    """(method, params) for a command line, or why it can't be one."""
+    cmd, rest = argv[0], argv[1:]
+    words = " ".join(rest)
+    plain = {"status": "desk.status", "stations": "desk.stations", "snapshot": "desk.snapshot",
+             "rollcall": "net.roll_call", "clear-trip": "rig.clear_trip", "tune": "rig.tune",
+             "methods": "methods", "help": "methods"}
+    if cmd in plain:
+        return plain[cmd], None
+    if cmd == "send":
+        return ("chat.send", {"text": words}) if words else "nothing to send"
+    switches = {"pause": "desk.pause", "narrow": "desk.narrow", "autoalc": "rig.auto_alc"}
+    if cmd in switches:
+        on = ON.get(words.lower())
+        return (switches[cmd], {"on": on}) if on is not None else cmd + " on|off"
+    if cmd == "qsy":
+        try:
+            mhz = float(words)
+        except ValueError:
+            return "qsy MHZ, as 7.110"
+        return "rig.qsy", {"hz": int(round(mhz * 1e6))}
+    if cmd == "gear":
+        if not rest or words.lower() == "list":
+            return "gear.list", None
+        if words.lower() == "auto":
+            return "gear.auto", None
+        return "gear.set", {"gear": words}
+    if cmd == "desk":
+        if not rest:
+            return "desk NAME [VALUE]"
+        return "desk.action", {"name": rest[0], "value": " ".join(rest[1:])}
+    if cmd == "call":
+        if not rest:
+            return "call METHOD [JSON]"
+        if len(rest) == 1:
+            return rest[0], None
+        try:
+            params = json.loads(" ".join(rest[1:]))
+        except ValueError as e:
+            return "params aren't JSON: %s" % e
+        return rest[0], params
+    return "unknown command %s (try: ragtimectl --help)" % cmd
+
+
 def pretty(cmd, a):
-    if not a.get("ok"):
-        print("error:", a.get("error"))
-        return 1
     if cmd == "status":
         rig = a.get("rig") or {}
         dial = rig.get("dial")
@@ -123,18 +177,24 @@ def pretty(cmd, a):
         for s in a["stations"]:
             print("%-10s %-22s %10s %9s  %s" % (s["call"], s["status"], s["heard"], s["snr"], s["where"]))
         return 0
-    if cmd == "gear" and "gear" in a:
-        g = a["gear"]
+    if cmd == "gear" and isinstance(a, dict) and "ladder" in a:
+        g = a
         for i, r in enumerate(g.get("ladder", []), 1):
             print("%s %2d %-5s %-16s %10s  needs %s" % ("*" if r["current"] else " ", i, r["label"], r["mode"],
                                                        r["speed"], r["needs"]))
         print("Auto" if g.get("auto") else "manual")
         return 0
     if cmd == "snapshot":
-        print(json.dumps(a["snapshot"], indent=2))
+        print(json.dumps(a, indent=2, ensure_ascii=False))
         return 0
-    rest = {k: v for k, v in a.items() if k != "ok"}
-    print("ok" + (": " + json.dumps(rest) if rest else ""))
+    if cmd in ("methods", "help"):
+        for m in a:
+            print("%-16s %-14s %s" % (m["name"], m["params"], m["does"]))
+        return 0
+    if a is True:
+        print("ok")
+        return 0
+    print(json.dumps(a, indent=2, ensure_ascii=False))
     return 0
 
 
@@ -148,11 +208,17 @@ def main(argv):
     if cmd == "log":
         show_log(int(argv[1]) if len(argv) > 1 else 20)
         return 0
-    a = ask(" ".join(argv))
+    built = request(argv)
+    if isinstance(built, str):
+        sys.exit("ragtimectl: " + built)
+    answer = ask(*built)
     if raw:
-        print(json.dumps(a, indent=2))
-        return 0 if a.get("ok") else 1
-    return pretty(cmd, a)
+        print(json.dumps(answer, indent=2, ensure_ascii=False))
+        return 0 if "result" in answer else 1
+    if "error" in answer:
+        print("error:", (answer["error"] or {}).get("message"))
+        return 1
+    return pretty(cmd, answer.get("result"))
 
 
 if __name__ == "__main__":

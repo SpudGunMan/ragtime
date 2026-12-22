@@ -8,8 +8,9 @@
 
 class wxEvtHandler;
 
-// A local control socket for ragtimectl (Unix only): one command line in,
-// one JSON line out, per connection. The listener thread hands each line to
+// A local control socket for ragtimectl (Unix only): one JSON-RPC 2.0
+// request line in, one answer line out, per connection (client::control
+// answers it; a notification gets no answer). The listener thread hands each line to
 // the GUI thread with CallAfter and waits for its answer, so the handler
 // runs exactly where the menus' own handlers run. The socket is a Unix
 // domain socket made 0600, never a TCP port: nothing on the LAN can key
