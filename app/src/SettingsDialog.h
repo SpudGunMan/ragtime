@@ -128,6 +128,8 @@ private:
     void onRigctldTimer();
     // "Get position": one ask of gpsd.
     void askGpsd();
+    // As the two boxes have it; nothing when it can't be one.
+    std::optional<ragtime::radio::GpsdAddress> gpsdAddress() const;
     void onGpsd(const std::optional<ragtime::globus::LatLon>& fix, const std::string& why);
     void showGpsd(const wxString& text, const wxColour& colour);
     bool TransferDataFromWindow() override;
@@ -138,7 +140,8 @@ private:
     wxTextCtrl* locator_ = nullptr;
     std::string givenLocator_;  // as the dialog opened, tidied
     wxCheckBox* gpsdPoll_ = nullptr;
-    wxTextCtrl* gpsdAddress_ = nullptr;
+    wxTextCtrl* gpsdHost_ = nullptr;
+    wxTextCtrl* gpsdPort_ = nullptr;
     wxSpinCtrl* gpsdMinutes_ = nullptr;
     wxButton* gpsdGet_ = nullptr;
     wxStaticText* gpsdStatus_ = nullptr;

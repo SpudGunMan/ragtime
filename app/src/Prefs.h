@@ -40,7 +40,7 @@ struct StationPrefs
     // The locator follows gpsd's position, asked for this often
     // (radio/Gpsd.h); locator holds the last one it gave.
     bool gpsdPoll = false;
-    std::string gpsdAddress = ragtime::radio::GPSD_HOST;    // and ":port" if it isn't gpsd's own
+    std::string gpsdAddress = ragtime::radio::GPSD_HOST;    // with ":port", or gpsd's own
     int gpsdMinutes = ragtime::radio::GPSD_MINUTES;
     std::string host = "127.0.0.1";
     int kissPort = 8100;
