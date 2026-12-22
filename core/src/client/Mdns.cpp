@@ -3,18 +3,16 @@
 #include <cctype>
 #include <cstddef>
 
+#include "ragtime/text/Case.h"
+
 namespace ragtime::client::mdns
 {
 namespace
 {
+using text::lower;
+
 constexpr uint16_t TYPE_A = 1, TYPE_PTR = 12, TYPE_TXT = 16, TYPE_SRV = 33, TYPE_ANY = 255;
 constexpr uint16_t CLASS_IN = 1, CACHE_FLUSH = 0x8000;
-
-std::string lower(std::string text)
-{
-    for (char& c : text) c = (char)std::tolower((unsigned char)c);
-    return text;
-}
 
 struct Reader
 {

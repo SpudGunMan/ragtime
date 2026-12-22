@@ -21,6 +21,7 @@ enum ErrorCode : int
     INVALID_REQUEST = -32600,
     METHOD_NOT_FOUND = -32601,
     INVALID_PARAMS = -32602,
+    INTERNAL_ERROR = -32603,    // something went wrong inside Ragtime answering
     NOT_STARTED = -32002,       // hello hasn't been answered yet
     API_NOT_SPOKEN = -32003,    // an API version Ragtime doesn't speak
     WRONG_APP = -32004,         // an app number the manifest doesn't name

@@ -1,5 +1,6 @@
 #include "ragtime/radio/HotFrequencies.h"
 #include "ragtime/Translate.h"
+#include "ragtime/text/Case.h"
 
 #include <algorithm>
 #include <cctype>
@@ -35,6 +36,8 @@ const char* const HOT_FREQUENCIES_SEED = "# User-definable frequencies\n"
 
 namespace
 {
+using text::lower;
+
 
 constexpr uint64_t LOWEST_HZ = 10000;
 constexpr uint64_t HIGHEST_HZ = 10000000000ULL;
@@ -46,12 +49,6 @@ std::string trim(const std::string& s)
     while (a < b && std::isspace((unsigned char)s[a])) a++;
     while (b > a && std::isspace((unsigned char)s[b - 1])) b--;
     return s.substr(a, b - a);
-}
-
-std::string lower(std::string s)
-{
-    for (char& c : s) c = (char)std::tolower((unsigned char)c);
-    return s;
 }
 
 // "5.3465" times 10^digits, exactly, rounded at the next digit: no

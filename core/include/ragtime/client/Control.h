@@ -14,6 +14,7 @@
 
 #include "ragtime/client/Wire.h"
 #include "ragtime/gearbox/Gearbox.h"
+#include "ragtime/plugin/Rpc.h"
 
 namespace ragtime::client::control
 {
@@ -21,22 +22,11 @@ namespace ragtime::client::control
 // words a phone shows. JSON-RPC's own codes (plugin::ErrorCode) cover the
 // rest.
 constexpr int REFUSED = -32010;
-// Something went wrong inside Ragtime answering.
-constexpr int INTERNAL_ERROR = -32603;
 
-// One method: its name and what it takes, for the "methods" answer.
-struct Method
-{
-    const char* name;
-    const char* params;   // "" when it takes none
-    const char* does;
-};
-const std::vector<Method>& methods();
-
-// The answer to one request line (without its newline), as one line without
-// its newline; "" for a notification, which JSON-RPC answers with nothing.
+// The answer to one line read with plugin::parseMessage, as a line ending
+// in '\n'; "" for a notification, which JSON-RPC answers with nothing.
 // ladder is the gearshift's, for "gear.set" by short name or number.
-std::string answer(Desk& desk, const std::vector<gearbox::Gear>& ladder, const std::string& line, uint64_t now);
+std::string answer(Desk& desk, const std::vector<gearbox::Gear>& ladder, const plugin::Message& m, uint64_t now);
 } // namespace ragtime::client::control
 
 #endif

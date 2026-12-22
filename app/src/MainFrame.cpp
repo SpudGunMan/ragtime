@@ -5144,7 +5144,8 @@ void MainFrame::applyControl()
     }
     if (control_ && control_->path() == path) return;
     control_.reset();
-    auto socket = std::make_unique<ControlSocket>(this, [this](const std::string& line) { return controlCommand(line); });
+    auto socket = std::make_unique<ControlSocket>(
+        this, [this](const plugin::Message& request) { return controlCommand(request); });
     std::string why;
     if (!socket->start(path, why))
     {

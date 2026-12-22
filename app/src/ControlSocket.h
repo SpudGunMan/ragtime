@@ -7,6 +7,10 @@
 #include <thread>
 
 class wxEvtHandler;
+namespace ragtime::plugin
+{
+struct Message;
+}
 
 // A local control socket for ragtimectl (Unix only): one JSON-RPC 2.0
 // request line in, one answer line out, per connection (client::control
@@ -18,7 +22,8 @@ class wxEvtHandler;
 class ControlSocket
 {
 public:
-    using Handler = std::function<std::string(const std::string& line)>;
+    // The answer line, with its newline; "" for none.
+    using Handler = std::function<std::string(const ragtime::plugin::Message& request)>;
 
     ControlSocket(wxEvtHandler* owner, Handler handler);
     ~ControlSocket();

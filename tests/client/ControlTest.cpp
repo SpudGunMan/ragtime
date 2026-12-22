@@ -3,6 +3,7 @@
 // the desk's snapshot, against a desk that records what it is asked.
 
 #include <cstdint>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -11,6 +12,7 @@
 #include "Check.h"
 #include "ragtime/client/Control.h"
 #include "ragtime/json/Json.h"
+#include "ragtime/plugin/Rpc.h"
 
 using namespace ragtime;
 
@@ -21,9 +23,11 @@ struct FakeDesk : client::Desk
     std::vector<std::pair<std::string, std::string>> actions;
     std::string refuseWith;   // set: the next action is refused with this
     bool throwInvalid = false;
+    bool badSnapshot = false;
 
     std::string deskSnapshot(uint64_t) override
     {
+        if (badSnapshot) return "nothing";
         return "{\"ready\":true,\"ptt\":false,\"paused\":false,\"chat\":[{\"text\":\"long\"}],"
                "\"stations\":[{\"call\":\"W1AW\",\"snr\":\"+3 dB\"}],"
                "\"gear\":{\"auto\":true,\"mode\":\"cpm-4\",\"label\":\"Gear E2C\",\"ladder\":[{\"mode\":\"cpm-4\"}]},"
@@ -61,8 +65,8 @@ json::Value ask(FakeDesk& desk, const std::string& line)
 {
     json::Value v;
     std::string error;
-    const std::string out = client::control::answer(desk, ladder(), line, 1000);
-    CHECK(out.find('\n') == std::string::npos);
+    const std::string out = client::control::answer(desk, ladder(), plugin::parseMessage(line), 1000);
+    CHECK(!out.empty() && out.find('\n') == out.size() - 1);
     CHECK(json::parse(out, v, &error));
     return v;
 }
@@ -172,6 +176,18 @@ int main()
         CHECK(gears.actions.empty());
     }
 
+    // No snapshot to read from is Ragtime's own fault.
+    {
+        FakeDesk desk;
+        desk.badSnapshot = true;
+        for (const char* method : {"desk.status", "desk.stations", "desk.snapshot", "gear.list"})
+        {
+            const json::Value v = ask(desk, std::string(R"({"jsonrpc":"2.0","id":1,"method":")") + method + "\"}");
+            CHECK_EQ(errorCode(v), -32603);
+            CHECK_EQ(errorMessage(v), std::string("no snapshot"));
+        }
+    }
+
     // Bad params, unknown methods, and lines that aren't JSON-RPC.
     {
         FakeDesk desk;
@@ -198,18 +214,24 @@ int main()
     // A notification is done and answered with nothing.
     {
         FakeDesk desk;
-        CHECK_EQ(client::control::answer(desk, ladder(), R"({"jsonrpc":"2.0","method":"desk.pause","params":{"on":true}})", 1),
-                 std::string());
+        const plugin::Message m = plugin::parseMessage(R"({"jsonrpc":"2.0","method":"desk.pause","params":{"on":true}})");
+        CHECK_EQ(client::control::answer(desk, ladder(), m, 1), std::string());
         CHECK_EQ(desk.actions.size(), size_t(1));
     }
 
-    // methods lists every method once.
+    // methods lists every method once, each with what it does.
     {
         FakeDesk desk;
         json::Value v = ask(desk, R"({"jsonrpc":"2.0","id":1,"method":"methods"})");
         const json::Value* r = v.member("result");
         CHECK(r && r->isArray());
-        CHECK(r && r->items.size() == client::control::methods().size());
+        std::set<std::string> names;
+        for (const json::Value& m : r ? r->items : std::vector<json::Value>())
+        {
+            CHECK(m.stringAt("name") && names.insert(*m.stringAt("name")).second);
+            CHECK(m.stringAt("params") && m.stringAt("does") && !m.stringAt("does")->empty());
+        }
+        CHECK(names.count("desk.status") == 1 && names.count("methods") == 1);
     }
 
     return ragtime_test::finish();

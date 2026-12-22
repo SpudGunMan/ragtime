@@ -11,6 +11,8 @@
 
 #include "ragtime/plugin/Rpc.h"
 
+using ragtime::plugin::Message;
+
 #ifndef _WIN32
 #include <fcntl.h>
 #include <poll.h>
@@ -23,9 +25,6 @@
 #ifndef _WIN32
 namespace
 {
-// JSON-RPC's internal error, for an answer the GUI thread didn't give.
-constexpr int INTERNAL_ERROR = -32603;
-
 // A Unix stream socket that does not leak into child processes (plugins).
 // macOS has no SOCK_CLOEXEC or accept4, so set the flag after the fact there.
 [[maybe_unused]] int cloexec(int fd)
@@ -206,35 +205,31 @@ void ControlSocket::serve(int fd)
     if (!line.empty() && line.back() == '\r') line.pop_back();
     if (line.empty()) return;
 
-    // The request's id, for an error the GUI thread can't give: JSON-RPC
-    // answers a request it couldn't finish with its own id.
-    const ragtime::plugin::Message request = ragtime::plugin::parseMessage(line);
-    const ragtime::json::Value id = request.kind == ragtime::plugin::Message::Kind::Request ? request.id
-                                                                                           : ragtime::json::Value();
+    const Message request = ragtime::plugin::parseMessage(line);
+    // An error the GUI thread can't give. A notification gets no answer,
+    // not even that.
+    auto failed = [request](const std::string& why) {
+        if (request.kind == Message::Kind::Notification) return std::string();
+        return ragtime::plugin::errorLine(request.id, ragtime::plugin::INTERNAL_ERROR, why);
+    };
 
     // The GUI thread answers; a frame going away never answers, so wait a
     // while only.
     auto answer = std::make_shared<std::promise<std::string>>();
     std::future<std::string> reply = answer->get_future();
-    Handler handler = handler_;
-    owner_->CallAfter([answer, handler, line, id] {
+    owner_->CallAfter([answer, handler = handler_, request, failed] {
         try
         {
-            answer->set_value(handler(line));
+            answer->set_value(handler(request));
         }
         catch (const std::exception& e)
         {
-            answer->set_value(ragtime::plugin::errorLine(id, INTERNAL_ERROR, e.what()));
+            answer->set_value(failed(e.what()));
         }
     });
-    std::string out;
-    if (reply.wait_for(std::chrono::seconds(10)) == std::future_status::ready)
-        out = reply.get();
-    else
-        out = ragtime::plugin::errorLine(id, INTERNAL_ERROR, "Ragtime didn't answer in 10 s");
-    // A notification gets no answer.
-    if (out.empty()) return;
-    if (out.back() != '\n') out += '\n';
+    const std::string out = reply.wait_for(std::chrono::seconds(10)) == std::future_status::ready
+                                ? reply.get()
+                                : failed("Ragtime didn't answer in 10 s");
     const char* p = out.data();
     size_t left = out.size();
     while (left > 0)
