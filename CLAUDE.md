@@ -151,7 +151,10 @@ bench's.
 - `client::View` is the snapshot and the actions, shared by a phone at a
   desktop (`app/src/SeatServer`, `client::Wire`) and by ragtimectl
   (`app/src/ControlSocket`, KJ4PRT's idea, GitHub `positivecontrols`),
-  so they never disagree. Both are off by default.
+  so they never disagree. Both are off by default. The socket speaks
+  JSON-RPC 2.0 as plugins do (`client::control`, Jeff 2026-12-22), with
+  dotted snake_case method names; ragtimectl keeps its short words and
+  builds the requests.
 - Raggety is the Android app (`android/`, docs/ANDROID.md), begun by Tim
   Vetter (GitHub `finitor`), as the Mac port was. It has its own version
   (`android/app/build.gradle.kts`), is debug-signed and is not on Google

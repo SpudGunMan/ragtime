@@ -449,13 +449,9 @@ private:
     // Why sending is held (receive only), or "" when it isn't.
     std::string sendRefusal() const;
     void applySendGuard();
-    // The control socket (ragtimectl, MainFrameControl.cpp): one command
-    // line in, one JSON answer out, on the GUI thread.
+    // The control socket (ragtimectl, MainFrameControl.cpp): one JSON-RPC
+    // request line in, one answer line out, on the GUI thread.
     std::string controlCommand(const std::string& line);
-    std::string controlStatus();
-    std::string controlStations();
-    // A desk action, answered as JSON.
-    std::string controlDesk(const std::string& name, const std::string& value);
     // Opens or closes the socket as Settings > Station has it, unless
     // RAGTIME_CONTROL_SOCKET says otherwise (docs/CONTROL_SOCKET.md).
     void applyControl();
