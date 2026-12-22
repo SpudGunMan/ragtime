@@ -1293,6 +1293,7 @@ PluginTabs::PluginTabs(TabBook* book, std::function<plugin::Link*(const std::str
     : book_(book), linkOf_(std::move(linkOf))
 {
     wxImage::AddHandler(new wxPNGHandler);
+    popupTimer_.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { openPopupWhenReleased(); });
 }
 
 PluginTabs::~PluginTabs() = default;
@@ -1461,11 +1462,43 @@ void PluginTabs::popup(const std::string& plugin, uint64_t token, const std::str
 {
     PluginTab* t = find(plugin, tab);
     wxWindow* over = t != nullptr ? (wxWindow*)t->canvas() : (wxWindow*)book_;
-    // Not inside the plugin's line: wx shows a popup menu from the event loop.
-    over->CallAfter([this, plugin, token, items, over]() {
+    popups_.push_back({plugin, token, items, over});
+    if (popupTimer_.IsRunning()) return;
+    popupTicksUp_ = 0;
+    popupTimer_.Start(POPUP_TICK_MS);
+}
+
+// A plugin mostly asks for its menu on the press, and its answer comes
+// while the button is still down. GTK would take the release that follows
+// for the end of a long press, as a menu opened outside the mouse event
+// has no click time, and close the menu again (issue #292). So the menu
+// waits until the buttons are up, for two ticks: the first may see the
+// release before GTK has handled it.
+void PluginTabs::openPopupWhenReleased()
+{
+    const wxMouseState mouse = wxGetMouseState();
+    const bool down = mouse.LeftIsDown() || mouse.MiddleIsDown() || mouse.RightIsDown();
+    popupTicksUp_ = down ? 0 : popupTicksUp_ + 1;
+    if (popupTicksUp_ < 2) return;
+    popupTimer_.Stop();
+    if (popups_.empty()) return;
+    const PendingPopup next = popups_.front();
+    popups_.pop_front();
+    showPopup(next);
+    if (popups_.empty() || popupTimer_.IsRunning()) return;
+    popupTicksUp_ = 0;
+    popupTimer_.Start(POPUP_TICK_MS);
+}
+
+void PluginTabs::showPopup(const PendingPopup& p)
+{
+    std::string picked;
+    // Its tab may have closed meanwhile: nothing is picked then.
+    if (wxWindow* over = p.over)
+    {
         wxMenu menu;
         std::vector<std::string> ids;
-        for (const plugin::PopupItem& item : items)
+        for (const plugin::PopupItem& item : p.items)
         {
             if (item.separator)
             {
@@ -1481,9 +1514,9 @@ void PluginTabs::popup(const std::string& plugin, uint64_t token, const std::str
         wxPoint at = over->ScreenToClient(wxGetMousePosition());
         int got = over->GetPopupMenuSelectionFromUser(menu, at);
         int k = got - wxID_HIGHEST - 1;
-        std::string picked = got != wxID_NONE && k >= 0 && (size_t)k < ids.size() ? ids[(size_t)k] : std::string();
-        if (plugin::Link* link = linkOf_(plugin)) link->answerPopup(token, picked, now());
-    });
+        if (got != wxID_NONE && k >= 0 && (size_t)k < ids.size()) picked = ids[(size_t)k];
+    }
+    if (plugin::Link* link = linkOf_(p.plugin)) link->answerPopup(p.token, picked, now());
 }
 
 std::vector<std::pair<double, double>> PluginTabs::measure(const plugin::FontSpec& font,
@@ -1521,6 +1554,9 @@ void PluginTabs::pluginGone(const std::string& plugin)
         if (key.first == plugin) keys.push_back(key);
     for (const Key& key : keys) remove(key);
     images_.erase(plugin);
+    popups_.erase(std::remove_if(popups_.begin(), popups_.end(),
+                                 [&plugin](const PendingPopup& p) { return p.plugin == plugin; }),
+                  popups_.end());
     auto it = dialogs_.find(plugin);
     if (it != dialogs_.end())
     {

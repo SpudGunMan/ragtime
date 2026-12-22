@@ -467,20 +467,25 @@ class BoardTab:
         elif control.startswith("who:"):
             app.hide_author_here(b, control[4:], not value)
         elif control == "board":
-            if value == "lock":
-                app.set_locked(b, not b.locked)
-            elif value == "place":
-                self.ask_place()
-            elif value == "close":
-                self.plugin.confirm('Close "%s"? Nobody can draw on it after.' % b.title, ok="Close the board",
-                                    cancel="Keep it open", tab=self.tab,
-                                    on_answer=lambda yes: app.close(b) if yes else None)
-            elif value == "request":
-                app.request(b)
-            elif value and value.startswith("answer:"):
-                ask_to_answer(self.view, b, value[7:])
+            self.board_item(value)
         # The choices stay as the operator left them.
         self.view._lay_out(self.tab, self.layout())
+
+    def board_item(self, value):
+        """An item of the Board menu, picked there or on the right-click menu."""
+        b, app = self.board, self.app
+        if value == "lock":
+            app.set_locked(b, not b.locked)
+        elif value == "place":
+            self.ask_place()
+        elif value == "close":
+            self.plugin.confirm('Close "%s"? Nobody can draw on it after.' % b.title, ok="Close the board",
+                                cancel="Keep it open", tab=self.tab,
+                                on_answer=lambda yes: app.close(b) if yes else None)
+        elif value == "request":
+            app.request(b)
+        elif value and value.startswith("answer:"):
+            ask_to_answer(self.view, b, value[7:])
 
     def ask_place(self, value=None):
         b = self.board
@@ -815,6 +820,8 @@ class BoardTab:
             if b.owner == app.me and not app.is_mine(ref):
                 items.append(ui.item("hide_all", "Hide this mark for everyone"))
         items.append(ui.item("send", "Send now", enabled=bool(app.waiting(b))))
+        items.append(ui.separator())
+        items.extend(self._board_menu())
 
         def picked(item):
             if item == "hide_here":
@@ -823,6 +830,9 @@ class BoardTab:
                 app.hide(b, ref)
             elif item == "send":
                 app.send_now(b)
+            elif item is not None:
+                self.board_item(item)
+                self.view._lay_out(self.tab, self.layout())
 
         self.plugin.popup(items, tab=self.tab, on_pick=picked)
 

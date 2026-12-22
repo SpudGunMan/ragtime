@@ -895,7 +895,8 @@ operator may carry on meanwhile, and the answer may come much later.
 | `tab` | Optional: the tab it is about, named in its title |
 
 `tab.popup` (request) puts a menu at the mouse: `items` (as a menu
-control's) and `tab`, optional. It answers `{"item": id}`, or
+control's) and `tab`, optional. Asked for on a press, it opens once the
+button is let go. It answers `{"item": id}`, or
 `{"item": null}` when the operator clicks away. At most 3 forms and
 popups are up for a plugin at once; a fourth is refused. They close
 when the plugin stops.

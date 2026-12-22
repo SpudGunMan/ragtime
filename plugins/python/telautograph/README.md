@@ -101,9 +101,10 @@ seals it: what a station heard is what it has.
   number of ours is never used again.
 - **Drawing.** Each board open has a tab of its own. The tools are pen,
   line, arrow, box, ellipse, text, pin, erase and move, with eight
-  colours and four widths; Board holds the owner's commands and Request
-  this board, and a right-click on a mark offers to hide it. The board
-  is 1024 by 768 units, scaled to the tab. Words take the width as
+  colours and four widths; Board holds the owner's commands (Lock, Pin
+  on Globus, Close) and Request this board. A right-click on the board
+  has them too, with Send now, and on a mark offers to hide it. The
+  board is 1024 by 768 units, scaled to the tab. Words take the width as
   their size. Closing a board's tab sends what waits on it.
 - **Waiting, then sent.** What the operator draws waits, shown pale,
   until 20 s pass without drawing or Send now is pressed. It then goes
