@@ -1,20 +1,20 @@
 #include "ragtime/client/Control.h"
 
-#include <cctype>
 #include <cmath>
 #include <exception>
-#include <functional>
 #include <initializer_list>
-#include <map>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
-#include "ragtime/plugin/Rpc.h"
+#include "ragtime/text/Case.h"
 
 namespace ragtime::client::control
 {
 namespace
 {
+using text::lower;
+
 // What a method gives back: a result, or an error with its code.
 struct Outcome
 {
@@ -27,12 +27,6 @@ Outcome done(json::Value v) { return Outcome{std::move(v), 0, {}}; }
 Outcome error(int code, const std::string& message) { return Outcome{json::Value(), code, message}; }
 Outcome badParams(const std::string& why) { return error(plugin::INVALID_PARAMS, why); }
 
-std::string lower(std::string s)
-{
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
 // The members of `from` named in `keys` that it has.
 json::Value pick(const json::Value& from, std::initializer_list<const char*> keys)
 {
@@ -42,19 +36,13 @@ json::Value pick(const json::Value& from, std::initializer_list<const char*> key
     return v;
 }
 
-// The value a desk action takes: its strings, "true" and "false" for a
-// boolean, a whole number without a point.
+// The value a desk action takes: a string as it is, a boolean or a number
+// as JSON writes it (a whole number without a point).
 std::optional<std::string> deskValue(const json::Value& v)
 {
     if (v.isNull()) return std::string();
     if (v.isString()) return v.string;
-    if (v.isBool()) return std::string(v.boolean ? "true" : "false");
-    if (v.isNumber() && std::isfinite(v.number))
-    {
-        if (v.number == std::floor(v.number) && std::fabs(v.number) < 9.007199254740992e15)
-            return std::to_string(static_cast<long long>(v.number));
-        return json::write(v);
-    }
+    if (v.isBool() || v.isNumber()) return json::write(v);
     return std::nullopt;
 }
 
@@ -62,7 +50,7 @@ struct Call
 {
     Desk& desk;
     const std::vector<gearbox::Gear>& ladder;
-    const json::Value& params;   // an object (empty when none came)
+    const json::Value& params;   // an object, or null when none came
     uint64_t now;
 
     Outcome action(const std::string& name, const std::string& value) const
@@ -79,10 +67,12 @@ struct Call
         return error(REFUSED, why.empty() ? "Ragtime refused " + name : why);
     }
 
-    std::optional<json::Value> snapshot() const
+    // answer() turns the throw into an INTERNAL_ERROR.
+    json::Value snapshot() const
     {
         json::Value snap;
-        if (!json::parse(desk.deskSnapshot(now), snap, nullptr) || !snap.isObject()) return std::nullopt;
+        if (!json::parse(desk.deskSnapshot(now), snap, nullptr) || !snap.isObject())
+            throw std::runtime_error("no snapshot");
         return snap;
     }
 
@@ -97,29 +87,14 @@ struct Call
 
 Outcome status(const Call& c)
 {
-    const std::optional<json::Value> snap = c.snapshot();
-    if (!snap) return error(INTERNAL_ERROR, "no snapshot");
+    const json::Value snap = c.snapshot();
     // Everything but the long lists (the chat, files and stations), and the
     // gear without its ladder: gear.list gives that.
-    json::Value v = pick(*snap, {"ready", "ptt", "busy", "paused", "narrow", "mode", "channel", "active", "peer",
-                                 "sessionStatus", "rig"});
-    if (const json::Value* gear = snap->objectAt("gear"))
+    json::Value v = pick(snap, {"ready", "ptt", "busy", "paused", "narrow", "mode", "channel", "active", "peer",
+                                "sessionStatus", "rig"});
+    if (const json::Value* gear = snap.objectAt("gear"))
         v.set("gear", pick(*gear, {"auto", "waiting", "mode", "label", "speed", "bps", "snr", "snrFrom", "pathLabel"}));
     return done(std::move(v));
-}
-
-Outcome stations(const Call& c)
-{
-    const std::optional<json::Value> snap = c.snapshot();
-    if (!snap) return error(INTERNAL_ERROR, "no snapshot");
-    return done(pick(*snap, {"stations"}));
-}
-
-Outcome snapshot(const Call& c)
-{
-    const std::optional<json::Value> snap = c.snapshot();
-    if (!snap) return error(INTERNAL_ERROR, "no snapshot");
-    return done(*snap);
 }
 
 Outcome deskAction(const Call& c)
@@ -150,9 +125,8 @@ Outcome qsy(const Call& c)
 
 Outcome gearList(const Call& c)
 {
-    const std::optional<json::Value> snap = c.snapshot();
-    if (!snap) return error(INTERNAL_ERROR, "no snapshot");
-    const json::Value* gear = snap->objectAt("gear");
+    const json::Value snap = c.snapshot();
+    const json::Value* gear = snap.objectAt("gear");
     return done(gear ? *gear : json::Value::object());
 }
 
@@ -169,10 +143,43 @@ Outcome gearSet(const Call& c)
     return error(REFUSED, "no gear " + *want + " (try gear.list)");
 }
 
+Outcome listMethods(const Call&);
+
+// Every method: its name, what it takes ("" for nothing) and what it does,
+// as "methods" lists it, and what answers it.
+struct Method
+{
+    const char* name;
+    const char* params;
+    const char* does;
+    Outcome (*run)(const Call&);
+};
+
+constexpr Method METHODS[] = {
+    {"desk.status", "", "The host link, Pause and 500 Hz, the ragchew, the gear and the rig", status},
+    {"desk.stations", "", "Stations heard, newest first",
+     [](const Call& c) { return done(pick(c.snapshot(), {"stations"})); }},
+    {"desk.snapshot", "", "The whole snapshot a seated phone gets", [](const Call& c) { return done(c.snapshot()); }},
+    {"desk.action", "{name, value}", "Any desk action by its own name, as a phone sends it", deskAction},
+    {"chat.send", "{text}", "A chat line, exactly as if typed in the entry line", chatSend},
+    {"net.roll_call", "", "Request roll call, or a check-in when a roll call can't go",
+     [](const Call& c) { return c.action("checkin", ""); }},
+    {"desk.pause", "{on}", "Pause sending", [](const Call& c) { return c.onOff("pause"); }},
+    {"desk.narrow", "{on}", "500 Hz modes only", [](const Call& c) { return c.onOff("narrow"); }},
+    {"rig.auto_alc", "{on}", "The Auto ALC box", [](const Call& c) { return c.onOff("auto-alc"); }},
+    {"rig.clear_trip", "", "Clear an SWR trip", [](const Call& c) { return c.action("clear-trip", ""); }},
+    {"rig.tune", "", "Start the rig's antenna tuner", [](const Call& c) { return c.action("atu-tune", ""); }},
+    {"rig.qsy", "{hz}", "Change the rig's frequency, as a pick on the dial does", qsy},
+    {"gear.list", "", "The gearshift, with its ladder", gearList},
+    {"gear.auto", "", "The gearshift back to Auto", [](const Call& c) { return c.action("gear-auto", "true"); }},
+    {"gear.set", "{gear}", "Pick a gear by short name, Data2G mode or ladder number", gearSet},
+    {"methods", "", "This list", listMethods},
+};
+
 Outcome listMethods(const Call&)
 {
     json::Value list = json::Value::array();
-    for (const Method& m : methods())
+    for (const Method& m : METHODS)
     {
         json::Value one = json::Value::object();
         one.set("name", json::Value::of(m.name));
@@ -183,93 +190,40 @@ Outcome listMethods(const Call&)
     return done(std::move(list));
 }
 
-using Handler = std::function<Outcome(const Call&)>;
-
-const std::map<std::string, Handler>& handlers()
+Outcome run(const std::string& method, const Call& call)
 {
-    static const std::map<std::string, Handler> table = {
-        {"desk.status", status},
-        {"desk.stations", stations},
-        {"desk.snapshot", snapshot},
-        {"desk.action", deskAction},
-        {"chat.send", chatSend},
-        {"net.roll_call", [](const Call& c) { return c.action("checkin", ""); }},
-        {"desk.pause", [](const Call& c) { return c.onOff("pause"); }},
-        {"desk.narrow", [](const Call& c) { return c.onOff("narrow"); }},
-        {"rig.auto_alc", [](const Call& c) { return c.onOff("auto-alc"); }},
-        {"rig.clear_trip", [](const Call& c) { return c.action("clear-trip", ""); }},
-        {"rig.tune", [](const Call& c) { return c.action("atu-tune", ""); }},
-        {"rig.qsy", qsy},
-        {"gear.list", gearList},
-        {"gear.auto", [](const Call& c) { return c.action("gear-auto", "true"); }},
-        {"gear.set", gearSet},
-        {"methods", listMethods},
-    };
-    return table;
+    for (const Method& m : METHODS)
+    {
+        if (method != m.name) continue;
+        if (!call.params.isNull() && !call.params.isObject()) return badParams("params must be an object");
+        try
+        {
+            return m.run(call);
+        }
+        catch (const std::exception& e)
+        {
+            return error(plugin::INTERNAL_ERROR, e.what());
+        }
+    }
+    return error(plugin::METHOD_NOT_FOUND, "no method " + method + " (try methods)");
 }
 } // namespace
 
-const std::vector<Method>& methods()
+std::string answer(Desk& desk, const std::vector<gearbox::Gear>& ladder, const plugin::Message& m, uint64_t now)
 {
-    static const std::vector<Method> list = {
-        {"desk.status", "", "The host link, Pause and 500 Hz, the ragchew, the gear and the rig"},
-        {"desk.stations", "", "Stations heard, newest first"},
-        {"desk.snapshot", "", "The whole snapshot a seated phone gets"},
-        {"desk.action", "{name, value}", "Any desk action by its own name, as a phone sends it"},
-        {"chat.send", "{text}", "A chat line, exactly as if typed in the entry line"},
-        {"net.roll_call", "", "Request roll call, or a check-in when a roll call can't go"},
-        {"desk.pause", "{on}", "Pause sending"},
-        {"desk.narrow", "{on}", "500 Hz modes only"},
-        {"rig.auto_alc", "{on}", "The Auto ALC box"},
-        {"rig.clear_trip", "", "Clear an SWR trip"},
-        {"rig.tune", "", "Start the rig's antenna tuner"},
-        {"rig.qsy", "{hz}", "Change the rig's frequency, as a pick on the dial does"},
-        {"gear.list", "", "The gearshift, with its ladder"},
-        {"gear.auto", "", "The gearshift back to Auto"},
-        {"gear.set", "{gear}", "Pick a gear by short name, Data2G mode or ladder number"},
-        {"methods", "", "This list"},
-    };
-    return list;
-}
-
-std::string answer(Desk& desk, const std::vector<gearbox::Gear>& ladder, const std::string& line, uint64_t now)
-{
-    const plugin::Message m = plugin::parseMessage(line);
-    std::string out;
-    if (m.kind == plugin::Message::Kind::Invalid)
+    using Kind = plugin::Message::Kind;
+    if (m.kind == Kind::Invalid)
     {
         std::string why = m.errorMessage;
         if (m.errorCode == plugin::PARSE_ERROR)
             why += " (the socket speaks JSON-RPC 2.0: docs/CONTROL_SOCKET.md, or use ragtimectl)";
-        out = plugin::errorLine(json::Value(), m.errorCode, why);
+        return plugin::errorLine(json::Value(), m.errorCode, why);
     }
-    else if (m.kind != plugin::Message::Kind::Request && m.kind != plugin::Message::Kind::Notification)
-        out = plugin::errorLine(json::Value(), plugin::INVALID_REQUEST, "a request has a method");
-    else
-    {
-        const bool answerIt = m.kind == plugin::Message::Kind::Request;
-        Outcome o;
-        auto it = handlers().find(m.method);
-        if (it == handlers().end())
-            o = error(plugin::METHOD_NOT_FOUND, "no method " + m.method + " (try methods)");
-        else if (!m.params.isNull() && !m.params.isObject())
-            o = badParams("params must be an object");
-        else
-        {
-            const json::Value params = m.params.isObject() ? m.params : json::Value::object();
-            try
-            {
-                o = it->second(Call{desk, ladder, params, now});
-            }
-            catch (const std::exception& e)
-            {
-                o = error(INTERNAL_ERROR, e.what());
-            }
-        }
-        if (!answerIt) return std::string();
-        out = o.code == 0 ? plugin::resultLine(m.id, o.result) : plugin::errorLine(m.id, o.code, o.message);
-    }
-    if (!out.empty() && out.back() == '\n') out.pop_back();
-    return out;
+    if (m.kind != Kind::Request && m.kind != Kind::Notification)
+        return plugin::errorLine(json::Value(), plugin::INVALID_REQUEST, "a request has a method");
+
+    const Outcome o = run(m.method, Call{desk, ladder, m.params, now});
+    if (m.kind == Kind::Notification) return std::string();
+    return o.code == 0 ? plugin::resultLine(m.id, o.result) : plugin::errorLine(m.id, o.code, o.message);
 }
 } // namespace ragtime::client::control

@@ -14,8 +14,7 @@
 
 using namespace ragtime;
 
-std::string MainFrame::controlCommand(const std::string& line)
+std::string MainFrame::controlCommand(const plugin::Message& request)
 {
-    client::Desk& desk = *this;
-    return client::control::answer(desk, gearshift_.ladder(), line, HostConnection::nowMs());
+    return client::control::answer(*this, gearshift_.ladder(), request, HostConnection::nowMs());
 }

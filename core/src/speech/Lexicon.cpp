@@ -8,11 +8,14 @@
 #include <vector>
 
 #include "ragtime/protocol/Fields.h"
+#include "ragtime/text/Case.h"
 
 namespace ragtime::speech
 {
 namespace
 {
+using text::lower;
+
 const char* const PHONETIC[26] = {"Alfa",   "Bravo",   "Charlie", "Delta",  "Echo",  "Foxtrot", "Golf",
                                   "Hotel",  "India",   "Juliett", "Kilo",   "Lima",  "Mike",    "November",
                                   "Oscar",  "Papa",    "Quebec",  "Romeo",  "Sierra", "Tango",  "Uniform",
@@ -41,12 +44,6 @@ std::string upper(const std::string& word)
 {
     std::string out = word;
     for (char& c : out) c = (char)std::toupper((unsigned char)c);
-    return out;
-}
-std::string lower(const std::string& word)
-{
-    std::string out = word;
-    for (char& c : out) c = (char)std::tolower((unsigned char)c);
     return out;
 }
 bool allLetters(const std::string& word)

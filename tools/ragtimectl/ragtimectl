@@ -116,7 +116,7 @@ def request(argv):
              "rollcall": "net.roll_call", "clear-trip": "rig.clear_trip", "tune": "rig.tune",
              "methods": "methods", "help": "methods"}
     if cmd in plain:
-        return plain[cmd], None
+        return (plain[cmd], None) if not rest else cmd + " takes nothing after it"
     if cmd == "send":
         return ("chat.send", {"text": words}) if words else "nothing to send"
     switches = {"pause": "desk.pause", "narrow": "desk.narrow", "autoalc": "rig.auto_alc"}
@@ -125,10 +125,9 @@ def request(argv):
         return (switches[cmd], {"on": on}) if on is not None else cmd + " on|off"
     if cmd == "qsy":
         try:
-            mhz = float(words)
-        except ValueError:
+            return "rig.qsy", {"hz": round(float(words) * 1e6)}
+        except (ValueError, OverflowError):   # not a number, or nan or inf
             return "qsy MHZ, as 7.110"
-        return "rig.qsy", {"hz": int(round(mhz * 1e6))}
     if cmd == "gear":
         if not rest or words.lower() == "list":
             return "gear.list", None
@@ -172,30 +171,21 @@ def pretty(cmd, a):
                 print("tuner     %s" % (rig.get("tunerRefusal") or "ready"))
         if a.get("active"):
             print("ragchew   %s: %s" % (a.get("peer"), a.get("sessionStatus")))
-        return 0
-    if cmd == "stations":
+    elif cmd == "stations":
         for s in a["stations"]:
             print("%-10s %-22s %10s %9s  %s" % (s["call"], s["status"], s["heard"], s["snr"], s["where"]))
-        return 0
-    if cmd == "gear" and isinstance(a, dict) and "ladder" in a:
-        g = a
-        for i, r in enumerate(g.get("ladder", []), 1):
+    elif cmd == "gear" and isinstance(a, dict) and "ladder" in a:
+        for i, r in enumerate(a["ladder"], 1):
             print("%s %2d %-5s %-16s %10s  needs %s" % ("*" if r["current"] else " ", i, r["label"], r["mode"],
                                                        r["speed"], r["needs"]))
-        print("Auto" if g.get("auto") else "manual")
-        return 0
-    if cmd == "snapshot":
-        print(json.dumps(a, indent=2, ensure_ascii=False))
-        return 0
-    if cmd in ("methods", "help"):
+        print("Auto" if a.get("auto") else "manual")
+    elif cmd in ("methods", "help"):
         for m in a:
             print("%-16s %-14s %s" % (m["name"], m["params"], m["does"]))
-        return 0
-    if a is True:
+    elif a is True:
         print("ok")
-        return 0
-    print(json.dumps(a, indent=2, ensure_ascii=False))
-    return 0
+    else:
+        print(json.dumps(a, indent=2, ensure_ascii=False))
 
 
 def main(argv):
@@ -218,7 +208,8 @@ def main(argv):
     if "error" in answer:
         print("error:", (answer["error"] or {}).get("message"))
         return 1
-    return pretty(cmd, answer.get("result"))
+    pretty(cmd, answer.get("result"))
+    return 0
 
 
 if __name__ == "__main__":

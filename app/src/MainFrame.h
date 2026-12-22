@@ -450,8 +450,8 @@ private:
     std::string sendRefusal() const;
     void applySendGuard();
     // The control socket (ragtimectl, MainFrameControl.cpp): one JSON-RPC
-    // request line in, one answer line out, on the GUI thread.
-    std::string controlCommand(const std::string& line);
+    // request in, one answer line out, on the GUI thread.
+    std::string controlCommand(const ragtime::plugin::Message& request);
     // Opens or closes the socket as Settings > Station has it, unless
     // RAGTIME_CONTROL_SOCKET says otherwise (docs/CONTROL_SOCKET.md).
     void applyControl();

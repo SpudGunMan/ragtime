@@ -16,6 +16,7 @@
 #include "ragtime/files/SessionFiles.h"
 #include "ragtime/json/Json.h"
 #include "ragtime/radio/PathLog.h"
+#include "ragtime/text/Case.h"
 
 namespace fs = std::filesystem;
 
@@ -26,6 +27,8 @@ namespace picture
 
 namespace
 {
+using text::lower;
+
 
 const char* codecWord(Send::Codec codec)
 {
@@ -82,12 +85,6 @@ bool stampTime(const std::string& name, uint64_t& ms)
     std::string iso = name.substr(0, 4) + "-" + name.substr(4, 2) + "-" + name.substr(6, 2) + "T" + name.substr(9, 2)
                       + ":" + name.substr(11, 2) + ":" + name.substr(13, 2) + "Z";
     return radio::parseUtcStamp(iso, ms);
-}
-
-std::string lower(std::string text)
-{
-    for (char& ch : text) ch = (char)std::tolower((unsigned char)ch);
-    return text;
 }
 
 } // namespace
