@@ -4,8 +4,14 @@ name: Build and test
 # AppImage, macOS, Android) runs only when started by hand: Actions > Build and test >
 # Run workflow, which runs every job. Jeff chose this on 2026-10-22, since
 # threads build, test and run tools/gcc16/check.py before every push.
+# A PR that changes only Markdown or docs/ gets no build, since nothing it
+# touches is compiled or tested (Jeff, 2026-12-26). A PR that also changes
+# anything else builds as usual, and Run workflow still runs every job.
 on:
   pull_request:
+    paths-ignore:
+    - '**.md'
+    - 'docs/**'
   workflow_dispatch:
 
 jobs:

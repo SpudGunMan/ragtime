@@ -383,7 +383,8 @@ real radio.
 
 CI (`.github/workflows/build.yml`) runs only the Ubuntu 24.04 build with
 tests on each PR (Jeff's choice, 2026-10-22: threads already build and
-test before pushing). Nothing runs on a push to `main`. The full set runs
+test before pushing). A PR that changes only Markdown files or `docs/`
+gets no build (Jeff, 2026-12-26). Nothing runs on a push to `main`. The full set runs
 only when started by hand (Actions > Build and test > Run workflow, or
 the GitHub `actions_run_trigger` tool on the branch): Ubuntu, the same
 build and tests in the `gcc:16` image with `-Werror` at `-O2`
