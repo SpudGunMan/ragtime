@@ -62,6 +62,7 @@ private:
     // The engines as client::snapshot and its kin take them.
     Engines engines() const;
     void events(uint64_t now);
+    void setSessions(bool on, uint64_t now);
     void saveNumber();
     void loadFileState(uint64_t now);
     void saveFileState();

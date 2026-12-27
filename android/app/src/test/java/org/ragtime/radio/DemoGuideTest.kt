@@ -29,6 +29,8 @@ class DemoGuideTest {
         val call=demoTip(addressed,"N0DEMO")
         assertTrue(call.text,call.text.contains("tap K7QTH, then Call K7QTH"))
         assertEquals("",call.suggestion)
+        // Sessions off in Settings: the tour goes on without one.
+        assertFalse(demoTip(addressed.copy(sessions=false),"N0DEMO").text.contains("Call K7QTH"))
 
         assertTrue(demoTip(addressed.copy(active=true,phase=1,peer="K7QTH"),"N0DEMO").text.startsWith("Calling K7QTH"))
 

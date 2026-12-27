@@ -43,7 +43,11 @@ Station::Station(const std::string& call, const std::string& locator,
     broadcastLog_.setPath(directory_ + "/broadcast.log");
     broadcast_.setLog(&broadcastLog_, now);
     session_.setSettings({link_.settings().callsign, locator, true, options.program,
-                         protocol::TAKES_TEXT | protocol::TAKES_STATUS | protocol::TAKES_SESSION_FILES, {}});
+                         // With what we take on D2G: the far end keeps our last Hello,
+                         // and without these it would think we answer no pings.
+                         // No reactions, which this Hello would invite in the ragchew.
+                         protocol::TAKES_TEXT | protocol::TAKES_STATUS | protocol::TAKES_SESSION_FILES |
+                         protocol::TAKES_BROADCAST_FILES | protocol::TAKES_SEALS | protocol::TAKES_PINGS, {}});
     sessionLog_.setFolder(directory_ + "/sessions");
     session_.setLog(&sessionLog_);
     session_.setTraffic(&fileTraffic_);
@@ -163,6 +167,18 @@ void Station::tick(uint64_t now)
     link_.tick(now); broadcast_.tick(now); session_.tick(now); seals_.tick(now);
     broadcastFiles_.tick(now); fileTraffic_.tick(now); events(now);
 }
+void Station::setSessions(bool on, uint64_t now)
+{
+    // The host takes calls or refuses them (LISTEN), and our next Hello says
+    // which. A session already up stays up until someone leaves it.
+    link_.setAcceptSessions(on, now);
+    broadcast::BroadcastChat::Settings group = broadcast_.settings();
+    group.acceptsSessions = on;
+    broadcast_.setSettings(group, savedNumber_);
+    session::SessionChat::Settings chat = session_.settings();
+    chat.acceptsSessions = on;
+    session_.setSettings(chat);
+}
 bool Station::action(const std::string& name, const std::string& value, uint64_t now)
 {
     now_ = now;
@@ -171,11 +187,18 @@ bool Station::action(const std::string& name, const std::string& value, uint64_t
     else if (name == "gear" || name.compare(0, 5, "gear-") == 0) ok = gearAction(name, value);
     else if (name == "broadcast") ok = link_.groupOpen() && !broadcast_.send(value, broadcastMode(), now).empty();
     else if (name == "session") ok = session_.send(value, now) != 0;
-    else if (name == "call") ok = session_.call(checkedCall(value), now);
+    else if (name == "call")
+    {
+        const std::string them = checkedCall(value);
+        // Off is off both ways: nobody calls us, and we call nobody.
+        if (!broadcast_.settings().acceptsSessions) throw std::runtime_error("Sessions are off in Settings");
+        ok = session_.call(them, now);
+    }
     else if (name == "leave") ok = session_.leave(now);
     else if (name == "abort") ok = session_.leaveNow(now);
     else if (name == "pause") { link_.setPaused(value == "true", now); session_.setPaused(value == "true", now); ok = true; }
     else if (name == "narrow") { link_.setNarrow(value == "true", now); ok = true; }
+    else if (name == "sessions") { setSessions(value == "true", now); ok = true; }
     else if (name == "checkin") ok = link_.groupOpen() && broadcast_.checkIn(broadcastMode(), now);
     else if (name == "ping")
     {

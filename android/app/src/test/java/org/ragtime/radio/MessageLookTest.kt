@@ -72,6 +72,11 @@ class MessageLookTest {
         assertTrue(LineMenu.of(line(), session)!!.canSession)
         assertFalse(LineMenu.of(line("F5QRN"), session)!!.canSession)
         assertEquals("Ping station (our session holds D2G)", LineMenu.of(line("F5QRN"), session)!!.ping)
+        // Sessions off in Settings: none to request, and the one we are still in opens.
+        assertEquals("", LineMenu.of(line(), net.copy(sessions = false))!!.session)
+        assertTrue(LineMenu.of(line(), net.copy(sessions = false))!!.canPing)
+        assertEquals("Open session", LineMenu.of(line(), session.copy(sessions = false))!!.session)
+        assertEquals("Request session", LineMenu.of(line(), net.copy(sessions = true))!!.session)
         // A station's ping takes no reaction, and nothing goes with no modem.
         assertFalse(LineMenu.of(line(kind = 3, canReact = false), net)!!.react)
         val offline = LineMenu.of(line(), net.copy(ready = false))!!
@@ -104,7 +109,7 @@ class MessageLookTest {
             "badge":"sealed","canReact":true,"reactions":[{"code":1,"shown":"X","calls":["W1QSO","N0DEMO"],"mine":true,"waiting":true}]},
             {"id":8,"from":"N0DEMO","text":"hi","to":"","ours":true,"time":6,"state":"Sent","kind":0,"badge":"held","holders":["W1QSO"],"wanting":["F5QRN"],"canReact":false}],
             "stations":[{"call":"K7QTH","where":"CN87","status":"● QRV","heard":"just now","snr":"","locator":"CN87ux","noPing":"in a session"}],
-            "home":"FN42","palette":[{"code":1,"shown":"X","name":"thumbs up","word":false}]}""")
+            "home":"FN42","sessions":false,"palette":[{"code":1,"shown":"X","name":"thumbs up","word":false}]}""")
         assertEquals(listOf(ReactionChip(1, "X", listOf("W1QSO", "N0DEMO"), true, true)), new.broadcast[0].reactions)
         assertTrue(new.broadcast[0].canReact)
         assertEquals(listOf("W1QSO"), new.broadcast[1].holders)
@@ -112,6 +117,7 @@ class MessageLookTest {
         assertEquals("CN87ux", new.stations[0].locator)
         assertEquals("in a session", new.stations[0].noPing)
         assertEquals("FN42", new.home)
+        assertEquals(false, new.sessions)
         assertEquals(listOf(ReactionKind(1, "X", "thumbs up", false)), new.palette)
 
         val old = RadioSnapshot.parse("""{$rest,"broadcast":[{"id":7,"from":"K7QTH","text":"hello","to":"","ours":false,"time":5,"state":"","kind":0}],"stations":[
@@ -119,6 +125,7 @@ class MessageLookTest {
             {"call":"F5QRN","where":"no locator","status":"","heard":"","snr":""}]}""")
         assertEquals(listOf("CN87", "FN42aa", ""), old.stations.map { it.locator })
         assertEquals("", old.home)
+        assertNull("one that doesn't say offers sessions as it always did", old.sessions)
         assertTrue(old.palette.isEmpty() && old.broadcast[0].reactions.isEmpty() && !old.broadcast[0].canReact)
     }
 }

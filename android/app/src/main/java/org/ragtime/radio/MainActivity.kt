@@ -238,7 +238,7 @@ private fun RadioApp(model: RadioModel) {
                             // so it is asked for here. Its row and the answers show in Broadcast.
                             Row {
                                 TextButton(onClick={model.action("checkin")},enabled=state.ready) { Text("Roll call") }
-                                TextButton(onClick={manualCall=true},enabled=state.ready&&state.dataUp&&!state.active) { Text("Call station") }
+                                if(model.sessionsOn)TextButton(onClick={manualCall=true},enabled=state.ready&&state.dataUp&&!state.active) { Text("Call station") }
                             }
                         } }
                         // Not connected, the tip is also the way to Settings.
@@ -258,7 +258,8 @@ private fun RadioApp(model: RadioModel) {
                 if(view=="Field desk") FieldStatus(state,onGear={ gears=true },onDial={ dial=true },onTune={ model.action("atu-tune") })
                 Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected=thread=="Broadcast",onClick={thread="Broadcast"},label={Text("Broadcast")})
-                    FilterChip(selected=thread=="Ragchew",onClick={thread="Ragchew"},label={Text(if(state.active)state.peer else "Session")})
+                    // Sessions off in Settings: no button for one, but the one we are in, or still reading, stays.
+                    if(model.sessionsOn||state.active||thread=="Ragchew")FilterChip(selected=thread=="Ragchew",onClick={thread="Ragchew"},label={Text(if(state.active)state.peer else "Session")})
                 }
                 state.files.filter { it.live && if(thread=="Broadcast")it.via=="Broadcast" else it.via=="Session"&&it.peer==state.peer }
                     .take(2).forEach { file->
@@ -267,7 +268,7 @@ private fun RadioApp(model: RadioModel) {
                     }
                 if(thread=="Ragchew") {
                     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Text(state.sessionStatus.ifEmpty { "Choose a station to start a session." },Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                        Text(state.sessionStatus.ifEmpty { if(model.sessionsOn)"Choose a station to start a session." else "Sessions are off in Settings." },Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
                         if(state.active)TextButton(onClick={leave=true}) { Text("Leave") }
                         else TextButton(onClick={returnTo=null;view="Stations"}) { Text("Stations") }
                     }
@@ -343,12 +344,13 @@ private fun RadioApp(model: RadioModel) {
             Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(station.call,style=MaterialTheme.typography.headlineSmall)
                 Text("${station.status}\n${station.where}\n${station.snr} · heard ${station.heard}")
-                Button(enabled=state.ready&&state.dataUp&&(!state.active||state.peer==station.call),onClick={
+                if(model.sessionsOn||state.active&&state.peer==station.call)Button(enabled=state.ready&&state.dataUp&&(!state.active||state.peer==station.call),onClick={
                     if(state.active){picked=null;openSession()}
                     else model.action("call",station.call) { ok -> if(ok){picked=null;openSession()} }
                 }) { Text(if(state.active&&state.peer==station.call)"Open session" else "Call ${station.call}") }
                 OutlinedButton(onClick={broadcastDraft="@${station.call} ";returnTo=view;view="Conversations";thread="Broadcast";picked=null}) { Text("Message on Broadcast") }
                 if(state.active&&state.peer!=station.call)Text("Leave your current session before calling another station.",style=MaterialTheme.typography.bodySmall)
+                else if(!model.sessionsOn)Text("Sessions are off in Settings.",style=MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -449,7 +451,7 @@ private fun HostControls(model: RadioModel, onConnected: () -> Unit, onAbout:()-
     var demo by rememberSaveable { mutableStateOf(model.demoActive) }
     var clearTrip by remember { mutableStateOf(false) }
     LaunchedEffect(model.demoActive) { demo=model.demoActive }
-    LazyColumn(Modifier.fillMaxWidth().imePadding(),contentPadding=PaddingValues(start=24.dp,end=24.dp,bottom=32.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().imePadding().testTag("settings"),contentPadding=PaddingValues(start=24.dp,end=24.dp,bottom=32.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item { Text("Settings",style=MaterialTheme.typography.headlineSmall) }
         item {
             Text("Raggety ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}",style=MaterialTheme.typography.bodySmall)
@@ -545,6 +547,19 @@ private fun HostControls(model: RadioModel, onConnected: () -> Unit, onAbout:()-
             }
             if(actors)CastDialog(model,state.stations.map { it.call },onDismiss={actors=false})
         }
+        // Sessions, both ways: at a computer it is the computer's Accept sessions.
+        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f).padding(end=12.dp)) {
+                Text("Sessions")
+                Text(when {
+                    !model.canSetSessions -> if(state.connection=="Connected")"Update Ragtime on the computer to change this from here." else "The computer's Accept sessions: connect to change it."
+                    model.sessionsOn -> "Other stations can call you, and you can call them, for a one-to-one session."
+                    state.active -> "Off once you leave the session with ${state.peer}."
+                    else -> "Off: nobody can call you, and Raggety doesn't offer to call anyone. Broadcast works as before."
+                },style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked=model.sessionsOn,onCheckedChange={model.setSessions(it)},enabled=model.canSetSessions,modifier=Modifier.testTag("sessions-switch"))
+        } }
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text("500 Hz modes only");Switch(checked=state.narrow,onCheckedChange={model.action("narrow",it.toString())},enabled=state.ready)
         } }

@@ -223,7 +223,7 @@ internal fun ReactionChips(row: ChatRow, onReact: (Int) -> Unit) {
     }
 }
 
-/** The menu a press and hold on a Broadcast line opens: what each item can do now, from the snapshot alone. */
+/** The menu a press and hold on a Broadcast line opens: what each item can do now, from the snapshot alone. session: empty when there is none to offer. */
 internal data class LineMenu(val call: String, val session: String, val canSession: Boolean, val ping: String, val canPing: Boolean, val react: Boolean) {
     companion object {
         private val CALL = Regex("[A-Z0-9/-]{1,10}")
@@ -238,7 +238,8 @@ internal data class LineMenu(val call: String, val session: String, val canSessi
                 !s.ready -> "not on D2G"
                 else -> s.stations.firstOrNull { it.call == row.from }?.noPing ?: if(s.active) "our session holds D2G" else ""
             }
-            return LineMenu(row.from, if(here) "Open session" else "Request session", here || (s.ready && s.dataUp && !s.active),
+            // Sessions off in Settings: none to ask for, only the one we may still be in.
+            return LineMenu(row.from, if(here) "Open session" else if(s.sessions == false) "" else "Request session", here || (s.ready && s.dataUp && !s.active),
                 if(why.isEmpty()) "Ping station" else "Ping station ($why)", why.isEmpty(), knows && row.canReact && s.ready)
         }
         /** The entry line addressed to call, keeping what was typed: "@W1QSO " in front, in place of another station's. */
@@ -263,7 +264,7 @@ internal fun LineMenuItems(menu: LineMenu, row: ChatRow, palette: List<ReactionK
     var reacting by remember { mutableStateOf(false) }
     if(!reacting) {
         Text(menu.call, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        DropdownMenuItem(text = { Text(menu.session) }, enabled = menu.canSession, onClick = onSession, modifier = Modifier.testTag("menu-session"))
+        if(menu.session.isNotEmpty()) DropdownMenuItem(text = { Text(menu.session) }, enabled = menu.canSession, onClick = onSession, modifier = Modifier.testTag("menu-session"))
         DropdownMenuItem(text = { Text("@reply") }, onClick = onReply, modifier = Modifier.testTag("menu-reply"))
         DropdownMenuItem(text = { Text(menu.ping) }, enabled = menu.canPing, onClick = onPing, modifier = Modifier.testTag("menu-ping"))
         if(menu.react) DropdownMenuItem(text = { Text("React to message") }, onClick = { reacting = true }, modifier = Modifier.testTag("menu-react"))

@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * What the conversations and Stations show and do beside the words, on demo
  * mode's net: no bench and no modem. The press and hold menu with a ping, a
- * reaction and a reply; the badges and both clocks; and Globus in its frame,
+ * reaction and a reply; the badges and both clocks; Settings > Sessions off; and Globus in its frame,
  * under the list or beside it.
  */
 class ChatScreenTest {
@@ -21,9 +21,9 @@ class ChatScreenTest {
         app.runOnUiThread { model.connect(HostSettings(call=model.settings.call,demo=true)) }
         app.waitUntil(20000) { model.demoActive&&model.snapshot.ready&&model.snapshot.dataUp }
         // First launch opens Settings by itself: out of the way.
-        if(app.onAllNodesWithTag("demo-switch").fetchSemanticsNodes().isNotEmpty()) {
+        if(app.onAllNodesWithTag("settings").fetchSemanticsNodes().isNotEmpty()) {
             androidx.test.espresso.Espresso.pressBack()
-            app.waitUntil(5000) { app.onAllNodesWithTag("demo-switch").fetchSemanticsNodes().isEmpty() }
+            app.waitUntil(5000) { app.onAllNodesWithTag("settings").fetchSemanticsNodes().isEmpty() }
         }
         app.waitUntil(60000) { model.snapshot.stations.size>=4&&model.snapshot.broadcast.any { it.from=="K7QTH"&&it.kind==0 } }
     }
@@ -72,6 +72,48 @@ class ChatScreenTest {
         }
     }
 
+    /** Settings > Sessions off: no button, no menu item and no Call for one; Broadcast as before; and all back with it on. */
+    @Test fun sessionsOffOffersNone() {
+        fun setSessions(on:Boolean) {
+            app.onNodeWithContentDescription("Settings").performClick()
+            app.onNodeWithTag("settings").performScrollToNode(hasTestTag("sessions-switch"))
+            app.onNodeWithTag("sessions-switch").performClick()
+            app.waitUntil(5000) { model.sessionsOn==on&&model.snapshot.sessions==on }
+            androidx.test.espresso.Espresso.pressBack()
+            app.waitUntil(5000) { app.onAllNodesWithTag("settings").fetchSemanticsNodes().isEmpty() }
+        }
+        val was=model.sessionsOn
+        try {
+            app.runOnUiThread { model.setSessions(true) }
+            startDemo()
+            setSessions(false)
+            tab("Conversations").performClick()
+            app.onNodeWithText("Session").assertDoesNotExist()
+            openMenu()
+            app.onNodeWithTag("menu-session").assertDoesNotExist()
+            app.onNodeWithTag("menu-ping").assertExists()
+            androidx.test.espresso.Espresso.pressBack()
+            tab("Stations").performClick()
+            app.onNodeWithText("Call station").assertDoesNotExist()
+            app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("K7QTH") and hasClickAction())
+            app.onNode(hasText("K7QTH") and hasClickAction()).performClick()
+            app.onNodeWithText("Sessions are off in Settings.").assertExists()
+            app.onNodeWithText("Call K7QTH").assertDoesNotExist()
+            androidx.test.espresso.Espresso.pressBack()
+            // Remembered: the next connection starts with none.
+            app.runOnUiThread { model.demoOff() }
+            app.waitUntil(10000) { !model.demoActive }
+            startDemo()
+            assertEquals(false,model.snapshot.sessions)
+            setSessions(true)
+            app.onNodeWithText("Call station").assertExists()
+            tab("Conversations").performClick()
+            app.onNode(hasText("Session") and hasClickAction()).assertExists()
+        } finally {
+            app.runOnUiThread { model.setSessions(was);model.demoOff() }
+        }
+    }
+
     @Test fun globusSitsUnderTheStationsOrBesideThem() {
         val was=model.globusOn
         try {
@@ -81,14 +123,17 @@ class ChatScreenTest {
             app.onNodeWithTag("globus").assertDoesNotExist()
             app.onNodeWithTag("globus-toggle").assertIsOff().performClick()
             app.onNodeWithTag("globus-view").assertExists()
-            fun list()=app.onNode(hasText("K7QTH") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+            // Half the height is the globe's: the row may be a scroll away.
+            fun row():SemanticsNodeInteraction { app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("K7QTH") and hasClickAction());return app.onNode(hasText("K7QTH") and hasClickAction()) }
+            fun list()=app.onNode(hasScrollToNodeAction()).fetchSemanticsNode().boundsInRoot
             fun frame()=app.onNodeWithTag("globus").fetchSemanticsNode().boundsInRoot
             app.runOnUiThread { app.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             app.waitUntil(10000) { app.activity.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT }
-            assertTrue("Under the list",frame().top>=list().top)
+            assertTrue("Under the list",frame().top>=list().bottom-1)
+            assertTrue("The list keeps room",list().height>=80)
 
             // A station tapped in the list has its path on the globe once its sheet is put away.
-            app.onNode(hasText("K7QTH") and hasClickAction()).performClick()
+            row().performClick()
             androidx.test.espresso.Espresso.pressBack()
             app.waitUntil(10000) { app.onAllNodes(hasTestTag("globus-caption") and hasText("K7QTH",substring=true)).fetchSemanticsNodes().isNotEmpty() }
             app.onNodeWithTag("globus-view").performTouchInput { swipeLeft();pinch(center-androidx.compose.ui.geometry.Offset(40f,0f),center-androidx.compose.ui.geometry.Offset(160f,0f),

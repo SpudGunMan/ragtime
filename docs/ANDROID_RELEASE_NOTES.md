@@ -12,7 +12,9 @@
 - Stations has Globus: tick its box for the stations heard on a globe lit as the earth is now, under the list or, with the phone on its side, beside it. Tap a station to see the path to it.
 - Field desk has Tune Ant when you sit at a computer whose rig has an antenna tuner.
 - The Ragchew button is now Session.
+- Settings has Sessions: off, nobody can call you for one and Raggety doesn't offer to start one. Broadcast works as before.
 - Fixed: files broadcast the first time a callsign was used on a phone, and in every demo, went out without a seal, which other stations need to ask for the pieces they missed.
+- Fixed: after a ragchew with Raggety, a desktop Ragtime said Raggety doesn't answer pings.
 
 ## 0.2.0, build 3
 

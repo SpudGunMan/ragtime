@@ -74,7 +74,9 @@ internal data class RadioSnapshot(
     /** The computer's hot frequencies, when Raggety sits at one that gives them. */
     val hot: HotList? = null,
     /** The station's own locator, and the reactions there are to give: none from a desktop that can't take one. */
-    val home: String = "", val palette: List<ReactionKind> = emptyList()
+    val home: String = "", val palette: List<ReactionKind> = emptyList(),
+    /** Whether the station takes sessions; null from a desktop that doesn't say. */
+    val sessions: Boolean? = null
 ) {
     companion object {
         fun parse(text: String): RadioSnapshot {
@@ -98,7 +100,8 @@ internal data class RadioSnapshot(
                         it.optBoolean("picture"),it.optBoolean("voice"))
                 } },
                 gear=GearState.parse(j.optJSONObject("gear")),rig=RigState.parse(j.optJSONObject("rig")),hot=HotList.parse(j.optJSONObject("hot")),
-                home=j.optString("home"),palette=ReactionKind.parse(j.optJSONArray("palette")))
+                home=j.optString("home"),palette=ReactionKind.parse(j.optJSONArray("palette")),
+                sessions=if(j.has("sessions"))j.getBoolean("sessions") else null)
         }
     }
 }
@@ -138,6 +141,23 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     var globusOn by mutableStateOf(preferences.getBoolean("globus",false))
         private set
     fun showGlobus(on:Boolean) { globusOn=on;preferences.edit().putBoolean("globus",on).apply() }
+    // Settings > Sessions, for the engines here. On unless the operator says otherwise.
+    private var sessionsKept by mutableStateOf(preferences.getBoolean("sessions",true))
+    @Volatile private var sessionsWanted=preferences.getBoolean("sessions",true)
+    /** Seated at a computer, the switch is its own Accept sessions, and kept there. */
+    val sessionsAtComputer: Boolean get()=settings.desk&&!demoActive
+    /** Whether there are sessions at all: others may call us, and Raggety offers to call them. */
+    val sessionsOn: Boolean get()=if(sessionsAtComputer)snapshot.sessions!=false else sessionsKept
+    /** A computer from before the switch, or none connected, has nothing to change. */
+    val canSetSessions: Boolean get()=!sessionsAtComputer||(snapshot.connection=="Connected"&&snapshot.sessions!=null)
+    fun setSessions(on:Boolean) {
+        if(!sessionsAtComputer) {
+            sessionsKept=on;sessionsWanted=on
+            preferences.edit().putBoolean("sessions",on).apply()
+            // Not connected, there is no engine to tell: the next Connect does.
+            worker.execute { guarded { if(seat?.remote==false) { seat?.action("sessions",on.toString());publish() } } }
+        } else action("sessions",on.toString())
+    }
     // Reading the net aloud, each station in a voice of its own (Speech.kt, Speaker.kt).
     var readMode by mutableStateOf(ReadMode.of(preferences.getString("read",null)))
         private set
@@ -264,7 +284,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
                     android.os.Build.MODEL ?: "Phone",{ id,token ->
                         if(token.isEmpty())preferences.edit().remove(key).apply() else preferences.edit().putString(key,"$id $token").apply()
                     }) { publish() } // snapshots that come while an upload waits
-            } else LocalSeat(link,valid.call,valid.locator,directory)
+            } else LocalSeat(link,valid.call,valid.locator,directory,sessionsWanted)
             lastJson="";requested=true;error="";status="Connecting";publish()
         } }
     }

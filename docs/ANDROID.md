@@ -95,6 +95,7 @@ only the words, and the phone picks the badge from those it knows.
 
 - *Request session* calls the station (*Open session* when it is the one
   we are in a ragchew with).
+  With sessions off it isn't there.
 - *@reply* puts `@CALL` in front of the entry line, keeping what is typed.
 - *Ping station* sends a Ping (PROTOCOL.md, "Pings"); its row shows the
   Pong. When it can't go the item is greyed with the reason, the station's
@@ -108,6 +109,22 @@ A line's reactions show under it as chips with the stations' calls
 gives the same; a tap on ours takes it back while it still waits to ride
 in a burst. The actions are `ping` (a call) and `react` (the line's `id`
 and the code, `41 1`; code 0 takes ours back).
+
+## Sessions on or off
+
+Settings > Sessions is on until switched off, and the phone remembers it.
+Off, there are none either way: the modem refuses calls (`LISTEN OFF`),
+the next Hello tells other stations so and they show us as No sessions,
+and Raggety offers no call of its own: no Session button, no Call station,
+no Call on a station and no Request session. A session under way when it
+is switched off goes on until it is left. Broadcast is as before.
+
+On its own modem the phone keeps the choice and tells the engines before
+they open to the modem (the action `sessions`, `true` or `false`; the
+snapshot's `sessions` says which it is). Seated at a desktop, the switch
+is the desktop's own Accept sessions, and is kept there: the desktop
+itself can still call out with it off. A desktop that gives no `sessions`
+is from before the switch, so it is greyed.
 
 ## Globus
 
@@ -189,7 +206,7 @@ received folder.
 **The desk.** What a seat may do is `client::Desk`, which `MainFrame` is:
 the snapshot, the actions, a picture's bytes as they come, and the folder
 uploads go to. Its actions are Raggety's (`broadcast`, `session`, `call`,
-`leave`, `abort`, `pause`, `narrow`, `checkin`, `ping`, `react`, the `gear` ones, the file
+`leave`, `abort`, `pause`, `narrow`, `sessions`, `checkin`, `ping`, `react`, the `gear` ones, the file
 ones and the uploads' sends), done as the window's own buttons do them
 but with no box asking: whoever acts is at the desk. A desktop has a rig,
 so it adds five: `qsy` (the dial in Hz, set as a hot frequency is,

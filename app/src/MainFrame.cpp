@@ -922,10 +922,7 @@ void MainFrame::buildLayout()
     autoAlc_.setEnabled(bar_->autoAlc->GetValue());
     bar_->autoAlc->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) { setAutoAlc(e.IsChecked()); });
     bar_->acceptSessions->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) {
-        acceptWanted_ = e.IsChecked();
-        saveBool(keys::ACCEPT_SESSIONS, e.IsChecked());
-        applyPrefs(false);
-        applySending();
+        setAcceptSessions(e.IsChecked());
     });
 
     // The station list.
@@ -3343,6 +3340,15 @@ void MainFrame::setPaused(bool paused)
     applySending();
 }
 
+void MainFrame::setAcceptSessions(bool accept)
+{
+    acceptWanted_ = accept;
+    bar_->acceptSessions->SetValue(accept);
+    saveBool(keys::ACCEPT_SESSIONS, accept);
+    applyPrefs(false);
+    applySending();
+}
+
 void MainFrame::applySending()
 {
     uint64_t now = HostConnection::nowMs();
@@ -5253,6 +5259,11 @@ bool MainFrame::deskAction(const std::string& name, const std::string& value, ui
     if (name == "narrow")
     {
         setNarrow(value == "true");
+        return true;
+    }
+    if (name == "sessions")
+    {
+        setAcceptSessions(value == "true");
         return true;
     }
     if (name == "checkin")

@@ -13,6 +13,12 @@ import org.junit.Test
  */
 class DemoModeTest {
     @get:Rule val app=createAndroidComposeRule<MainActivity>()
+    /** Settings is a list that only holds what is in sight: the demo's switch is near its foot. */
+    private fun setting(what:SemanticsMatcher):SemanticsNodeInteraction {
+        app.onNodeWithTag("settings").performScrollToNode(what)
+        return app.onNode(what)
+    }
+    private fun demoSwitch()=setting(hasTestTag("demo-switch"))
 
     @Test fun demoRunsBehindItsBannerAndTheGuideLeadsThroughIt() {
         val model=app.activity.radioModel
@@ -23,13 +29,13 @@ class DemoModeTest {
             if(app.onAllNodesWithText("Settings").fetchSemanticsNodes().isEmpty())
                 app.onNodeWithContentDescription("Settings").performClick()
             // The switch is the demo: turned on, it starts and the sheet makes way.
-            app.onNodeWithTag("demo-switch").performScrollTo()
+            demoSwitch()
             if(app.onAllNodes(hasTestTag("demo-switch") and isOn()).fetchSemanticsNodes().isNotEmpty())
                 app.onNodeWithTag("demo-switch").performClick()
             app.onNodeWithTag("demo-switch").assertIsOff()
-            app.onNodeWithText("Connect").assertExists()
-            app.onNodeWithTag("demo-switch").performClick()
-            app.waitUntil(5000) { app.onAllNodesWithTag("demo-switch").fetchSemanticsNodes().isEmpty() }
+            setting(hasText("Connect")).assertExists()
+            demoSwitch().performClick()
+            app.waitUntil(5000) { app.onAllNodesWithTag("settings").fetchSemanticsNodes().isEmpty() }
 
             app.waitUntil(20000) { model.demoActive&&model.snapshot.ready&&model.snapshot.dataUp }
             val call=model.settings.call
@@ -72,19 +78,19 @@ class DemoModeTest {
             // The switch turned off ends the demo there and then: the bar comes
             // down, the ragchew is left, and the switch stays off.
             app.onNodeWithContentDescription("Settings").performClick()
-            app.onNodeWithTag("demo-switch").performScrollTo().assertIsOn()
+            demoSwitch().assertIsOn()
             // While it runs the real host's fields are out of reach, and there
             // is nothing to press but the switch.
-            app.onNode(hasText("Host name or IP address") and isNotEnabled()).assertExists()
-            app.onNode(hasSetTextAction() and hasText("Callsign")).assertExists()
+            setting(hasSetTextAction() and hasText("Callsign")).assertExists()
+            setting(hasText("Host name or IP address") and isNotEnabled()).assertExists()
             app.onNodeWithText("Connect").assertDoesNotExist()
             app.onNodeWithText("Start demo").assertDoesNotExist()
-            app.onNodeWithTag("demo-switch").performClick()
+            demoSwitch().performClick()
             app.waitUntil(15000) { !model.demoActive&&model.snapshot.connection=="Disconnected" }
-            app.onNodeWithTag("demo-switch").assertIsOff()
+            demoSwitch().assertIsOff()
             assertFalse(model.settings.demo)
             androidx.test.espresso.Espresso.pressBack()
-            app.waitUntil(5000) { app.onAllNodesWithTag("demo-switch").fetchSemanticsNodes().isEmpty() }
+            app.waitUntil(5000) { app.onAllNodesWithTag("settings").fetchSemanticsNodes().isEmpty() }
             app.onNodeWithText("DEMO MODE").assertDoesNotExist()
             assertTrue("Nothing the demo's stations said outlives the banner",
                 model.snapshot.stations.isEmpty()&&model.snapshot.broadcast.isEmpty()&&model.snapshot.session.isEmpty())
@@ -93,7 +99,7 @@ class DemoModeTest {
             app.onNode(hasText("Stations") and isSelectable()).performClick()
             app.onNodeWithText("Connect to your Data2G host to hear stations.").performClick()
             app.onNodeWithText("Settings").assertExists()
-            app.onNodeWithTag("demo-switch").performScrollTo().assertIsOff()
+            demoSwitch().assertIsOff()
         } finally {
             app.runOnUiThread { model.disconnect() }
         }

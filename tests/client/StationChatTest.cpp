@@ -198,6 +198,46 @@ int main()
         }));
         CHECK(a.client.action("abort", "", now));
         CHECK(run(air, both, [&] { return a.has("active", "false") && b.has("active", "false"); }));
+
+        // Sessions off: nobody's call gets through and we make none, and the
+        // next line's Hello tells the net. On again, all is as before.
+        CHECK(a.has("sessions", "true") && b.has("sessions", "true"));
+        CHECK_EQ(refusal(b, "sessions", "false"), std::string("done"));
+        CHECK(b.has("sessions", "false"));
+        CHECK(run(air, both, [&] { return !hostB.listening(); }));
+        CHECK_EQ(refusal(b, "call", "TESTA"), std::string("Sessions are off in Settings"));
+        CHECK(b.has("active", "false"));
+        CHECK(a.client.action("call", "TESTB", now));
+        CHECK(run(air, both, [&] { return a.has("active", "false"); }, 60000));
+        CHECK(b.has("active", "false"));
+        CHECK(run(air, both, [&] { return a.has("ready", "true") && station(b, "TESTA").stringAt("noPing")->empty(); }));
+        CHECK(b.client.action("broadcast", "broadcast only tonight", now));
+        CHECK(run(air, both, [&] { return badge(b, "broadcast only") == "sent"; }));
+        CHECK(run(air, both, [&] { return station(a, "TESTB").stringAt("status")->find("No sessions") != std::string::npos; }));
+        CHECK_EQ(refusal(b, "sessions", "true"), std::string("done"));
+        CHECK(run(air, both, [&] { return hostB.listening(); }));
+        CHECK(b.client.action("call", "TESTA", now));
+        CHECK(run(air, both, [&] { return a.has("phase", "2") && b.has("phase", "2"); }));
+        // Switched off in one: it goes on until it is left, and then none.
+        CHECK_EQ(refusal(b, "sessions", "false"), std::string("done"));
+        CHECK(b.client.action("session", "still here", now));
+        CHECK(run(air, both, [&] {
+            const json::Value all = shown(b);
+            const auto* rows = all.arrayAt("session");
+            return !rows->items.empty() && *rows->items.back().stringAt("badge") == "delivered";
+        }));
+        CHECK(b.has("phase", "2"));
+        CHECK(b.client.action("abort", "", now));
+        CHECK(run(air, both, [&] { return a.has("active", "false") && b.has("active", "false"); }));
+        CHECK_EQ(refusal(b, "call", "TESTA"), std::string("Sessions are off in Settings"));
+    }
+    {
+        // Off before the modem is there: it is told so from the start.
+        Phone c("TESTB", (base / "c").string(), hostB.kissPort(), hostB.commandPort());
+        CHECK(c.client.action("sessions", "false", now));
+        CHECK(run(air, {&c}, [&] { return c.has("ready", "true"); }));
+        CHECK(!hostB.listening());
+        CHECK(c.has("sessions", "false"));
     }
     {
         // From the log, a line keeps its state's badge and no seal's.
