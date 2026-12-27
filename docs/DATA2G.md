@@ -30,7 +30,17 @@ were read at master
 (2026-12-10), after v1.0.0-beta2. RXFROM (Data2G PR #512, "The sender
 heard" below), Hand calls (Data2G PR #506) and WIDE Hands (Data2G PR
 #521, "Hand calls" and "WIDE Hands" below) were read at v1.0.0-beta4
-(2026-12-17).
+(2026-12-17). Data2G's final
+[v1.0.0](https://github.com/arodland/Data2G/tree/086bab1) (086bab1,
+2026-12-27) was read against this page for Ragtime 1.0.0: since beta4
+its host holds a session's last `BUFFER` count, sent before
+`DISCONNECTED`, when the session ends with bytes unacked (#492), where
+it used to fall to 0; it doesn't abandon on an ACK its own data may
+have crossed (#591); and it drops a CONNECT or CQ whose callsign is
+empty or has a space, and unknown session subtypes. None changes a
+line Ragtime sends or reads: `HostLink` takes `BUFFER` only while a
+session is up, and `VERSION Data2G 1.0.0` takes calls
+(`link::versionTakesCalls`).
 
 ## Where to look in Data2G
 
