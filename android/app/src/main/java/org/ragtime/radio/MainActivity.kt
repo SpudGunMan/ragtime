@@ -30,13 +30,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 
 class MainActivity : ComponentActivity() {
     internal val radioModel by lazy { RadioRuntime.model(application) }
@@ -89,6 +86,8 @@ private fun RadioApp(model: RadioModel) {
     var exportPath by rememberSaveable { mutableStateOf("") }
     var exportName by rememberSaveable { mutableStateOf("") }
     var tips by rememberSaveable { mutableStateOf(true) }
+    // The station Globus draws the path to: the last one tapped, in the list or on the globe.
+    var globusPick by rememberSaveable { mutableStateOf("") }
     val demo=model.demoActive
     // With the keyboard up there is room for the conversation and the entry
     // field and little else: the demo's tips step aside, or the field is
@@ -222,39 +221,44 @@ private fun RadioApp(model: RadioModel) {
                 thread=tip.thread;returnTo=null;if(!chat)view="Conversations"
             },onHide={tips=false})
             if(view=="Stations") {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    if(state.active) item {
-                        Surface(onClick={openSession()},color=MaterialTheme.colorScheme.primaryContainer,shape=MaterialTheme.shapes.large) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                Text("Ragchewing with ${state.peer}",fontWeight=FontWeight.Medium)
-                                Text(state.sessionStatus,style=MaterialTheme.typography.bodySmall)
+                StationsLayout(model.globusOn,list={ place -> Column(place) {
+                    GlobusToggle(model.globusOn) { model.showGlobus(it) }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        if(state.active) item {
+                            Surface(onClick={openSession()},color=MaterialTheme.colorScheme.primaryContainer,shape=MaterialTheme.shapes.large) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                    Text("Ragchewing with ${state.peer}",fontWeight=FontWeight.Medium)
+                                    Text(state.sessionStatus,style=MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
-                    }
-                    item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                        Text("On the net",style=MaterialTheme.typography.titleMedium)
-                        // A roll call asks every station to check in: it fills this list,
-                        // so it is asked for here. Its row and the answers show in Broadcast.
-                        Row {
-                            TextButton(onClick={model.action("checkin")},enabled=state.ready) { Text("Roll call") }
-                            TextButton(onClick={manualCall=true},enabled=state.ready&&state.dataUp&&!state.active) { Text("Call station") }
+                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                            Text("On the net",style=MaterialTheme.typography.titleMedium)
+                            // A roll call asks every station to check in: it fills this list,
+                            // so it is asked for here. Its row and the answers show in Broadcast.
+                            Row {
+                                TextButton(onClick={model.action("checkin")},enabled=state.ready) { Text("Roll call") }
+                                TextButton(onClick={manualCall=true},enabled=state.ready&&state.dataUp&&!state.active) { Text("Call station") }
+                            }
+                        } }
+                        // Not connected, the tip is also the way to Settings.
+                        if(state.stations.isEmpty())item {
+                            if(state.ready) Text("Stations will appear as you hear traffic on D2G.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            else Text("Connect to your Data2G host to hear stations.",color=MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier=Modifier.fillMaxWidth().clickable { radio=true })
                         }
-                    } }
-                    // Not connected, the tip is also the way to Settings.
-                    if(state.stations.isEmpty())item {
-                        if(state.ready) Text("Stations will appear as you hear traffic on D2G.",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        else Text("Connect to your Data2G host to hear stations.",color=MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier=Modifier.fillMaxWidth().clickable { radio=true })
+                        items(state.stations,key={it.call}) { station ->
+                            ListItem(modifier=Modifier.clickable { picked=station;globusPick=station.call },
+                                colors=if(model.globusOn&&station.call==globusPick)ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
+                                headlineContent={Text(station.call)},supportingContent={Text("${station.status}\n${station.where}")},trailingContent={Column(horizontalAlignment=Alignment.End){Text(station.snr,style=MaterialTheme.typography.labelMedium);Text(station.heard,style=MaterialTheme.typography.labelSmall)}})
+                        }
                     }
-                    items(state.stations,key={it.call}) { station ->
-                        ListItem(modifier=Modifier.clickable { picked=station },headlineContent={Text(station.call)},supportingContent={Text("${station.status}\n${station.where}")},trailingContent={Column(horizontalAlignment=Alignment.End){Text(station.snr,style=MaterialTheme.typography.labelMedium);Text(station.heard,style=MaterialTheme.typography.labelSmall)}})
-                    }
-                }
+                } }) { place -> GlobusPane(state,globusPick,onPick={ globusPick=it },modifier=place) }
             } else if(chat) {
-                if(view=="Field desk") FieldStatus(state,onGear={ gears=true },onDial={ dial=true })
+                if(view=="Field desk") FieldStatus(state,onGear={ gears=true },onDial={ dial=true },onTune={ model.action("atu-tune") })
                 Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected=thread=="Broadcast",onClick={thread="Broadcast"},label={Text("Broadcast")})
-                    FilterChip(selected=thread=="Ragchew",onClick={thread="Ragchew"},label={Text(if(state.active)state.peer else "Ragchew")})
+                    FilterChip(selected=thread=="Ragchew",onClick={thread="Ragchew"},label={Text(if(state.active)state.peer else "Session")})
                 }
                 state.files.filter { it.live && if(thread=="Broadcast")it.via=="Broadcast" else it.via=="Session"&&it.peer==state.peer }
                     .take(2).forEach { file->
@@ -263,7 +267,7 @@ private fun RadioApp(model: RadioModel) {
                     }
                 if(thread=="Ragchew") {
                     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Text(state.sessionStatus.ifEmpty { "Choose a station to start a ragchew." },Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                        Text(state.sessionStatus.ifEmpty { "Choose a station to start a session." },Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
                         if(state.active)TextButton(onClick={leave=true}) { Text("Leave") }
                         else TextButton(onClick={returnTo=null;view="Stations"}) { Text("Stations") }
                     }
@@ -273,7 +277,9 @@ private fun RadioApp(model: RadioModel) {
                 LaunchedEffect(thread,rows.lastOrNull()?.id) { if(rows.isNotEmpty())listState.scrollToItem(rows.lastIndex) }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(if(view=="Field desk")8.dp else 16.dp)) {
                     if(rows.isEmpty())item { Text(if(thread=="Broadcast")"Broadcast messages will appear here. @CALL addresses a station on the public net." else "Session history appears here when you call a station.",color=MaterialTheme.colorScheme.onSurfaceVariant) }
-                    items(rows,key={it.id}) { row -> MessageRow(row,thread,view=="Field desk",model,state.files) { view="Files";returnTo=null } }
+                    items(rows,key={it.id}) { row -> MessageRow(row,thread,view=="Field desk",model,state,
+                        onSession={ call -> if(state.active&&state.peer==call)openSession() else model.action("call",call) { ok -> if(ok)openSession() } },
+                        onReply={ call -> LineMenu.reply(call,broadcastDraft).let { if(it.toByteArray().size<=2000)broadcastDraft=it } }) { view="Files";returnTo=null } }
                 }
                 val canSend=state.ready && (thread=="Broadcast"||state.phase==2)
                 Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -340,9 +346,9 @@ private fun RadioApp(model: RadioModel) {
                 Button(enabled=state.ready&&state.dataUp&&(!state.active||state.peer==station.call),onClick={
                     if(state.active){picked=null;openSession()}
                     else model.action("call",station.call) { ok -> if(ok){picked=null;openSession()} }
-                }) { Text(if(state.active&&state.peer==station.call)"Open ragchew" else "Call ${station.call}") }
+                }) { Text(if(state.active&&state.peer==station.call)"Open session" else "Call ${station.call}") }
                 OutlinedButton(onClick={broadcastDraft="@${station.call} ";returnTo=view;view="Conversations";thread="Broadcast";picked=null}) { Text("Message on Broadcast") }
-                if(state.active&&state.peer!=station.call)Text("Leave your current ragchew before calling another station.",style=MaterialTheme.typography.bodySmall)
+                if(state.active&&state.peer!=station.call)Text("Leave your current session before calling another station.",style=MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -351,7 +357,7 @@ private fun RadioApp(model: RadioModel) {
 }
 
 @Composable
-private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () -> Unit) {
+private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () -> Unit, onTune: () -> Unit) {
     Surface(color=MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text(state.mode.ifEmpty { if(state.ready)"Listening" else "Waiting for the modem" },style=MaterialTheme.typography.titleLarge)
@@ -361,31 +367,62 @@ private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () -> 
             GearButton(state.gear,state.ready,onGear)
             // The rig is the desktop's: a Data2G modem neither tells the dial nor changes it.
             val rig=state.rig
-            if(rig!=null)DialButton(rig,onDial)
+            if(rig!=null) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { DialButton(rig,onDial) }
+                    // The rig's antenna tuner, as the desktop's Tune by its Ear starts it: there for a rig that has one.
+                    if(rig.hasTuner)FilledTonalButton(onClick=onTune,enabled=rig.tunerRefusal.isEmpty(),modifier=Modifier.testTag("tune-ant")) { Text("Tune Ant") }
+                }
+                if(rig.hasTuner&&rig.tunerRefusal.isNotEmpty())Text("Tune Ant: ${rig.tunerRefusal}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             else Text("Dial frequency is not available from this host connection.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: RadioModel, files: List<TransferRow>, onFile:()->Unit) {
+private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: RadioModel, state: RadioSnapshot, onSession:(String)->Unit, onReply:(String)->Unit, onFile:()->Unit) {
     if(row.kind==2) { HorizontalDivider();return }
-    val clock=remember { SimpleDateFormat("HH:mm",Locale.ROOT).apply { timeZone=TimeZone.getTimeZone("UTC") } }
-    Surface(color=if(row.ours&&!compact)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=MaterialTheme.shapes.medium) {
-        Column(Modifier.fillMaxWidth().padding(if(compact)4.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                Text(row.from,style=MaterialTheme.typography.labelLarge)
-                Text(clock.format(Date(row.time))+" UTC",style=MaterialTheme.typography.labelSmall)
+    // A press and hold on another station's line in Broadcast: what there is to do about it.
+    val menu=if(place=="Broadcast")LineMenu.of(row,state) else null
+    var open by remember { mutableStateOf(false) }
+    val react={ code:Int -> model.action("react","${row.id} $code") }
+    Box {
+        if(row.isChat) Surface(color=if(row.ours&&!compact)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=MaterialTheme.shapes.medium,
+            modifier=Modifier.pressAndHold(if(menu==null)null else ({ open=true })).testTag("message")) {
+            Column(Modifier.fillMaxWidth().padding(if(compact)4.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text(row.from,style=MaterialTheme.typography.labelLarge)
+                    LineTimes(row.time)
+                }
+                Text((if(row.to.isNotEmpty())"@${row.to} " else "")+row.text)
+                // An inline picture, under its line: sharper each time more of it has come.
+                if(row.pictureSource.isNotEmpty()) InlinePicture(model,row.pictureSource,
+                    state.files.firstOrNull { it.key==row.file }?.done ?: 1L,"Picture from ${row.from}",maxWidth=if(compact)160 else 280,
+                    onDescribe={ model.describePicture(row,place) })
+                // A voice clip, once its file is whole.
+                if(row.voice&&row.path.isNotEmpty()) VoiceButton(model,row.path)
+                if(row.kind==1)TextButton(onClick=onFile) { Text("View in Files") }
+                ReactionChips(row) { react(it) }
+                // The seal's badge, or how far our line has got; a file's own state beside its badge.
+                val badge=Badge.of(row)
+                val words=listOfNotNull(row.state.takeIf { it.isNotEmpty()&&(badge==null||row.kind==1) },badge?.words(row)).joinToString(" · ")
+                if(words.isNotEmpty())Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    if(badge!=null)BadgeIcon(badge,null)
+                    Text(words,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            Text((if(row.to.isNotEmpty())"@${row.to} " else "")+row.text)
-            // An inline picture, under its line: sharper each time more of it has come.
-            if(row.pictureSource.isNotEmpty()) InlinePicture(model,row.pictureSource,
-                files.firstOrNull { it.key==row.file }?.done ?: 1L,"Picture from ${row.from}",maxWidth=if(compact)160 else 280,
-                onDescribe={ model.describePicture(row,place) })
-            // A voice clip, once its file is whole.
-            if(row.voice&&row.path.isNotEmpty()) VoiceButton(model,row.path)
-            if(row.kind==1)TextButton(onClick=onFile) { Text("View in Files") }
-            if(row.state.isNotEmpty())Text(row.state,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Row(Modifier.fillMaxWidth().pressAndHold(if(menu==null)null else ({ open=true })).testTag("net-line").padding(horizontal=if(compact)4.dp else 12.dp,vertical=2.dp),
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            // Pings, roll calls and notices: smaller and in italics, so the talk stands out from them.
+            Badge.of(row)?.let { BadgeIcon(it,it.words(row),14.dp) }
+            Text((if(row.from.isEmpty()||row.ours||row.text.contains(row.from))"" else "${row.from}: ")+row.text,Modifier.weight(1f),
+                style=MaterialTheme.typography.bodySmall,fontStyle=FontStyle.Italic,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            LineTimes(row.time,italic=true)
+        }
+        if(menu!=null)DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            LineMenuItems(menu,row,state.palette,onSession={ open=false;onSession(menu.call) },onReply={ open=false;onReply(menu.call) },
+                onPing={ open=false;model.action("ping",menu.call) },onReact={ open=false;react(it) })
         }
     }
 }

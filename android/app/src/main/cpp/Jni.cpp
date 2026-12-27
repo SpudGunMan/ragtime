@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "AndroidGlobus.h"
 #include "AndroidPictures.h"
 #include "DemoAir.h"
 #include "ragtime/client/Station.h"
@@ -366,6 +367,144 @@ Java_org_ragtime_radio_NativeCore_encodeVoice(JNIEnv* env, jobject, jshortArray 
         code();
         encoder->flush(frames);
         return array(env, ragtime::voice::makeSot(frames, ragtime::voice::PauseGate(), (uint8_t)codec));
+    }
+    catch (const std::exception& e) { fail(env, e); }
+    return nullptr;
+}
+// Globus (AndroidGlobus.h), by a number the app holds until it closes it.
+// No client and no lock of theirs: the scene has its own, so a finger's
+// stroke never waits for the modem.
+namespace
+{
+std::mutex globusMutex;
+std::map<jlong, std::shared_ptr<ragtime::android::GlobusScene>> globes;
+jlong nextGlobe = 1;
+std::shared_ptr<ragtime::android::GlobusScene> globeOf(jlong id)
+{
+    std::lock_guard<std::mutex> hold(globusMutex);
+    auto found = globes.find(id);
+    if (found == globes.end()) throw std::invalid_argument("No such globe");
+    return found->second;
+}
+} // namespace
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_ragtime_radio_NativeCore_globusOpen(JNIEnv* env, jobject)
+{
+    try
+    {
+        auto scene = std::make_shared<ragtime::android::GlobusScene>();
+        std::lock_guard<std::mutex> hold(globusMutex);
+        const jlong id = nextGlobe++;
+        globes[id] = std::move(scene);
+        return id;
+    }
+    catch (const std::exception& e) { fail(env, e); }
+    return 0;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_org_ragtime_radio_NativeCore_globusClose(JNIEnv*, jobject, jlong id)
+{
+    std::lock_guard<std::mutex> hold(globusMutex);
+    globes.erase(id);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_org_ragtime_radio_NativeCore_globusResize(JNIEnv* env, jobject, jlong id, jdouble width, jdouble height)
+{
+    try { globeOf(id)->resize(width, height); }
+    catch (const std::exception& e) { fail(env, e); }
+}
+// stations: a line each, the call, a tab and its locator.
+extern "C" JNIEXPORT void JNICALL
+Java_org_ragtime_radio_NativeCore_globusShow(JNIEnv* env, jobject, jlong id, jbyteArray home, jbyteArray stations, jbyteArray picked)
+{
+    try
+    {
+        std::vector<ragtime::android::GlobusScene::Station> list;
+        const std::string text = string(env, stations);
+        for (size_t at = 0; at < text.size();)
+        {
+            const size_t end = std::min(text.find('\n', at), text.size());
+            const std::string line = text.substr(at, end - at);
+            const size_t tab = line.find('\t');
+            if (tab != std::string::npos) list.push_back({line.substr(0, tab), line.substr(tab + 1)});
+            at = end + 1;
+        }
+        globeOf(id)->show(string(env, home), list, string(env, picked));
+    }
+    catch (const std::exception& e) { fail(env, e); }
+}
+// A finger down (0: whether the globe is there to hold), moved (1) and up (2).
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_ragtime_radio_NativeCore_globusTouch(JNIEnv* env, jobject, jlong id, jint what, jdouble x, jdouble y)
+{
+    try
+    {
+        auto scene = globeOf(id);
+        if (what == 0) return scene->grab(x, y) ? JNI_TRUE : JNI_FALSE;
+        if (what == 1) scene->dragTo(x, y);
+        else scene->letGo();
+        return JNI_TRUE;
+    }
+    catch (const std::exception& e) { fail(env, e); }
+    return JNI_FALSE;
+}
+// Closer by a factor; 0 goes back to the view that fits the path.
+extern "C" JNIEXPORT void JNICALL
+Java_org_ragtime_radio_NativeCore_globusZoom(JNIEnv* env, jobject, jlong id, jdouble factor)
+{
+    try
+    {
+        auto scene = globeOf(id);
+        if (factor == 0.0) scene->fit();
+        else scene->zoomBy(factor);
+    }
+    catch (const std::exception& e) { fail(env, e); }
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_ragtime_radio_NativeCore_globusStep(JNIEnv* env, jobject, jlong id, jdouble seconds, jlong unixSeconds)
+{
+    try { return globeOf(id)->step(seconds, (int64_t)unixSeconds) ? JNI_TRUE : JNI_FALSE; }
+    catch (const std::exception& e) { fail(env, e); }
+    return JNI_FALSE;
+}
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_org_ragtime_radio_NativeCore_globusFrame(JNIEnv* env, jobject, jlong id)
+{
+    try
+    {
+        const std::vector<float> frame = globeOf(id)->frame();
+        auto result = env->NewFloatArray((jsize)frame.size());
+        if (result && !frame.empty()) env->SetFloatArrayRegion(result, 0, (jsize)frame.size(), frame.data());
+        return result;
+    }
+    catch (const std::exception& e) { fail(env, e); }
+    return nullptr;
+}
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_ragtime_radio_NativeCore_globusLight(JNIEnv* env, jobject, jlong id)
+{
+    try { return array(env, globeOf(id)->light()); }
+    catch (const std::exception& e) { fail(env, e); }
+    return nullptr;
+}
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_ragtime_radio_NativeCore_globusAt(JNIEnv* env, jobject, jlong id, jdouble x, jdouble y, jdouble reach)
+{
+    try
+    {
+        const auto call = globeOf(id)->stationAt(x, y, reach);
+        return array(env, std::vector<uint8_t>(call.begin(), call.end()));
+    }
+    catch (const std::exception& e) { fail(env, e); }
+    return nullptr;
+}
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_ragtime_radio_NativeCore_globusCaption(JNIEnv* env, jobject, jlong id)
+{
+    try
+    {
+        const auto text = globeOf(id)->caption();
+        return array(env, std::vector<uint8_t>(text.begin(), text.end()));
     }
     catch (const std::exception& e) { fail(env, e); }
     return nullptr;

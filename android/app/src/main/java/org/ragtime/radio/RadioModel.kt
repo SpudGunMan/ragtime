@@ -25,13 +25,25 @@ import java.util.concurrent.TimeUnit
 internal data class ChatRow(val id: Long, val from: String, val text: String, val to: String, val ours: Boolean, val time: Long, val state: String, val kind: Int,
     val past: Boolean = false,
     // A file's row: its key while the file engines have it, its path once saved, and whether it is an inline picture or a voice clip.
-    val file: String = "", val path: String = "", val picture: Boolean = false, val voice: Boolean = false) {
+    val file: String = "", val path: String = "", val picture: Boolean = false, val voice: Boolean = false,
+    // Its badge by the engines' name for it (Badge), who holds it and who asked for it again; and the reactions it has and may take.
+    val badge: String = "", val holders: List<String> = emptyList(), val wanting: List<String> = emptyList(),
+    val canReact: Boolean = false, val reactions: List<ReactionChip> = emptyList()) {
     /** Where an inline picture's bytes are, for RadioModel.wantPicture; empty if this is no picture. */
     val pictureSource: String get() = if(!picture) "" else if(file.isNotEmpty()) file else if(path.isNotEmpty()) "p:$path" else ""
 }
 /** A station in Settings > Voice actors: its actor once cast, and whether the operator picked it. */
 internal data class CastRow(val call: String, val actor: Actor?, val pinned: Boolean, val sound: String)
-internal data class StationRow(val call: String, val where: String, val status: String, val heard: String, val snr: String)
+/** locator: its square, for Globus. noPing: why it can't be pinged now, or empty. */
+internal data class StationRow(val call: String, val where: String, val status: String, val heard: String, val snr: String,
+    val locator: String = "", val noPing: String = "") {
+    companion object {
+        private val LOCATOR = Regex("^[A-Ra-r]{2}[0-9]{2}([A-Xa-x]{2})?(?= |$)")
+        fun parse(j: JSONObject) = j.getString("where").let { where -> StationRow(j.getString("call"),where,j.getString("status"),j.getString("heard"),j.getString("snr"),
+            // A desktop from before Globus on the phone has it only in the line of where it is, "FN42 · 3,980 km".
+            if(j.has("locator")) j.getString("locator") else LOCATOR.find(where)?.value ?: "",j.optString("noPing")) }
+    }
+}
 internal data class TransferRow(val key:String,val via:String,val name:String,val peer:String,val state:String,val path:String,
     val size:Long,val done:Long,val time:Long,val ours:Boolean,val live:Boolean,val checked:Boolean,
     val receive:Boolean,val decline:Boolean,val cancel:Boolean,val resume:Boolean,val forget:Boolean,val error:String,
@@ -60,7 +72,9 @@ internal data class RadioSnapshot(
     val gear: GearState = GearState(),
     val rig: RigState? = null,
     /** The computer's hot frequencies, when Raggety sits at one that gives them. */
-    val hot: HotList? = null
+    val hot: HotList? = null,
+    /** The station's own locator, and the reactions there are to give: none from a desktop that can't take one. */
+    val home: String = "", val palette: List<ReactionKind> = emptyList()
 ) {
     companion object {
         fun parse(text: String): RadioSnapshot {
@@ -69,19 +83,22 @@ internal data class RadioSnapshot(
                 val array = j.getJSONArray(name)
                 return (0 until array.length()).map { i -> array.getJSONObject(i).let {
                     ChatRow(it.getLong("id"),it.getString("from"),it.getString("text"),it.optString("to"),it.getBoolean("ours"),it.getLong("time"),it.getString("state"),it.getInt("kind"),it.optBoolean("past"),
-                        it.optString("file"),it.optString("path"),it.optBoolean("picture"),it.optBoolean("voice"))
+                        it.optString("file"),it.optString("path"),it.optBoolean("picture"),it.optBoolean("voice"),
+                        it.optString("badge"),strings(it.optJSONArray("holders")),strings(it.optJSONArray("wanting")),
+                        it.optBoolean("canReact"),ReactionChip.parse(it.optJSONArray("reactions")))
                 } }
             }
             val stations = j.getJSONArray("stations")
             val files=j.optJSONArray("files")
-            return RadioSnapshot(ready=j.getBoolean("ready"),ptt=j.getBoolean("ptt"),busy=j.getBoolean("busy"),paused=j.getBoolean("paused"),narrow=j.getBoolean("narrow"),dataUp=j.getBoolean("dataUp"),mode=j.getString("mode"),channel=j.getString("channel"),peer=j.getString("peer"),active=j.getBoolean("active"),phase=j.getInt("phase"),incoming=j.optBoolean("incoming"),sessionStatus=j.getString("sessionStatus"),broadcast=rows("broadcast"),session=rows("session"),stations=(0 until stations.length()).map { i -> stations.getJSONObject(i).let { StationRow(it.getString("call"),it.getString("where"),it.getString("status"),it.getString("heard"),it.getString("snr")) } },
+            return RadioSnapshot(ready=j.getBoolean("ready"),ptt=j.getBoolean("ptt"),busy=j.getBoolean("busy"),paused=j.getBoolean("paused"),narrow=j.getBoolean("narrow"),dataUp=j.getBoolean("dataUp"),mode=j.getString("mode"),channel=j.getString("channel"),peer=j.getString("peer"),active=j.getBoolean("active"),phase=j.getInt("phase"),incoming=j.optBoolean("incoming"),sessionStatus=j.getString("sessionStatus"),broadcast=rows("broadcast"),session=rows("session"),stations=(0 until stations.length()).map { i -> StationRow.parse(stations.getJSONObject(i)) },
                 files=if(files==null)emptyList() else (0 until files.length()).map { i->files.getJSONObject(i).let {
                     TransferRow(it.getString("key"),it.getString("via"),it.getString("name"),it.getString("peer"),it.getString("state"),it.getString("path"),
                         it.getLong("size"),it.getLong("done"),it.getLong("time"),it.getBoolean("ours"),it.getBoolean("live"),it.getBoolean("checked"),
                         it.getBoolean("receive"),it.getBoolean("decline"),it.getBoolean("cancel"),it.getBoolean("resume"),it.getBoolean("forget"),it.getString("error"),
                         it.optBoolean("picture"),it.optBoolean("voice"))
                 } },
-                gear=GearState.parse(j.optJSONObject("gear")),rig=RigState.parse(j.optJSONObject("rig")),hot=HotList.parse(j.optJSONObject("hot")))
+                gear=GearState.parse(j.optJSONObject("gear")),rig=RigState.parse(j.optJSONObject("rig")),hot=HotList.parse(j.optJSONObject("hot")),
+                home=j.optString("home"),palette=ReactionKind.parse(j.optJSONArray("palette")))
         }
     }
 }
@@ -117,6 +134,10 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
         preferences.edit().putBoolean("alerts",on).apply()
         if(!on)alerts.clear()
     }
+    /** Stations' Globus box. Off until the operator ticks it, then as they left it. */
+    var globusOn by mutableStateOf(preferences.getBoolean("globus",false))
+        private set
+    fun showGlobus(on:Boolean) { globusOn=on;preferences.edit().putBoolean("globus",on).apply() }
     // Reading the net aloud, each station in a voice of its own (Speech.kt, Speaker.kt).
     var readMode by mutableStateOf(ReadMode.of(preferences.getString("read",null)))
         private set

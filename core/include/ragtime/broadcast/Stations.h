@@ -25,6 +25,10 @@ namespace ragtime
 namespace broadcast
 {
 
+// A status word (StatusView::word) that says the station is in a session:
+// "QRL", "QSO w/ KC2G". Not "QRL? 25 min ago", which is probably free.
+bool busyWord(const std::string& word);
+
 // The station list's columns. Their numbers are saved (the sort column)
 // and are menu ids, so they never change; ALL_COLUMNS is the order the
 // table shows them in.

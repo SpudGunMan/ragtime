@@ -19,6 +19,7 @@ add_subdirectory("${RAGTIME_ROOT}" ragtime)
 # sockets on loopback) with made-up stations on it: no modem and no radio.
 # The engines behind the snapshot are core's client::Station.
 add_library(ragtime_jni SHARED Jni.cpp "${RAGTIME_ROOT}/platform/android/AndroidPictures.cpp"
+    "${RAGTIME_ROOT}/platform/android/AndroidGlobus.cpp"
     "${RAGTIME_ROOT}/platform/android/DemoAir.cpp" "${RAGTIME_ROOT}/tests/FakeHost.cpp")
 target_include_directories(ragtime_jni PRIVATE "${RAGTIME_ROOT}/platform/android" "${RAGTIME_ROOT}/tests")
 target_link_libraries(ragtime_jni PRIVATE ragtime_core ragtime_image ragtime_audio)

@@ -37,7 +37,7 @@ class NavigationTest {
         app.onNode(hasSetTextAction() and hasText("To everyone on D2G")).performTextInput("kept broadcast draft")
         tab("Field desk").performClick()
         app.onNodeWithText("kept broadcast draft").assertExists()
-        app.onNodeWithText("Ragchew").performClick()
+        app.onNodeWithText("Session").performClick()
         app.onNodeWithText("kept broadcast draft").assertDoesNotExist()
         app.onNodeWithText("Broadcast").performClick()
         app.onNodeWithText("kept broadcast draft").assertExists()

@@ -284,6 +284,11 @@ void Stations::onRecord(const protocol::Record& record, uint64_t nowMs)
 // What the columns show
 //-------------------------------------------------------------------------
 
+bool busyWord(const std::string& word)
+{
+    return word == "QRL" || word.compare(0, 4, "QRL ") == 0 || word.compare(0, 6, "QSO w/") == 0;
+}
+
 StatusView Stations::status(const Station& s, uint64_t nowMs) const
 {
     using State = protocol::Status::State;

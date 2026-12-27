@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -37,7 +38,8 @@ Station::Station(const std::string& call, const std::string& locator,
     if (savedNumber_ > 0xffffff) savedNumber_ = 0;
     broadcast_.setSettings({link_.settings().callsign, locator, true, options.program, false,
                            protocol::TAKES_TEXT | protocol::TAKES_STATUS | protocol::TAKES_SEALS | protocol::TAKES_PINGS |
-                           protocol::TAKES_SESSION_FILES | protocol::TAKES_BROADCAST_FILES, {}}, savedNumber_);
+                           protocol::TAKES_SESSION_FILES | protocol::TAKES_BROADCAST_FILES | protocol::TAKES_REACTIONS, {}},
+                          savedNumber_);
     broadcastLog_.setPath(directory_ + "/broadcast.log");
     broadcast_.setLog(&broadcastLog_, now);
     session_.setSettings({link_.settings().callsign, locator, true, options.program,
@@ -175,6 +177,20 @@ bool Station::action(const std::string& name, const std::string& value, uint64_t
     else if (name == "pause") { link_.setPaused(value == "true", now); session_.setPaused(value == "true", now); ok = true; }
     else if (name == "narrow") { link_.setNarrow(value == "true", now); ok = true; }
     else if (name == "checkin") ok = link_.groupOpen() && broadcast_.checkIn(broadcastMode(), now);
+    else if (name == "ping")
+    {
+        const std::string them = checkedCall(value);
+        const std::string why = whyNoPing(engines(), them, now);
+        if (!why.empty()) throw std::runtime_error("No ping to " + them + ": " + why);
+        ok = broadcast_.ping(them, broadcastMode(), now) != 0;
+    }
+    else if (name == "react")
+    {
+        const std::optional<ReactAsk> ask = reactAsk(value);
+        if (!ask) throw std::invalid_argument("react takes a line's id and a reaction's code, as 41 1");
+        ok = ask->code == 0 ? broadcast_.unreact(ask->id) : broadcast_.react(ask->id, ask->code, now);
+        if (!ok) throw std::runtime_error(ask->code == 0 ? "That reaction has gone already" : "That line can't take this reaction");
+    }
     else throw std::invalid_argument("Unknown action");
     events(now);
     return ok;
@@ -209,16 +225,16 @@ void Station::saveNumber()
     std::filesystem::rename(temporary, directory_ + "/number");
     savedNumber_ = broadcast_.newestItem();
 }
-std::string Station::snapshot(uint64_t now) const
+Engines Station::engines() const
 {
-    return client::snapshot({link_, broadcast_, session_, stations_, sessionFiles_, broadcastFiles_, fileTraffic_,
-                             fileHistory_, gearshift_, sessionFileLines_, autoWaiting(), nullptr}, now);
+    return {link_, broadcast_, session_, stations_, sessionFiles_, broadcastFiles_, fileTraffic_, fileHistory_,
+            gearshift_, sessionFileLines_, autoWaiting(), nullptr, nullptr, &seals_};
 }
+
+std::string Station::snapshot(uint64_t now) const { return client::snapshot(engines(), now); }
 
 ragtime::json::Value Station::deskState(const std::vector<std::string>& sections, uint64_t now) const
 {
-    return client::deskState({link_, broadcast_, session_, stations_, sessionFiles_, broadcastFiles_, fileTraffic_,
-                              fileHistory_, gearshift_, sessionFileLines_, autoWaiting(), nullptr},
-                             sections, broadcast_.settings().callsign, broadcast_.settings().locator, now);
+    return client::deskState(engines(), sections, broadcast_.settings().callsign, broadcast_.settings().locator, now);
 }
 } // namespace ragtime::client

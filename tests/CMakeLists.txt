@@ -76,6 +76,9 @@ if(UNIX)
     ragtime_test(ragtime_session_host_test SessionHostTest.cpp FakeHost.cpp)
     # A Station's file transfers, two of them on fake hosts.
     ragtime_test(ragtime_client_files_test client/StationFilesTest.cpp FakeHost.cpp)
+    # What the phone's chat shows and does beside the words: seal badges,
+    # reactions, pings and the stations' locators.
+    ragtime_test(ragtime_client_chat_test client/StationChatTest.cpp FakeHost.cpp)
     # The gearshift through a Station, on hosts that give thresholds.
     ragtime_test(ragtime_client_gear_test client/StationGearTest.cpp FakeHost.cpp)
     # A phone seated on a desktop: client::Wire, with a Station as the desk.
@@ -86,6 +89,10 @@ if(UNIX)
         ${PROJECT_SOURCE_DIR}/platform/android/AndroidPictures.cpp)
     target_include_directories(ragtime_android_pictures_test PRIVATE ${PROJECT_SOURCE_DIR}/platform/android)
     target_link_libraries(ragtime_android_pictures_test PRIVATE ragtime_image)
+    # Globus on the phone: the scene Android's canvas draws, with no phone.
+    ragtime_test(ragtime_android_globus_test android/AndroidGlobusTest.cpp
+        ${PROJECT_SOURCE_DIR}/platform/android/AndroidGlobus.cpp)
+    target_include_directories(ragtime_android_globus_test PRIVATE ${PROJECT_SOURCE_DIR}/platform/android)
     # Android's demo mode: its made-up stations with a Station among them.
     ragtime_test(ragtime_android_demo_test android/AndroidDemoTest.cpp FakeHost.cpp
         ${PROJECT_SOURCE_DIR}/platform/android/DemoAir.cpp)
