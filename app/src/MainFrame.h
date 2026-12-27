@@ -268,6 +268,7 @@ private:
     void pingStation(const std::string& call);
     std::string whyNoPing(const std::string& call) const;
     void setPaused(bool paused);
+    void setAcceptSessions(bool accept);
     // QRT and QSY on D2G (Jeff, 2026-12-05): why one can't go now, or "".
     std::string whyNoAnnounce() const;
     // Station > Close down (QRT).

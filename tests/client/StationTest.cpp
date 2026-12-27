@@ -92,7 +92,10 @@ int main()
         std::vector<protocol::Record> records;
         CHECK(reader.feed(data, records));
         CHECK(reader.greeted());
-        CHECK_EQ(reader.hello().takes, protocol::TAKES_TEXT | protocol::TAKES_STATUS | protocol::TAKES_SESSION_FILES);
+        // With what D2G brings: the far end keeps this as our last Hello, and
+        // pings nobody whose last one leaves pings out. No reactions here yet.
+        CHECK_EQ(reader.hello().takes, protocol::TAKES_TEXT | protocol::TAKES_STATUS | protocol::TAKES_SESSION_FILES
+                                           | protocol::TAKES_BROADCAST_FILES | protocol::TAKES_SEALS | protocol::TAKES_PINGS);
     }
     {
         // The desktop's rig, as a seated phone sees it.

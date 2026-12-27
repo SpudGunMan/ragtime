@@ -14,6 +14,7 @@
 
 #include "ragtime/broadcast/BroadcastChat.h"
 #include "ragtime/broadcast/BroadcastFiles.h"
+#include "ragtime/broadcast/Seals.h"
 #include "ragtime/broadcast/Stations.h"
 #include "ragtime/files/FileTraffic.h"
 #include "ragtime/gearbox/Gearbox.h"
@@ -63,12 +64,27 @@ struct Engines
     // The hot frequencies' file as it stands (radio::parseHotFrequencies),
     // where there is a rig to take to one: the snapshot's "hot" member.
     const std::string* hot = nullptr;
+    // The seals, for the badge beside each broadcast line; without them a
+    // line of ours shows its state alone, and a heard one none.
+    const broadcast::Seals* seals = nullptr;
 };
 
 // The whole snapshot, one JSON object (docs/ANDROID.md): the link, both
 // chats, the stations, the files and the gearshift, and the rig when
 // there is one.
 std::string snapshot(const Engines& e, uint64_t now);
+// Why a ping to call can't go now, in a few words ("in a session"), as the
+// desktop's station menu greys its Ping; empty when it can.
+std::string whyNoPing(const Engines& e, const std::string& call, uint64_t now);
+// What react asks for: the line's id in the snapshot, and the code of a
+// reaction in the palette, or 0 to take back ours still waiting ("41 1").
+// Nothing when it is neither.
+struct ReactAsk
+{
+    uint64_t id = 0;
+    uint8_t code = 0;
+};
+std::optional<ReactAsk> reactAsk(const std::string& value);
 std::string rigSnapshot(const Rig& rig);
 // "hot": the list read (entries, and the lines skipped), and the file's own
 // text, for the phone to edit and send back whole (hot-list).

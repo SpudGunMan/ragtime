@@ -31,11 +31,15 @@ void Station::loadFileState(uint64_t now) {
     std::ifstream chainFile(directory_ + "/seal-chain");
     broadcast::Seals::Chain chain;
     unsigned number = 0, byte = 0;
-    if (chainFile >> number && number <= 65535) {
-        chain.number = (uint16_t)number;
-        for (auto& b : chain.digest) { if (!(chainFile >> byte) || byte > 255) return; b = (uint8_t)byte; }
-        seals_.setChain(link_.settings().callsign, chain);
+    bool whole = (bool)(chainFile >> number) && number <= 65535;
+    for (auto& b : chain.digest) {
+        whole = whole && chainFile >> byte && byte <= 255;
+        b = whole ? (uint8_t)byte : (uint8_t)0;
     }
+    chain.number = whole ? (uint16_t)number : (uint16_t)0;
+    // A folder with no chain yet (the first run, and every demo) starts one:
+    // without a callsign Seals neither seals what we send nor asks for repairs.
+    seals_.setChain(link_.settings().callsign, chain);
 }
 
 void Station::saveFileState() {

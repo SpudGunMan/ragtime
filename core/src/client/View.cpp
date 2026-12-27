@@ -10,17 +10,160 @@
 #include <utility>
 
 #include "ragtime/files/FileRows.h"
+#include "ragtime/protocol/Reactions.h"
+#include "ragtime/protocol/Records.h"
 #include "ragtime/radio/Bands.h"
 #include "ragtime/radio/HotFrequencies.h"
+#include "ragtime/Translate.h"
 
 namespace ragtime::client
 {
+namespace
+{
+using Mark = broadcast::Seals::Mark;
+
+const char* markBadge(Mark mark)
+{
+    switch (mark)
+    {
+        case Mark::Awaiting: return "awaiting";
+        case Mark::Sealed: return "sealed";
+        case Mark::Repairing: return "repairing";
+        case Mark::Held: return "held";
+        case Mark::Mismatch: return "mismatch";
+        case Mark::None: break;
+    }
+    return "";
+}
+
+// The badge on a broadcast line, by the name docs/ANDROID.md gives it, as
+// the desktop's Broadcast tab picks its own (BroadcastPage's badgeFor):
+// ours shows its state until a seal says more, theirs only the seal's.
+const char* badgeOf(const broadcast::Message& m, Mark mark)
+{
+    using Kind = broadcast::Message::Kind;
+    using State = broadcast::Message::State;
+    if (m.kind == Kind::File) return markBadge(mark);
+    if (m.kind == Kind::Rule || m.kind == Kind::Note) return "";
+    if (!m.ours) return m.past ? "" : markBadge(mark);
+    switch (m.state)
+    {
+        case State::Queued: return "queued";
+        case State::Sending: return "sending";
+        case State::Held: return "on-hold";
+        case State::NotSent: return "not-sent";
+        case State::Cancelled: return "cancelled";
+        case State::Heard:
+        case State::Sent:
+        case State::Acknowledged: break;
+    }
+    const bool acked = m.state == State::Acknowledged;
+    if (m.past || mark == Mark::None || (mark == Mark::Awaiting && (m.ackWanted || acked)))
+        return acked ? "acknowledged" : "sent";
+    if (acked && mark == Mark::Sealed) return "held";
+    return markBadge(mark);
+}
+
+const char* badgeOf(const session::Message& m)
+{
+    using State = session::Message::State;
+    if (m.kind != session::Message::Kind::Text || !m.ours) return "";
+    switch (m.state)
+    {
+        case State::Queued: return "queued";
+        case State::Sent: return "sent";
+        case State::Delivered: return "delivered";
+        case State::NotDelivered: return "not-delivered";
+        case State::Heard: break;
+    }
+    return "";
+}
+
+broadcast::Seals::ItemMark markOf(const Engines& e, const broadcast::Message& m, const broadcast::BroadcastFile& live)
+{
+    if (e.seals == nullptr) return {};
+    // A file's line goes by its announce, the item its seal lists.
+    if (m.kind == broadcast::Message::Kind::File)
+    {
+        if (live.seq == 0) return {};
+        return m.ours ? e.seals->ourMark(live.seq) : e.seals->theirMark(live.from, live.seq);
+    }
+    if (m.kind != broadcast::Message::Kind::Text || m.seq == 0 || m.past) return {};
+    return m.ours ? e.seals->ourMark(m.seq) : e.seals->theirMark(m.from, m.seq);
+}
+
+std::string callList(const std::vector<std::string>& calls)
+{
+    std::string out = "[";
+    for (const std::string& call : calls) out += (out.size() > 1 ? "," : "") + json::quoted(call);
+    return out + ']';
+}
+
+// A line's reactions as chips: {"code","shown","calls","mine","waiting"}.
+std::string reactionList(const broadcast::Message& m, const std::string& me)
+{
+    std::string out = "[";
+    for (const protocol::ReactionChip& chip : protocol::reactionChips(m.reactions, m.myReaction, m.myWaiting, me))
+    {
+        if (out.size() > 1) out += ',';
+        out += "{\"code\":" + std::to_string((int)chip.code) + ",\"shown\":" + json::quoted(protocol::reactionShown(chip.code))
+               + ",\"calls\":" + callList(chip.calls) + ",\"mine\":" + json::boolean(chip.mine)
+               + ",\"waiting\":" + json::boolean(chip.waiting) + '}';
+    }
+    return out + ']';
+}
+
+// The reactions there are to pick from, in menu order. A desktop that
+// gives none can't take the react action either.
+std::string paletteList()
+{
+    std::string out = "[";
+    for (const protocol::ReactionEntry& r : protocol::reactionPalette())
+    {
+        if (out.size() > 1) out += ',';
+        out += "{\"code\":" + std::to_string((int)r.code) + ",\"shown\":" + json::quoted(r.shown)
+               + ",\"name\":" + json::quoted(r.name) + ",\"word\":" + json::boolean(r.word) + '}';
+    }
+    return out + ']';
+}
+} // namespace
+
+std::string whyNoPing(const Engines& e, const std::string& call, uint64_t now)
+{
+    if (e.link.settings().callsign.empty() || !e.link.groupOpen()) return tr("not on D2G");
+    if (e.rig != nullptr && e.rig->receiveOnly) return tr("receive only");
+    // A session holds the group, ours or theirs.
+    if (e.session.active()) return tr("our session holds D2G");
+    if (const broadcast::Station* s = e.stations.find(call))
+    {
+        if (broadcast::busyWord(e.stations.status(*s, now).word)) return tr("in a session");
+        if (s->helloHeard && (s->takes & protocol::TAKES_PINGS) == 0) return tr("its Ragtime doesn't answer pings");
+    }
+    if (e.broadcast.pingGoingOut(call)) return tr("a ping to it is still going out");
+    return std::string();
+}
+
+std::optional<ReactAsk> reactAsk(const std::string& value)
+{
+    const size_t space = value.find(' ');
+    if (space == std::string::npos) return std::nullopt;
+    const std::string id = value.substr(0, space), code = value.substr(space + 1);
+    auto digits = [](const std::string& text, size_t most) {
+        return !text.empty() && text.size() <= most && text.find_first_not_of("0123456789") == std::string::npos;
+    };
+    if (!digits(id, 18) || !digits(code, 3)) return std::nullopt;
+    const int number = std::stoi(code);
+    if (number > 255 || (number != 0 && protocol::reactionEntry((uint8_t)number) == nullptr)) return std::nullopt;
+    return ReactAsk{std::stoull(id), (uint8_t)number};
+}
+
 std::string snapshot(const Engines& e, uint64_t now)
 {
     std::ostringstream out;
     out << "{\"ready\":" << json::boolean(e.link.groupOpen()) << ",\"ptt\":" << json::boolean(e.link.ptt())
         << ",\"busy\":" << json::boolean(e.link.busy()) << ",\"paused\":" << json::boolean(e.link.paused())
-        << ",\"narrow\":" << json::boolean(e.link.settings().narrow) << ",\"dataUp\":" << json::boolean(e.session.dataUp())
+        << ",\"narrow\":" << json::boolean(e.link.settings().narrow) << ",\"sessions\":" << json::boolean(e.broadcast.settings().acceptsSessions)
+        << ",\"dataUp\":" << json::boolean(e.session.dataUp())
         << ",\"mode\":" << json::quoted(e.link.lastDataMode().empty() ? e.link.groupMode() : e.link.lastDataMode())
         << ",\"channel\":" << json::quoted(link::channelLine(e.link)) << ",\"peer\":" << json::quoted(e.session.peer())
         << ",\"active\":" << json::boolean(e.session.active()) << ",\"phase\":" << (int)e.session.phase()
@@ -50,7 +193,15 @@ std::string snapshot(const Engines& e, uint64_t now)
             << ",\"to\":" << json::quoted(m.to) << ",\"ours\":" << json::boolean(m.ours) << ",\"time\":" << m.atMs
             << ",\"state\":" << json::quoted(m.kind == broadcast::Message::Kind::File ? m.outcome : broadcast::stateLabel(m.state)) << ",\"kind\":" << (int)m.kind
             << ",\"file\":" << json::quoted(file) << ",\"path\":" << json::quoted(m.path) << ",\"picture\":" << json::boolean(isPicture)
-            << ",\"voice\":" << json::boolean(isVoice) << ",\"plain\":" << json::boolean(m.plain) << '}';
+            << ",\"voice\":" << json::boolean(isVoice) << ",\"plain\":" << json::boolean(m.plain);
+        const broadcast::Seals::ItemMark mark = markOf(e, m, live);
+        out << ",\"badge\":" << json::quoted(badgeOf(m, mark.mark));
+        if (!mark.holders.empty()) out << ",\"holders\":" << callList(mark.holders);
+        if (!mark.wanting.empty()) out << ",\"wanting\":" << callList(mark.wanting);
+        out << ",\"canReact\":" << json::boolean(e.broadcast.canReact(m));
+        if (!m.reactions.empty() || m.myReaction != 0 || m.myWaiting != 0)
+            out << ",\"reactions\":" << reactionList(m, e.link.settings().callsign);
+        out << '}';
     }
     out << "],\"session\":["; first = true;
     auto sessionRow = [&](const session::Message& m, const std::string& file) {
@@ -61,7 +212,8 @@ std::string snapshot(const Engines& e, uint64_t now)
             << ",\"state\":" << json::quoted(m.kind == session::Message::Kind::File ? std::string() : session::stateLabel(m.state))
             << ",\"kind\":" << (int)m.kind << ",\"past\":" << json::boolean(m.past)
             << ",\"file\":" << json::quoted(file) << ",\"path\":" << json::quoted(m.path) << ",\"picture\":" << json::boolean(m.picture)
-            << ",\"voice\":" << json::boolean(m.voice) << ",\"plain\":" << json::boolean(m.plain) << '}';
+            << ",\"voice\":" << json::boolean(m.voice) << ",\"plain\":" << json::boolean(m.plain)
+            << ",\"badge\":" << json::quoted(badgeOf(m)) << '}';
     };
     // This ragchew's files go in among its lines, by time: the finished
     // ones, and the pictures still coming or going, which show as they do.
@@ -97,9 +249,11 @@ std::string snapshot(const Engines& e, uint64_t now)
         out << "{\"call\":" << json::quoted(s->call) << ",\"where\":" << json::quoted(e.stations.whereLine(*s))
             << ",\"status\":" << json::quoted(e.stations.cell(*s, broadcast::Column::Status, now))
             << ",\"heard\":" << json::quoted(broadcast::heardAgo(s->lastHeardMs, now))
-            << ",\"snr\":" << json::quoted(e.stations.cell(*s, broadcast::Column::Snr, now)) << '}';
+            << ",\"snr\":" << json::quoted(e.stations.cell(*s, broadcast::Column::Snr, now))
+            << ",\"locator\":" << json::quoted(s->locator)
+            << ",\"noPing\":" << json::quoted(whyNoPing(e, s->call, now)) << '}';
     }
-    return out.str() + "],\"files\":" + fileSnapshot(e, now) + ",\"gear\":" + gearSnapshot(e.gearshift, e.autoWaiting)
+    return out.str() + "],\"home\":" + json::quoted(e.stations.home()) + ",\"palette\":" + paletteList() + ",\"files\":" + fileSnapshot(e, now) + ",\"gear\":" + gearSnapshot(e.gearshift, e.autoWaiting)
            + (e.rig != nullptr ? ",\"rig\":" + rigSnapshot(*e.rig) : std::string())
            + (e.hot != nullptr ? ",\"hot\":" + hotSnapshot(*e.hot) : std::string()) + "}";
 }

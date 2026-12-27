@@ -1,5 +1,21 @@
 # Ragtime for Android: release notes
 
+## 0.2.0, build 4
+
+27 December 2026. An insider build for testing, not a store release.
+
+- Every message shows its time on the phone's own clock, under the UTC time.
+- Badges beside messages say how far each has got: waiting, sending, sent, acknowledged, not sent, and what a seal says of it, in the desktop's own icons.
+- Pings, roll calls and notices are smaller and in italics, so the talk stands out.
+- Press and hold a message in Broadcast to request a session with its sender, reply with @, ping the station, or react to the message.
+- Reactions show under the message they are for. Tap one to add yours.
+- Stations has Globus: tick its box for the stations heard on a globe lit as the earth is now, under the list or, with the phone on its side, beside it. Tap a station to see the path to it.
+- Field desk has Tune Ant when you sit at a computer whose rig has an antenna tuner.
+- The Ragchew button is now Session.
+- Settings has Sessions: off, nobody can call you for one and Raggety doesn't offer to start one. Broadcast works as before.
+- Fixed: files broadcast the first time a callsign was used on a phone, and in every demo, went out without a seal, which other stations need to ask for the pieces they missed.
+- Fixed: after a ragchew with Raggety, a desktop Ragtime said Raggety doesn't answer pings.
+
 ## 0.2.0, build 3
 
 21 November 2026. An insider build for testing, not a store release.

@@ -42,6 +42,23 @@ internal object NativeCore {
     external fun decodeVoice(coded: ByteArray): ShortArray
     /** The microphone's clip at its rate, through the voice chain and sotto, as the .sot file to send; empty for silence. */
     external fun encodeVoice(pcm: ShortArray, rate: Int, codec: Int): ByteArray
+    /** Globus (platform/android/AndroidGlobus.h; GlobusEngine holds one), by the number globusOpen gives until globusClose. */
+    external fun globusOpen(): Long
+    external fun globusClose(id: Long)
+    external fun globusResize(id: Long, width: Double, height: Double)
+    /** Our locator, the stations (a line each: call, tab, locator) and the call picked, or empty. */
+    external fun globusShow(id: Long, home: ByteArray, stations: ByteArray, picked: ByteArray)
+    /** A finger down (0: whether the globe is there to hold), moved (1) or up (2). */
+    external fun globusTouch(id: Long, what: Int, x: Double, y: Double): Boolean
+    /** Closer by a factor; 0 fits the path again. */
+    external fun globusZoom(id: Long, factor: Double)
+    /** On by seconds: whether it still moves. */
+    external fun globusStep(id: Long, seconds: Double, unixSeconds: Long): Boolean
+    external fun globusFrame(id: Long): FloatArray
+    /** Width and height (4 bytes each, little-endian), then RGBA rows with the alpha multiplied in. */
+    external fun globusLight(id: Long): ByteArray
+    external fun globusAt(id: Long, x: Double, y: Double, reach: Double): ByteArray
+    external fun globusCaption(id: Long): ByteArray
 }
 
 internal class Engine(call: String, locator: String, directory: String) : AutoCloseable {

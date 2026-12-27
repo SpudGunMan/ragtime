@@ -59,7 +59,7 @@ internal fun demoTip(s: RadioSnapshot, call: String): DemoTip {
         return DemoTip("$peer is signing off…")
     }
     if(s.active) return DemoTip("Leaving the ragchew…")
-    if(!chewed) {
+    if(!chewed&&s.sessions!=false) {
         val who=s.stations.firstOrNull { it.call==DEMO_RAGCHEW }?.call ?: s.stations.firstOrNull { !it.status.contains("No sessions") }?.call ?: s.stations.first().call
         return DemoTip("Start a ragchew, a one-to-one session: open Stations, tap $who, then Call $who.")
     }

@@ -22,6 +22,9 @@ Building and testing are in [android/README.md](../android/README.md).
   camera, in JPEG 2000 or Cool-chic.
 - The gearshift, where the modem gives thresholds.
 - Request roll call.
+- The desktop's seal and state badges beside the lines, reactions, and
+  pings, from a press and hold on a line in Broadcast.
+- Globus on Stations: who is heard, where, and the path to them.
 - Notifications of calls, `@` lines, ragchew lines and file offers while
   the app is out of sight.
 - Reading the net aloud, each station in a voice of its own, and
@@ -32,12 +35,11 @@ Building and testing are in [android/README.md](../android/README.md).
   over the LAN, with its rig's dial and its hot frequencies to pick from.
 
 Not yet: a voice clip playing while it arrives (it plays once whole),
-reactions, editing a
-line already sent, refusing a call, a dial and rig control of its own
-(only a desktop's, from its seat), the Ear,
-Globus and Recent work. The app's Hello says what it takes (text,
-status, seals, pings and files), so other stations send it nothing it
-cannot show.
+reactions in a ragchew, editing a line already sent, refusing a call, a
+dial and rig control of its own (only a desktop's, from its seat), the
+Ear, plugins' layers on Globus and Recent work. The app's Hello says what
+it takes (text, status, seals, pings, files and, on D2G, reactions), so
+other stations send it nothing it cannot show.
 
 What each build brought is in
 [ANDROID_RELEASE_NOTES.md](ANDROID_RELEASE_NOTES.md), which About shows.
@@ -46,12 +48,14 @@ What each build brought is in
 
 - **Stations:** the stations heard on the net, with where they are, how
   strongly they come in and whether they are free. Call station and
-  Request roll call are here, and the way back to the current ragchew.
-- **Conversations:** Broadcast and the active ragchew, with their history,
-  the entry line, pictures and files, and Leave.
+  Request roll call are here, the way back to the current ragchew, and
+  Globus, with its box at the top (below).
+- **Conversations:** Broadcast and the active ragchew (the Broadcast and
+  Session buttons, the second named for the partner while there is one),
+  with their history, the entry line, pictures and files, and Leave.
 - **Field desk:** the same conversation in a denser layout, with the
   mode, the channel's state, the gear, the bandwidth and, at a desktop's
-  seat, the dial always in sight.
+  seat, the dial and Tune Ant always in sight.
 - **Files:** transfers under way, repairs, kept parts and finished files.
 
 The views share one connection, one ragchew, the same history and
@@ -65,6 +69,80 @@ Conversations, and Back returns to Stations without leaving it. A red TX
 badge in the top bar follows the modem's PTT reports in every view; its
 place is always kept, so the bar never changes height. Settings is
 reached from every view.
+
+## The messages
+
+Each line has its time in UTC and, under it, by the phone's own clock and
+zone, in 12 or 24 hours as the phone is set. Pings, roll calls and
+plugins' notices are the net's traffic about itself, so they are smaller
+and in italics, with no bubble; files, pictures and voice clips are talk,
+at full size (`MessageLook.kt`).
+
+**Badges.** Under a line is the desktop's badge for it, in the same shapes
+and colours (`app/src/SealBadge.h`), with its meaning in words beside it,
+as a phone has no hover. The engines say which, by name, in the
+snapshot's `badge`: for ours `queued`, `sending`, `on-hold`, `sent`,
+`acknowledged`, `not-sent` or `cancelled` until a seal says more; then
+`awaiting`, `sealed`, `repairing` (`wanting`: who asked for it) or `held`
+(`holders`: who is shown to hold it). Theirs has `sealed` or `mismatch`
+once a seal lists it. In a ragchew ours is `queued`, `sent`, `delivered`
+or `not-delivered`. Chat lines are not sealed by default, on the phone or
+the desktop, so most of ours stop at `sent` or `acknowledged`, and most of
+theirs have none; files always are. A desktop from before badges gives
+only the words, and the phone picks the badge from those it knows.
+
+**Press and hold** on another station's line in Broadcast opens a menu:
+
+- *Request session* calls the station (*Open session* when it is the one
+  we are in a ragchew with).
+  With sessions off it isn't there.
+- *@reply* puts `@CALL` in front of the entry line, keeping what is typed.
+- *Ping station* sends a Ping (PROTOCOL.md, "Pings"); its row shows the
+  Pong. When it can't go the item is greyed with the reason, the station's
+  `noPing` in the snapshot.
+- *React to message* opens the palette (PROTOCOL.md, "Reactions"). It
+  comes from the engines (`palette`: `code`, `shown`, `name`, `word`), so
+  a desktop too old to take a reaction offers none.
+
+A line's reactions show under it as chips with the stations' calls
+(`reactions`: `code`, `shown`, `calls`, `mine`, `waiting`). A tap on one
+gives the same; a tap on ours takes it back while it still waits to ride
+in a burst. The actions are `ping` (a call) and `react` (the line's `id`
+and the code, `41 1`; code 0 takes ours back).
+
+## Sessions on or off
+
+Settings > Sessions is on until switched off, and the phone remembers it.
+Off, there are none either way: the modem refuses calls (`LISTEN OFF`),
+the next Hello tells other stations so and they show us as No sessions,
+and Raggety offers no call of its own: no Session button, no Call station,
+no Call on a station and no Request session. A session under way when it
+is switched off goes on until it is left. Broadcast is as before.
+
+On its own modem the phone keeps the choice and tells the engines before
+they open to the modem (the action `sessions`, `true` or `false`; the
+snapshot's `sessions` says which it is). Seated at a desktop, the switch
+is the desktop's own Accept sessions, and is kept there: the desktop
+itself can still call out with it off. A desktop that gives no `sessions`
+is from before the switch, so it is greyed.
+
+## Globus
+
+The Globus box at the top of Stations shows the desktop's globe in a frame:
+under the list with the phone upright, beside it with the phone on its
+side. It is off until ticked, and the phone remembers it. Every station
+whose locator is known is a red dot, our own square a blue one, and the
+globe is lit as the earth is now. A tap on a station, in the list or on the
+globe, draws the path to it, with its distance and bearing underneath. A
+finger spins the globe, two zoom it, and a double tap away from the dots
+fits the path again.
+
+It is the desktop's globe, not a picture of one: `platform/android/`'s
+`GlobusScene` turns it with core's `globus::Roller` and works out the
+coasts, borders, light and path in dp, and `Globus.kt` draws them on a
+Compose canvas. The sums are done off the main thread, and only while the
+globe moves, when something changed, and twice a minute for the light. The
+snapshot gives it `home` (our locator) and each station's `locator`.
 
 ## Connecting to Data2G
 
@@ -128,7 +206,7 @@ received folder.
 **The desk.** What a seat may do is `client::Desk`, which `MainFrame` is:
 the snapshot, the actions, a picture's bytes as they come, and the folder
 uploads go to. Its actions are Raggety's (`broadcast`, `session`, `call`,
-`leave`, `abort`, `pause`, `narrow`, `checkin`, the `gear` ones, the file
+`leave`, `abort`, `pause`, `narrow`, `sessions`, `checkin`, `ping`, `react`, the `gear` ones, the file
 ones and the uploads' sends), done as the window's own buttons do them
 but with no box asking: whoever acts is at the desk. A desktop has a rig,
 so it adds five: `qsy` (the dial in Hz, set as a hot frequency is,
@@ -150,10 +228,11 @@ and `swrTrip`, `swr` (the last burst's peak, or null), `autoAlc` and
 the desktop can't read, over 32 KB or not UTF-8 gives no `hot`. Raggety
 on its own has neither. A `checkin` while receive only waits Queued, as Request roll
 call does. Seated at a desktop whose rig has a tuner, the Field desk shows
-Antenna tuner with Tune (`atu-tune`), greyed with the reason while the
-desktop won't start it, and while the desktop's SWR trip holds sending,
-SWR trip with the reason and Clear (`clear-trip`), which asks first on the
-phone, as the desktop's menu does (`Rig.kt` reads the member).
+Tune Ant beside the dial (`atu-tune`), greyed with the reason while the
+desktop won't start it. Settings has the same as Antenna tuner, and while
+the desktop's SWR trip holds sending, SWR trip with the reason and Clear
+(`clear-trip`), which asks first on the phone, as the desktop's menu does
+(`Rig.kt` reads the member).
 
 **Changing frequency.** Seated, the Field desk shows the desktop's dial
 (`Dial.kt`). A tap opens the desktop's own hot frequencies, the list its

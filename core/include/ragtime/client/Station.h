@@ -9,6 +9,7 @@
 #include "ragtime/broadcast/Seals.h"
 #include "ragtime/broadcast/Stations.h"
 #include "ragtime/broadcast/BroadcastFiles.h"
+#include "ragtime/client/View.h"
 #include "ragtime/files/FileTraffic.h"
 #include "ragtime/gearbox/Gearbox.h"
 #include "ragtime/json/Json.h"
@@ -58,7 +59,10 @@ public:
     const link::HostLink& link() const { return link_; }
 
 private:
+    // The engines as client::snapshot and its kin take them.
+    Engines engines() const;
     void events(uint64_t now);
+    void setSessions(bool on, uint64_t now);
     void saveNumber();
     void loadFileState(uint64_t now);
     void saveFileState();

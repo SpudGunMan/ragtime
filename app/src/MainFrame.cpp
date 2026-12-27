@@ -277,13 +277,6 @@ wxString clockIn(double seconds)
     return (wxDateTime::Now() + wxTimeSpan::Seconds((wxLongLong)seconds)).Format("%H:%M");
 }
 
-// A Status column word for a station busy in a session: "QRL", "QRL with
-// KC2G", "QSO w/ KC2G" (not "QRL? 25 min ago", probably free again).
-bool busyWord(const std::string& word)
-{
-    return word == "QRL" || word.compare(0, 4, "QRL ") == 0 || word.compare(0, 6, "QSO w/") == 0;
-}
-
 // "From W1AW's QRL, 3 min ago" as the middle of a sentence.
 std::string lowerFirst(std::string text)
 {
@@ -929,10 +922,7 @@ void MainFrame::buildLayout()
     autoAlc_.setEnabled(bar_->autoAlc->GetValue());
     bar_->autoAlc->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) { setAutoAlc(e.IsChecked()); });
     bar_->acceptSessions->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) {
-        acceptWanted_ = e.IsChecked();
-        saveBool(keys::ACCEPT_SESSIONS, e.IsChecked());
-        applyPrefs(false);
-        applySending();
+        setAcceptSessions(e.IsChecked());
     });
 
     // The station list.
@@ -1870,7 +1860,7 @@ void MainFrame::fillStationMenu(wxMenu& menu, const std::string& call, const std
     }
     else if (const broadcast::Station* s = stations_.find(call))
     {
-        if (busyWord(stations_.status(*s, HostConnection::nowMs()).word))
+        if (broadcast::busyWord(stations_.status(*s, HostConnection::nowMs()).word))
         {
             if (!(session_.active() && session_.peer() == call))
                 menu.AppendCheckItem(ID_STATION_WHEN_FREE, wxString::Format(_("Tell me when %s is free"), utf8(call)));
@@ -2392,7 +2382,7 @@ void MainFrame::callStation(const std::string& call, bool askFirst)
     {
         broadcast::StatusView view = stations_.status(*s, now);
         std::string why;
-        if (busyWord(view.word))
+        if (broadcast::busyWord(view.word))
             why = subst(view.word.compare(0, 3, "QSO") == 0 ? tr("{0} is in a {1}: {2}.") : tr("{0} is {1}: {2}."),
                         {them, view.word, lowerFirst(view.how)});
         else if (view.word == tr("No sessions"))
@@ -3104,7 +3094,7 @@ std::string MainFrame::whyNoPing(const std::string& call) const
     if (session_.active()) return tr("our session holds D2G");
     if (const broadcast::Station* s = stations_.find(call))
     {
-        if (busyWord(stations_.status(*s, HostConnection::nowMs()).word)) return tr("in a session");
+        if (broadcast::busyWord(stations_.status(*s, HostConnection::nowMs()).word)) return tr("in a session");
         if (s->helloHeard && (s->takes & protocol::TAKES_PINGS) == 0) return tr("its Ragtime doesn't answer pings");
     }
     // Only one still going out: one waiting for its Pong may be pinged
@@ -3347,6 +3337,15 @@ void MainFrame::setPaused(bool paused)
     bar_->setPaused(paused);
     GetMenuBar()->Check(ID_PAUSE, paused);
     saveBool(keys::PAUSED, paused);
+    applySending();
+}
+
+void MainFrame::setAcceptSessions(bool accept)
+{
+    acceptWanted_ = accept;
+    bar_->acceptSessions->SetValue(accept);
+    saveBool(keys::ACCEPT_SESSIONS, accept);
+    applyPrefs(false);
     applySending();
 }
 
@@ -5186,7 +5185,7 @@ std::string MainFrame::deskSnapshot(uint64_t now)
     const client::Rig rig = deskRig();
     const std::optional<std::string> hot = dialMenu_->text();
     return client::snapshot({link_, chat_, session_, stations_, sessionFiles_, broadcastFiles_, fileTraffic_, history_,
-                             gearshift_, sessionFileLines_, false, &rig, hot ? &*hot : nullptr},
+                             gearshift_, sessionFileLines_, false, &rig, hot ? &*hot : nullptr, &seals_},
                             now);
 }
 
@@ -5262,11 +5261,42 @@ bool MainFrame::deskAction(const std::string& name, const std::string& value, ui
         setNarrow(value == "true");
         return true;
     }
+    if (name == "sessions")
+    {
+        setAcceptSessions(value == "true");
+        return true;
+    }
     if (name == "checkin")
     {
         if (!link_.groupOpen()) return false;
         error = checkIn();
         return error.empty();
+    }
+    if (name == "ping")
+    {
+        const std::string them = protocol::normalCallsign(value);
+        if (them.empty()) throw std::invalid_argument("Enter a callsign of 1–10 letters, digits, / or -");
+        const std::string why = whyNoPing(them);
+        if (!why.empty())
+        {
+            error = "No ping to " + them + ": " + why;
+            return false;
+        }
+        if (chat_.ping(them, broadcastMode(), now) == 0) return false;
+        host_->flush();
+        refreshMessages();
+        return true;
+    }
+    if (name == "react")
+    {
+        // A line in the snapshot by its id, and the reaction's code, as
+        // the Broadcast tab's React menu sends them (0 takes ours back).
+        const std::optional<client::ReactAsk> ask = client::reactAsk(value);
+        if (!ask) throw std::invalid_argument("react takes a line's id and a reaction's code, as 41 1");
+        const bool ok = ask->code == 0 ? chat_.unreact(ask->id) : chat_.react(ask->id, ask->code, now);
+        if (!ok) error = ask->code == 0 ? "That reaction has gone already" : "That line can't take this reaction";
+        refreshMessages();
+        return ok;
     }
     if (name == "qsy")
     {

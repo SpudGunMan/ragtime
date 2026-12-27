@@ -35,8 +35,9 @@ internal interface Seat : AutoCloseable {
 }
 
 /** The engines here, over HostTransport's three TCP streams to a Data2G modem. */
-internal class LocalSeat(private val link:HostSettings,call:String,locator:String,directory:File) : Seat {
-    private val engine=Engine(call,locator,directory.absolutePath)
+internal class LocalSeat(private val link:HostSettings,call:String,locator:String,directory:File,sessions:Boolean) : Seat {
+    // Sessions off is so before the modem is told whether to take calls.
+    private val engine=Engine(call,locator,directory.absolutePath).also { if(!sessions)it.action("sessions","false") }
     private var transport:HostTransport?=null
     private var retryAt=0L
     private var failures=0
