@@ -14,7 +14,7 @@ android {
         targetSdk = 36
         // Raise versionCode with every APK handed to anyone; the notes for a
         // version are docs/ANDROID_RELEASE_NOTES.md, shown in About.
-        versionCode = 3
+        versionCode = 4
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
@@ -22,7 +22,7 @@ android {
         externalNativeBuild { cmake { targets += listOf("ragtime_jni", "ragtime_sotto") } }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
-    // Shared builds say what they are: raggety-0.2.0-b3-debug.apk.
+    // Shared builds say what they are: raggety-0.2.0-b4-debug.apk.
     // The archive name must come after defaultConfig's version.
     base.archivesName.set("raggety-${defaultConfig.versionName}-b${defaultConfig.versionCode}")
     buildFeatures { compose = true; buildConfig = true }

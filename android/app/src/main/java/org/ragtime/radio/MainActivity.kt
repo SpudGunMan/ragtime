@@ -357,7 +357,7 @@ private fun RadioApp(model: RadioModel) {
 }
 
 @Composable
-private fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () -> Unit, onTune: () -> Unit) {
+internal fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () -> Unit, onTune: () -> Unit) {
     Surface(color=MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text(state.mode.ifEmpty { if(state.ready)"Listening" else "Waiting for the modem" },style=MaterialTheme.typography.titleLarge)

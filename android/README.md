@@ -72,14 +72,19 @@ tests on Linux and the Mac and run under CTest
 - `ragtime_client_files_test`: two Stations on fake hosts through
   session and broadcast files, checked byte for byte, with rows kept
   across a restart and paths outside the station's folder refused.
+- `ragtime_client_chat_test`: two Stations' badges, reactions, pings and
+  locators as the snapshot gives them, and the actions refused.
 - `ragtime_client_gear_test`: the gearshift from the host's thresholds.
 - `ragtime_android_pictures_test`: a picture coded within its bytes,
   shown from any first part, and sent in a ragchew and on D2G.
+- `ragtime_android_globus_test`: the globe's frames, its light, a finger's
+  strokes, a tap on a dot and a turn of the phone.
 - `ragtime_android_demo_test`: demo mode's whole net with a Station on
   it.
 
-**The JVM's**, for the demo guide's steps and for what is worth a
-notification:
+**The JVM's**, for the demo guide's steps, what is worth a notification,
+the lines' times, badges, reactions and menu, and the snapshots of older
+desktops:
 
 ```sh
 cd android
@@ -115,9 +120,10 @@ The device tests cover the JNI library as packaged (broadcasts with
 UTF-8 and emoji, acknowledgements, a ragchew, files each way, Leave,
 saved history, reconnect), documents in and out, the four views and
 their drafts, the ragchew kept by the service while the screen is
-stopped, pictures, the gearshift, the roll call, the notices and
-notifications. Demo mode's, the notices' and the notifications' tests
-need no bench.
+stopped, pictures, the gearshift, the roll call, the press and hold menu,
+Globus, Tune Ant, the notices and notifications. Demo mode's, the roll
+call's, the menu's, Globus's, Tune Ant's, the notices' and the
+notifications' tests need no bench.
 
 Before distributing a build, also check by hand what the tests cannot
 reach: Android's own document and photo pickers and Save a copy, the
