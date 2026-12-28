@@ -71,8 +71,12 @@ struct ScriptDesk : client::Desk
         snap = "{\"a\":5,\"b\":2}";
         return true;
     }
-    std::vector<uint8_t> deskLiveBytes(const std::string&) override
+    // The keys phones have asked by: the waterfall goes only when asked for.
+    std::vector<std::string> asked;
+    std::vector<uint8_t> deskLiveBytes(const std::string& key) override
     {
+        asked.push_back(key);
+        if (key == "w:9:41") return {1, 2, 3};
         return std::vector<uint8_t>(client::wire::MAX_GET_BYTES + 1, 1);
     }
     std::string deskUploadFolder() override { return folder; }
@@ -363,6 +367,27 @@ int main()
         s.receive(h.output(), t);
         auto got = s.take(big);
         CHECK(got.has_value() && !got->ok && got->error.find("too big") != std::string::npos);
+
+        // The waterfall's rows go to a phone that asks for them, and only
+        // then: a snapshot that says it is kept brings none.
+        h.receive(std::string("{\"t\":\"resync\"}\n"), t);
+        s.receive(h.output(), t);
+        script.asked.clear();
+        script.snap = "{\"a\":5,\"waterfall\":{\"on\":true,\"listening\":true}}";
+        for (int i = 0; i < 40; i++)
+        {
+            t += client::wire::SNAPSHOT_GAP_MS;
+            h.tick(t);
+            s.receive(h.output(), t);
+        }
+        CHECK(s.snapshot().find("\"waterfall\"") != std::string::npos);
+        CHECK(script.asked.empty());
+        const uint64_t rows = s.get("w:9:41");
+        h.receive(s.output(), t);
+        s.receive(h.output(), t);
+        got = s.take(rows);
+        CHECK(got.has_value() && got->ok && got->bytes == std::vector<uint8_t>({1, 2, 3}));
+        CHECK_EQ(script.asked.size(), (size_t)1);
 
         // Forgotten in the Phones window: refused at once, to pair again.
         CHECK(pairs.forget(s.id()));

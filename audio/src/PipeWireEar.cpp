@@ -34,6 +34,7 @@ using namespace pipewire;
 class PipeWireEar : public EarAudio
 {
 public:
+    explicit PipeWireEar(bool orDefaultInput) : orDefaultInput_(orDefaultInput) {}
     ~PipeWireEar() override { stop(); }
 
     void start(Samples samples, Changed changed) override
@@ -285,7 +286,8 @@ private:
         ear::HostSearch host = ear::findHostCapture(graph_, hostPid_);
         if (host.found && host.found->source != 0 && graph_.node(host.found->source))
             lastHostSource_ = host.found->sourceName;
-        const ear::SourcePick pick = ear::pickSource(graph_, chosen_, host, lastHostSource_, defaultSource_);
+        const ear::SourcePick pick = ear::pickSource(graph_, chosen_, host, lastHostSource_,
+                                                    orDefaultInput_ ? defaultSource_ : std::string());
         const ear::GraphNode* want = pick.node;
         const bool passive = pick.passive;
 
@@ -416,6 +418,7 @@ private:
         pw.streamQueueBuffer(stream_, b);
     }
 
+    const bool orDefaultInput_;     // with no host, the default input
     Samples samples_;
     Changed changed_;
 
@@ -452,9 +455,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<EarAudio> makeEarAudio()
+std::unique_ptr<EarAudio> makeEarAudio(bool orDefaultInput)
 {
-    return std::make_unique<PipeWireEar>();
+    return std::make_unique<PipeWireEar>(orDefaultInput);
 }
 
 } // namespace audio

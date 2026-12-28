@@ -5,7 +5,7 @@
 // from the band's noise (bursts, carriers and our own transmissions left
 // out), and setting the filter: the twin PBT model, Keep and Undo on
 // their clock, and Calibrate against a pretend rig whose noise follows
-// its knobs.
+// its knobs. And the three minutes kept for a phone's waterfall.
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -20,6 +20,7 @@
 
 #include "Check.h"
 #include "ragtime/ear/AutoSpan.h"
+#include "ragtime/ear/BandHistory.h"
 #include "ragtime/ear/Edges.h"
 #include "ragtime/ear/FilterControl.h"
 #include "ragtime/ear/Graph.h"
@@ -1414,8 +1415,172 @@ void shiftPastTheEnd()
     CHECK(wrong.highHz < start.highHz - 300);
 }
 
+// A phone's copy of the band's history, read as Raggety reads it.
+struct BandRows
+{
+    uint32_t run = 0, first = 0;
+    int perSecond = 0, bins = 0, topHz = 0;
+    struct Row
+    {
+        uint32_t ms = 0;
+        bool transmitting = false;
+        std::vector<uint8_t> grey;
+    };
+    std::vector<Row> rows;
+};
+
+BandRows readBand(const std::vector<uint8_t>& b)
+{
+    auto u16 = [&](std::size_t at) { return (uint32_t)b[at] | (uint32_t)b[at + 1] << 8; };
+    auto u32 = [&](std::size_t at) { return u16(at) | u16(at + 2) << 16; };
+    BandRows r;
+    CHECK(b.size() >= BandHistory::HEADER_BYTES && b[0] == BandHistory::VERSION);
+    r.perSecond = b[1];
+    r.bins = (int)u16(2);
+    r.topHz = (int)u16(4);
+    r.run = u32(6);
+    r.first = u32(10);
+    CHECK_EQ((b.size() - BandHistory::HEADER_BYTES) % BandHistory::ROW_BYTES, (std::size_t)0);
+    for (std::size_t at = BandHistory::HEADER_BYTES; at < b.size(); at += BandHistory::ROW_BYTES)
+        r.rows.push_back({u32(at), (b[at + 4] & BandHistory::TRANSMITTING) != 0,
+                          std::vector<uint8_t>(b.begin() + (long)at + 5, b.begin() + (long)(at + BandHistory::ROW_BYTES))});
+    return r;
+}
+
+void bandHistory()
+{
+    // What a phone may ask.
+    const auto asked = BandHistory::ask("w:7:4294967295");
+    CHECK(asked && asked->run == 7 && asked->after == 4294967295u);
+    for (const char* bad : {"w:", "w:7", "w:7:", "w::1", "w:-1:2", "w:1:2x", "w:1:4294967296", "s:7:1", ""})
+        CHECK(!BandHistory::ask(bad));
+
+    // Noise with a tone 30 dB over it at 1500 Hz, in 100 ms lumps as the
+    // sound card gives them, for 190 s: at a low rate, to be quick.
+    constexpr int RATE = 12000;
+    BandHistory band(0);
+    CHECK(band.run() != 0);
+    std::mt19937 random(5);
+    std::normal_distribution<float> noise(0.0f, 0.01f);
+    std::vector<float> lump(RATE / 10);
+    double phase = 0;
+    uint64_t now = 1000000;
+    auto hear = [&](double seconds, double hz, bool transmitting) {
+        for (int k = 0; k < (int)std::lround(seconds * 10); k++)
+        {
+            for (float& x : lump)
+            {
+                phase += 2 * PI * hz / RATE;
+                x = noise(random) + (hz > 0 ? 0.05f * (float)std::sin(phase) : 0.0f);
+            }
+            now += 100;
+            band.push(lump.data(), lump.size(), RATE, transmitting, now);
+        }
+    };
+    hear(190, 1500, false);
+    CHECK_EQ(band.rows(), (std::size_t)900);
+    BandRows all = readBand(band.since({0, 0}));
+    CHECK(all.perSecond == 5 && all.bins == 512 && all.topHz == 4000 && all.run == band.run());
+    CHECK_EQ(all.rows.size(), (std::size_t)900);
+    // It fits in what the desktop hands back for one request.
+    CHECK(band.since({0, 0}).size() < 1024 * 1024);
+    // Even times, three minutes of them, whatever the lumps.
+    CHECK(std::abs((int)(all.rows.back().ms - all.rows.front().ms) - 179800) < 300);
+    for (std::size_t i = 1; i < all.rows.size(); i++)
+        CHECK(std::abs((int)(all.rows[i].ms - all.rows[i - 1].ms) - 200) <= 20);
+    // The tone stands out of the noise, and the noise is dark, not black.
+    const std::vector<uint8_t>& last = all.rows.back().grey;
+    const int tone = Spectrum::binOf(1500);
+    double sum = 0;
+    for (int i = 0; i < 512; i++)
+        if (std::abs(i - tone) > 4) sum += last[(std::size_t)i];
+    const double noiseGrey = sum / 503;
+    CHECK(noiseGrey > 10 && noiseGrey < 60);
+    CHECK(std::max(last[(std::size_t)tone], last[(std::size_t)tone - 1]) > noiseGrey + 100);
+
+    // Only the rows a phone lacks; none when it has them all; every one
+    // when its rows are of another run.
+    const uint32_t newest = all.first + 899;
+    BandRows some = readBand(band.since({band.run(), newest - 3}));
+    CHECK(some.rows.size() == 3 && some.first == newest - 2);
+    CHECK(some.rows.back().grey == last);
+    CHECK_EQ(band.since({band.run(), newest}).size(), BandHistory::HEADER_BYTES);
+    CHECK_EQ(readBand(band.since({band.run() + 1, newest})).rows.size(), (std::size_t)900);
+
+    // A burst that fills the passband for ten seconds ends nearly as bright
+    // as it began, and the noise after it is still there to see.
+    {
+        BandHistory burst(3);
+        uint64_t at = 5000000;
+        auto level = [&](float gain, int lumps) {
+            for (int k = 0; k < lumps; k++)
+            {
+                for (float& x : lump) x = noise(random) * gain;
+                at += 100;
+                burst.push(lump.data(), lump.size(), RATE, false, at);
+            }
+            const BandRows r = readBand(burst.since({0, 0}));
+            double grey = 0;
+            for (int i = 100; i < 300; i++) grey += r.rows.back().grey[(std::size_t)i];
+            return grey / 200;
+        };
+        const double quiet = level(1, 100), start = level(10, 10), end = level(10, 90), after = level(1, 10);
+        CHECK(start > quiet + 70);
+        CHECK(end > start - 40);
+        CHECK(after > 4 && after < quiet + 10);
+    }
+
+    // Our own sending is marked, and doesn't move the noise's level.
+    hear(3, 1500, true);
+    hear(1, 1500, false);
+    some = readBand(band.since({band.run(), newest}));
+    CHECK(some.rows.size() >= 19 && some.rows.size() <= 21);
+    CHECK(some.rows[5].transmitting && !some.rows.back().transmitting);
+    sum = 0;
+    for (int i = 220; i < 320; i++) sum += some.rows.back().grey[(std::size_t)i];
+    CHECK(std::fabs(sum / 100 - noiseGrey) < 25);
+
+    // A stop in the sound is a gap in the times, not in the numbers, and
+    // what is older than three minutes goes.
+    const uint32_t before = some.first + (uint32_t)some.rows.size() - 1;
+    band.pause();
+    now += 100000;
+    hear(2, 0, false);
+    some = readBand(band.since({band.run(), before}));
+    CHECK(some.rows.size() >= 8 && some.first == before + 1);
+    all = readBand(band.since({0, 0}));
+    CHECK(all.rows.size() > 350 && all.rows.size() < 420);
+    int gap = 0;
+    for (std::size_t i = 1; i < all.rows.size(); i++) gap = std::max(gap, (int)(all.rows[i].ms - all.rows[i - 1].ms));
+    CHECK(gap > 99000 && gap < 101000);
+
+    // Cleared: nothing left, and the numbers go on.
+    const uint32_t then = all.first + (uint32_t)all.rows.size() - 1;
+    band.clear();
+    CHECK_EQ(band.since({0, 0}).size(), BandHistory::HEADER_BYTES);
+    hear(1, 0, false);
+    CHECK_EQ(readBand(band.since({band.run(), then})).first, then + 1);
+}
+
+// The band kept for phones never falls back to the default input: with no
+// default named, a graph with no host in it gives no source.
+void bandHasNoFallback()
+{
+    Graph graph;
+    GraphNode microphone;
+    microphone.id = 4;
+    microphone.name = "room_microphone";
+    microphone.mediaClass = "Audio/Source";
+    graph.nodes.push_back(microphone);
+    const HostSearch nobody = findHostCapture(graph, std::nullopt);
+    CHECK(pickSource(graph, "", nobody, "", "room_microphone").why == Pick::Default);
+    CHECK(pickSource(graph, "", nobody, "", "").node == nullptr);
+}
+
 int main()
 {
+    bandHistory();
+    bandHasNoFallback();
     fftOfImpulse();
     toneAtZeroDb();
     rowsAtTheSpeedAsked();

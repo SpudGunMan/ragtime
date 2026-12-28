@@ -53,6 +53,7 @@ using namespace wasapi;
 class WasapiEar : public EarAudio
 {
 public:
+    explicit WasapiEar(bool orDefaultInput) : orDefaultInput_(orDefaultInput) {}
     ~WasapiEar() override { stop(); }
 
     void start(Samples samples, Changed changed) override
@@ -250,7 +251,8 @@ private:
         }
         const ear::HostSearch host = ear::findHostCapture(graph_, hostPid);
         if (host.found && host.found->source != 0) lastHostSource_ = host.found->sourceName;
-        const ear::SourcePick pick = ear::pickSource(graph_, chosen, host, lastHostSource_, defaultSource_);
+        const ear::SourcePick pick = ear::pickSource(graph_, chosen, host, lastHostSource_,
+                                                    orDefaultInput_ ? defaultSource_ : std::string());
         const ear::GraphNode* want = pick.node;
 
         std::string problem;
@@ -376,6 +378,7 @@ private:
         if (changed_) changed_();
     }
 
+    const bool orDefaultInput_;     // with no host, the default input
     Samples samples_;
     Changed changed_;
     std::thread thread_;
@@ -407,9 +410,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<EarAudio> makeEarAudio()
+std::unique_ptr<EarAudio> makeEarAudio(bool orDefaultInput)
 {
-    return std::make_unique<WasapiEar>();
+    return std::make_unique<WasapiEar>(orDefaultInput);
 }
 
 } // namespace audio

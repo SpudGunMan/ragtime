@@ -39,6 +39,7 @@ std::string signature(const EarStatus& s)
 class CoreAudioEar : public EarAudio
 {
 public:
+    explicit CoreAudioEar(bool orDefaultInput) : orDefaultInput_(orDefaultInput) {}
     ~CoreAudioEar() override { stop(); }
 
     void start(Samples samples, Changed changed) override
@@ -150,7 +151,8 @@ private:
             lastHostSource_ = state.host.found->sourceName;
         const bool ambiguous = state.host.candidates > 1 && !state.host.found;
         const auto pick = ambiguous && chosen.empty() ? ear::SourcePick{}
-            : ear::pickSource(graph, chosen, state.host, lastHostSource_, macos::defaultName(snapshot, true));
+            : ear::pickSource(graph, chosen, state.host, lastHostSource_,
+                              orDefaultInput_ ? macos::defaultName(snapshot, true) : std::string());
         const auto* device = pick.node ? macos::findDevice(snapshot, pick.node->name, true) : nullptr;
         if (capture_ && (!device || captureName_ != pick.node->name ||
                          std::fabs(device->rate - capture_->rate()) > 0.5))
@@ -260,6 +262,7 @@ private:
     std::string chosen_;
     std::optional<int> hostPid_;
     std::thread worker_;
+    const bool orDefaultInput_;     // with no host, the default input
     Samples samples_;
     Changed changed_;
     std::shared_ptr<EarPermission> permission_;
@@ -271,9 +274,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<EarAudio> makeEarAudio()
+std::unique_ptr<EarAudio> makeEarAudio(bool orDefaultInput)
 {
-    return std::make_unique<CoreAudioEar>();
+    return std::make_unique<CoreAudioEar>(orDefaultInput);
 }
 
 } } // namespace ragtime::audio

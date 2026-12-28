@@ -32,19 +32,21 @@ Building and testing are in [android/README.md](../android/README.md).
 - Voice messages, recorded, sent and played, coded with sotto.
 - Demo mode: simulated stations, to try it with no modem.
 - The desktop seat: a second screen for a desktop Ragtime at the shack,
-  over the LAN, with its rig's dial and its hot frequencies to pick from.
+  over the LAN, with its rig's dial and its hot frequencies to pick from,
+  and its waterfall.
 
 Not yet: a voice clip playing while it arrives (it plays once whole),
 reactions in a ragchew, editing a line already sent, refusing a call, a
 dial and rig control of its own (only a desktop's, from its seat), the
-Ear, plugins' layers on Globus and Recent work. The app's Hello says what
+Ear (but for its waterfall, from a desktop's seat), plugins' layers on
+Globus and Recent work. The app's Hello says what
 it takes (text, status, seals, pings, files and, on D2G, reactions), so
 other stations send it nothing it cannot show.
 
 What each build brought is in
 [ANDROID_RELEASE_NOTES.md](ANDROID_RELEASE_NOTES.md), which About shows.
 
-## The four views
+## The views
 
 - **Stations:** the stations heard on the net, with where they are, how
   strongly they come in and whether they are free. Call station and
@@ -57,6 +59,8 @@ What each build brought is in
   mode, the channel's state, the gear, the bandwidth and, at a desktop's
   seat, the dial and Tune Ant always in sight.
 - **Files:** transfers under way, repairs, kept parts and finished files.
+- **Waterfall:** what the desktop's radio hears, only at a desktop's seat
+  ([the waterfall](#the-waterfall)).
 
 The views share one connection, one ragchew, the same history and
 transfers, and a draft per conversation. Switching views never connects,
@@ -103,6 +107,22 @@ only the words, and the phone picks the badge from those it knows.
 - *React to message* opens the palette (PROTOCOL.md, "Reactions"). It
   comes from the engines (`palette`: `code`, `shown`, `name`, `word`), so
   a desktop too old to take a reaction offers none.
+
+On our own roll call, the menu lists the stations whose Hands came back,
+in the order heard, with two things for each: *@CALL*, which puts it in
+front of the entry line as *@reply* does, and *Request session*. A
+station whose Hand says it takes none shows *No sessions*. The engines
+give the list as the line's `hands` in the snapshot (`call`, `sessions`),
+as Hands come in; a desktop from before it gives none, so its roll calls
+have no menu.
+
+On a message of our own, on Broadcast or in a session, the menu has
+*Re-send message*, the desktop's Re-send: on D2G the same record goes
+again, so a station that heard it the first time doesn't list it twice,
+and one addressed to a station is acknowledged again; in a session it goes
+as a new message. A message still on its way has no menu: the engines say
+which may go again (`canResend`). The action is `resend`, with `b:` or
+`s:` and the line's `id`.
 
 A line's reactions show under it as chips with the stations' calls
 (`reactions`: `code`, `shown`, `calls`, `mine`, `waiting`). A tap on one
@@ -206,7 +226,7 @@ received folder.
 **The desk.** What a seat may do is `client::Desk`, which `MainFrame` is:
 the snapshot, the actions, a picture's bytes as they come, and the folder
 uploads go to. Its actions are Raggety's (`broadcast`, `session`, `call`,
-`leave`, `abort`, `pause`, `narrow`, `sessions`, `checkin`, `ping`, `react`, the `gear` ones, the file
+`leave`, `abort`, `pause`, `narrow`, `sessions`, `checkin`, `ping`, `react`, `resend`, the `gear` ones, the file
 ones and the uploads' sends), done as the window's own buttons do them
 but with no box asking: whoever acts is at the desk. A desktop has a rig,
 so it adds five: `qsy` (the dial in Hz, set as a hot frequency is,
@@ -263,7 +283,7 @@ one JSON object a line, UTF-8:
 | phone | `resync` | a `snap` that didn't follow on: the whole snapshot again (asked once; parts are let go until it comes) |
 | phone | `act` | `id`, `name`, `value`: an action as Raggety names them |
 | desktop | `done` | `id`, `ok`, `error`, after the `snap` showing what the action did |
-| phone | `get` | `id`, `key` (`s:ID`, `b:ID` or `p:PATH`), `from` |
+| phone | `get` | `id`, `key` (`s:ID`, `b:ID`, `p:PATH` or `w:RUN:AFTER`), `from` |
 | desktop | `bytes` | `id`, `total`, `from`, `data` (base64, 48 KB a chunk), `last`, or `error` |
 | phone | `put` | `id`, `name`, `size`, `from`, `data`, `last`: an upload, 300 KB at most |
 | desktop | `put-done` | `id`, `ok`, `error`, `path` (on the desktop) |
@@ -294,6 +314,47 @@ back, `--say` and `--send-file` act. Point it at a desktop Ragtime on
 `ragtime_fake_air` with the seat on (`[Seat] On=1` in its `--config`
 file). `ragtime_client_seat_test` (ctest) runs the wire with a Station as
 the desk.
+
+## The waterfall
+
+Seated at a desktop, Raggety has a Waterfall tab: the last three
+minutes of what the desktop's radio hears, 0 to 4 kHz, in grey, with what
+we sent ourselves in red and nothing drawn where there was no sound. It
+goes through a Time Lens (`TimeLens` in `WaterfallRows.kt`): the newest 9
+seconds on an even scale down the top quarter, the bubble, and below its
+rim the rest on a logarithmic scale. The two run at the same speed where
+they meet, which makes the bubble the whole span over e cubed. Where
+several rows share a line of the picture the brightest wins, never their
+average, so a short burst long ago still shows.
+
+The desktop keeps the rows (`ear::BandHistory` in core, fed by
+`app/src/BandListener`) with Settings > Station > Enable Remote Waterfall
+ticked, off by default, whether or not the Ear is open. It listens only
+while a phone is connected, so the history starts when the first one sits
+down, and only as the Ear does: alongside data2g-host, to the card the
+host records from, or to the source picked in the Ear's Listen to. Unlike
+the Ear it never takes the system's default input, so with data2g-host on
+another computer it hears nothing until a source is picked. The
+snapshot's `waterfall` says how it stands: `on` (the box), `listening`
+(sound is coming), `source` (the sound card) and `why` (why there is no
+sound, or ""). A desktop from before it gives no `waterfall`.
+
+A row is a fifth of a second, 512 steps of 8 bits: 0 is 6 dB under the
+band's noise and 255 is 50 dB over it, the noise followed down in
+seconds and up in half a minute, so that a long burst stays as bright as
+it began. Rows go uncompressed, since noise doesn't pack: about 4 KB
+a second as the wire carries them, and some 620 KB for the whole three
+minutes when the tab first opens. The desktop never sends any unasked.
+Raggety asks with `get` and the key `w:RUN:AFTER`, for the rows after the
+newest it has, five times a second at most, and only while the Waterfall
+tab is open and Raggety on the screen (`WaterfallFeed`): with another tab
+open, another app in front or the screen off, no row crosses the network.
+Coming back to the tab, or back onto the Wi-Fi, it asks for what it
+missed. The answer is little-endian: u8 version (1), u8 rows a second, u16
+steps in a row, u16 the top in Hz, u32 the run, u32 the first row's
+number, then for each row u32 its time in ms on the run's own clock, u8
+flags (1: we were transmitting) and the greys. The run names one start of
+the desktop Ragtime: asked with another's, it answers with every row it has.
 
 ## How it is built
 

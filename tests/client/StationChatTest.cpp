@@ -85,6 +85,22 @@ std::string refusal(Phone& p, const std::string& action, const std::string& valu
 
 int main()
 {
+    // Our roll call's Hands, for the phone's menu: those with a call.
+    {
+        broadcast::Message m;
+        CHECK_EQ(client::handSnapshot(m), std::string("[]"));
+        for (const char* call : {"K7QTH", "", "W1QSO"})
+        {
+            broadcast::Message::Hand h;
+            h.call = call;
+            h.hash = 0xa1b2c3;
+            h.acceptsSessions = h.call == "K7QTH";
+            m.hands.push_back(h);
+        }
+        CHECK_EQ(client::handSnapshot(m),
+                 std::string("[{\"call\":\"K7QTH\",\"sessions\":true},{\"call\":\"W1QSO\",\"sessions\":false}]"));
+    }
+
     const auto base = std::filesystem::temp_directory_path() /
         ("ragtime-client-chat-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     FakeAir air;
@@ -122,6 +138,26 @@ int main()
         // An @line, acknowledged.
         CHECK(a.client.action("broadcast", "@TESTB are you there", now));
         CHECK(run(air, both, [&] { return badge(a, "are you there") == "acknowledged"; }));
+
+        // Ours goes again: the same line, listed once at the far end, and
+        // acknowledged again. Not theirs, and not one still on its way.
+        CHECK(line(a, "are you there").boolAt("canResend").value_or(false));
+        CHECK(!line(b, "are you there").boolAt("canResend").has_value());
+        const std::string again = "b:" + id(line(a, "are you there"));
+        CHECK_EQ(refusal(b, "resend", "b:" + id(line(b, "are you there"))), std::string("That line can't go again now"));
+        CHECK_EQ(refusal(a, "resend", again), std::string("done"));
+        CHECK(!line(a, "are you there").boolAt("canResend").has_value());
+        CHECK_EQ(refusal(a, "resend", again), std::string("That line can't go again now"));
+        CHECK(run(air, both, [&] { return badge(a, "are you there") == "acknowledged"; }));
+        {
+            size_t times = 0;
+            const json::Value all = shown(b);
+            for (const json::Value& row : all.arrayAt("broadcast")->items)
+                if (row.stringAt("text")->find("are you there") != std::string::npos) times++;
+            CHECK_EQ(times, (size_t)1);
+        }
+        for (const char* bad : {"", "41", "b:", "x:41", "b:4x", "s:-1", "b:123456789012345678901"})
+            CHECK_EQ(refusal(a, "resend", bad), std::string("resend takes one of our lines, as b:41 on D2G or s:7 in the ragchew"));
 
         // The station heard, with its square for the globe.
         CHECK(station(b, "TESTA").stringAt("locator") && *station(b, "TESTA").stringAt("locator") == "CN87");
@@ -196,8 +232,26 @@ int main()
             const auto* rows = all.arrayAt("session");
             return !rows->items.empty() && *rows->items.back().stringAt("badge") == "delivered";
         }));
+        // There, Re-send is a new line of the same words; with nobody there, none.
+        auto said = [&](const Phone& p) {
+            size_t times = 0;
+            const json::Value all = shown(p);
+            for (const json::Value& row : all.arrayAt("session")->items)
+                if (row.stringAt("text")->find("hello there") != std::string::npos) times++;
+            return times;
+        };
+        std::string talk;
+        {
+            const json::Value all = shown(a);
+            for (const json::Value& row : all.arrayAt("session")->items)
+                if (*row.stringAt("text") == "hello there" && row.boolAt("canResend").value_or(false)) talk = "s:" + id(row);
+        }
+        CHECK(!talk.empty());
+        CHECK_EQ(refusal(a, "resend", talk), std::string("done"));
+        CHECK(run(air, both, [&] { return said(a) == 2 && said(b) == 2; }));
         CHECK(a.client.action("abort", "", now));
         CHECK(run(air, both, [&] { return a.has("active", "false") && b.has("active", "false"); }));
+        CHECK_EQ(refusal(a, "resend", talk), std::string("That line can't go again now"));
 
         // Sessions off: nobody's call gets through and we make none, and the
         // next line's Hello tells the net. On again, all is as before.

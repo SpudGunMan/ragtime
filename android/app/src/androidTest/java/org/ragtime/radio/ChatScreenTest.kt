@@ -67,6 +67,18 @@ class ChatScreenTest {
             app.runOnUiThread { model.action("broadcast","@W1QSO how do you hear me") }
             app.waitUntil(40000) { app.onAllNodesWithText("Acknowledged by W1QSO").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(app.onAllNodesWithTag("badge-acknowledged",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty())
+
+            // A press and hold on it sends it again: the same row, acknowledged again.
+            fun ours()=model.snapshot.broadcast.last { it.ours&&it.text.contains("how do you hear me") }
+            app.waitUntil(20000) {
+                app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("how do you hear me",substring=true))
+                app.onAllNodes(hasTestTag("message") and hasAnyDescendant(hasText("how do you hear me",substring=true)),useUnmergedTree=true).onLast().performTouchInput { longClick() }
+                app.onAllNodesWithTag("menu-resend").fetchSemanticsNodes().isNotEmpty()
+            }
+            val id=ours().id
+            app.onNodeWithTag("menu-resend").performClick()
+            app.waitUntil(10000) { !ours().canResend }
+            app.waitUntil(40000) { ours().id==id&&ours().canResend&&ours().badge=="acknowledged" }
         } finally {
             app.runOnUiThread { model.demoOff() }
         }

@@ -26,14 +26,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     internal val radioModel by lazy { RadioRuntime.model(application) }
@@ -183,6 +187,8 @@ private fun RadioApp(model: RadioModel) {
         model.openRequest=null
     }
     fun openSession() { returnTo=view;view="Conversations";thread="Ragchew" }
+    // No computer, no waterfall: back to where one starts.
+    LaunchedEffect(model.hasWaterfall) { if(!model.hasWaterfall&&view=="Waterfall")view="Stations" }
     BackHandler(enabled=returnTo!=null && !radio && picked==null) { view=returnTo!!;returnTo=null }
     Scaffold(
         modifier=Modifier.imePadding(),
@@ -208,8 +214,17 @@ private fun RadioApp(model: RadioModel) {
             }
         } },
         bottomBar={ NavigationBar {
-            listOf("Stations" to Icons.Default.Person,"Conversations" to Icons.Default.Email,"Field desk" to Icons.Default.Build,"Files" to Icons.Default.Share).forEach { (name,icon) ->
-                NavigationBarItem(selected=view==name,onClick={view=name;returnTo=null},icon={Icon(icon,contentDescription=null)},label={Text(name,maxLines=1,style=MaterialTheme.typography.labelSmall)})
+            val tabs=listOf("Stations" to rememberVectorPainter(Icons.Default.Person),"Conversations" to rememberVectorPainter(Icons.Default.Email),
+                "Field desk" to rememberVectorPainter(Icons.Default.Build),"Files" to rememberVectorPainter(Icons.Default.Share),"Waterfall" to painterResource(R.drawable.ic_waterfall))
+                .filter { (name,_) -> name!="Waterfall"||model.hasWaterfall }
+            // Five names are tight on a narrow phone or in large type: they shrink together until the longest fits.
+            val usual=MaterialTheme.typography.labelSmall.fontSize
+            var labelSize by remember(tabs.size,LocalDensity.current.fontScale) { mutableStateOf(usual) }
+            tabs.forEach { (name,icon) ->
+                NavigationBarItem(selected=view==name,onClick={view=name;returnTo=null},icon={Icon(icon,contentDescription=null)},
+                    label={Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall,fontSize=labelSize,
+                        letterSpacing=if(labelSize==usual)TextUnit.Unspecified else 0.sp,
+                        onTextLayout={ if(it.hasVisualOverflow&&labelSize.value>6f)labelSize*=0.94f })})
             }
         } }
     ) { padding ->
@@ -313,6 +328,8 @@ private fun RadioApp(model: RadioModel) {
                 if(listening||dictationNote.isNotEmpty())
                     Text(if(listening)"Listening… $heardSoFar" else dictationNote,Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=8.dp),
                         style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)
+            } else if(view=="Waterfall") {
+                WaterfallPage(state,model.waterfall,model.waterfallTopHz,Modifier.weight(1f)) { model.showWaterfall(it) }
             } else {
                 FilesPage(model,onPick={pickFile(it)},onSave={saveFile(it)})
             }
@@ -386,12 +403,16 @@ internal fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () ->
 private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: RadioModel, state: RadioSnapshot, onSession:(String)->Unit, onReply:(String)->Unit, onFile:()->Unit) {
     if(row.kind==2) { HorizontalDivider();return }
     // A press and hold on another station's line in Broadcast: what there is to do about it.
+    // On our own roll call, the same for each station that answered it.
     val menu=if(place=="Broadcast")LineMenu.of(row,state) else null
+    val hands=if(place=="Broadcast")HandMenu.of(row,state) else emptyList()
+    // On a message of our own, on Broadcast or in the session, sending it again.
+    val again=ResendMenu.of(row,place!="Broadcast",state)
     var open by remember { mutableStateOf(false) }
     val react={ code:Int -> model.action("react","${row.id} $code") }
     Box {
         if(row.isChat) Surface(color=if(row.ours&&!compact)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=MaterialTheme.shapes.medium,
-            modifier=Modifier.pressAndHold(if(menu==null)null else ({ open=true })).testTag("message")) {
+            modifier=Modifier.pressAndHold(if(menu==null&&again==null)null else ({ open=true })).testTag("message")) {
             Column(Modifier.fillMaxWidth().padding(if(compact)4.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text(row.from,style=MaterialTheme.typography.labelLarge)
@@ -414,7 +435,7 @@ private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: Rad
                     Text(words,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        } else Row(Modifier.fillMaxWidth().pressAndHold(if(menu==null)null else ({ open=true })).testTag("net-line").padding(horizontal=if(compact)4.dp else 12.dp,vertical=2.dp),
+        } else Row(Modifier.fillMaxWidth().pressAndHold(if(menu==null&&hands.isEmpty())null else ({ open=true })).testTag("net-line").padding(horizontal=if(compact)4.dp else 12.dp,vertical=2.dp),
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             // Pings, roll calls and notices: smaller and in italics, so the talk stands out from them.
             Badge.of(row)?.let { BadgeIcon(it,it.words(row),14.dp) }
@@ -425,6 +446,10 @@ private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: Rad
         if(menu!=null)DropdownMenu(expanded=open,onDismissRequest={open=false}) {
             LineMenuItems(menu,row,state.palette,onSession={ open=false;onSession(menu.call) },onReply={ open=false;onReply(menu.call) },
                 onPing={ open=false;model.action("ping",menu.call) },onReact={ open=false;react(it) })
+        } else if(hands.isNotEmpty())DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            HandMenuItems(hands,onSession={ open=false;onSession(it) },onReply={ open=false;onReply(it) })
+        } else if(again!=null)DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            DropdownMenuItem(text={ Text(again.label) },enabled=again.can,onClick={ open=false;model.action("resend",again.value) },modifier=Modifier.testTag("menu-resend"))
         }
     }
 }
@@ -552,7 +577,7 @@ private fun HostControls(model: RadioModel, onConnected: () -> Unit, onAbout:()-
             Column(Modifier.weight(1f).padding(end=12.dp)) {
                 Text("Sessions")
                 Text(when {
-                    !model.canSetSessions -> if(state.connection=="Connected")"Update Ragtime on the computer to change this from here." else "The computer's Accept sessions: connect to change it."
+                    !model.canSetSessions -> sessionsRefusal(state)
                     model.sessionsOn -> "Other stations can call you, and you can call them, for a one-to-one session."
                     state.active -> "Off once you leave the session with ${state.peer}."
                     else -> "Off: nobody can call you, and Raggety doesn't offer to call anyone. Broadcast works as before."

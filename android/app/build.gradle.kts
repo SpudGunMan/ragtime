@@ -14,7 +14,7 @@ android {
         targetSdk = 36
         // Raise versionCode with every APK handed to anyone; the notes for a
         // version are docs/ANDROID_RELEASE_NOTES.md, shown in About.
-        versionCode = 4
+        versionCode = 5
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
@@ -44,6 +44,8 @@ val copyNotices by tasks.registering(Copy::class) {
     into(noticeAssets)
 }
 android.sourceSets["main"].assets.srcDir(noticeAssets.get().asFile)
+// A desktop Ragtime played by hand (FakeDesk), for the JVM's tests and the device's.
+for(tests in listOf("test","androidTest")) android.sourceSets[tests].java.srcDir("src/sharedTest/java")
 tasks.named("preBuild") { dependsOn(copyNotices) }
 
 dependencies {

@@ -32,6 +32,29 @@ class RollCallTest {
             catch(e: androidx.compose.ui.test.ComposeTimeoutException) {
                 fail("Nobody answered. Row: "+model.snapshot.broadcast.filter { it.kind==4 }.joinToString(" | ") { it.text })
             }
+            // A press and hold on the row: a line to each station that answered, or a session with it.
+            app.waitUntil(60000) { model.snapshot.broadcast.any { r -> r.ours&&r.kind==4&&r.hands.any { it.call=="W1QSO" }&&r.hands.size>=2 } }
+            // First launch opens Settings by itself: out of the way.
+            if(app.onAllNodesWithTag("settings").fetchSemanticsNodes().isNotEmpty()) {
+                androidx.test.espresso.Espresso.pressBack()
+                app.waitUntil(5000) { app.onAllNodesWithTag("settings").fetchSemanticsNodes().isEmpty() }
+            }
+            app.onNode(hasText("Conversations") and isSelectable()).performClick()
+            fun openMenu() = app.waitUntil(20000) {
+                val row=model.snapshot.broadcast.last { it.ours&&it.kind==4 }
+                app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(row.text))
+                app.onAllNodesWithText(row.text).onLast().performTouchInput { longClick() }
+                app.onAllNodesWithTag("menu-hand-W1QSO").fetchSemanticsNodes().isNotEmpty()
+            }
+            openMenu()
+            for(hand in model.snapshot.broadcast.last { it.ours&&it.kind==4 }.hands)app.onNodeWithTag("menu-reply-${hand.call}").assertExists()
+            app.onNodeWithTag("menu-reply-W1QSO").performClick()
+            app.onNode(hasSetTextAction() and hasText("@W1QSO ",substring=true)).assertExists()
+            openMenu()
+            val takes=model.snapshot.broadcast.last { it.ours&&it.kind==4 }.hands.first { it.sessions }.call
+            app.waitUntil(20000) { model.snapshot.dataUp&&!model.snapshot.active }
+            app.onNodeWithTag("menu-session-$takes").performClick()
+            app.waitUntil(20000) { model.snapshot.active&&model.snapshot.peer==takes }
             // Settings is for settings: the action is not there any more.
             app.onNodeWithContentDescription("Settings").performClick()
             app.onNodeWithText("Request roll call").assertDoesNotExist()

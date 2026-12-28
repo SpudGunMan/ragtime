@@ -20,6 +20,12 @@ internal interface Seat : AutoCloseable {
     fun action(name:String,value:String):Boolean
     /** A picture's bytes as they stand: "s:ID", "b:ID" or "p:PATH". */
     fun pictureBytes(source:String):ByteArray
+    /**
+     * Asks for the rows of the computer's waterfall after those held, and
+     * takes what came of the last ask. Never waits for an answer. True when
+     * rows changed; always false where there is no computer to have any.
+     */
+    fun waterfall(rows:WaterfallRows,now:Long):Boolean=false
     /** A finished file's bytes, by the path the snapshot gave (to play or save it). */
     fun fileBytes(path:String):ByteArray
     /** The engines are on another computer: paths in the snapshot are its own. */

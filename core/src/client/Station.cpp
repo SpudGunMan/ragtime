@@ -214,6 +214,14 @@ bool Station::action(const std::string& name, const std::string& value, uint64_t
         ok = ask->code == 0 ? broadcast_.unreact(ask->id) : broadcast_.react(ask->id, ask->code, now);
         if (!ok) throw std::runtime_error(ask->code == 0 ? "That reaction has gone already" : "That line can't take this reaction");
     }
+    else if (name == "resend")
+    {
+        const std::optional<ResendAsk> ask = resendAsk(value);
+        if (!ask) throw std::invalid_argument("resend takes one of our lines, as b:41 on D2G or s:7 in the ragchew");
+        ok = ask->session ? session_.resend(ask->id, now) != 0
+                          : link_.groupOpen() && broadcast_.resend(ask->id, broadcastMode(), now);
+        if (!ok) throw std::runtime_error("That line can't go again now");
+    }
     else throw std::invalid_argument("Unknown action");
     events(now);
     return ok;

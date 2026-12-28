@@ -144,6 +144,7 @@ StationPrefs loadStationPrefs()
     p.spotAntenna = readString(keys::SPOT_ANTENNA, p.spotAntenna);
     p.seatOn = config().ReadBool("/Seat/On", p.seatOn);
     p.seatPort = std::min(std::max((int)config().ReadLong("/Seat/Port", p.seatPort), 1), 65535);
+    p.seatWaterfall = config().ReadBool("/Seat/Waterfall", p.seatWaterfall);
     p.controlSocketOn = config().ReadBool("/Control/Socket", p.controlSocketOn);
     return p;
 }
@@ -184,6 +185,7 @@ void saveStationPrefs(const StationPrefs& p)
     config().Write(keys::SPOT_ANTENNA, wxString::FromUTF8(p.spotAntenna));
     config().Write("/Seat/On", p.seatOn);
     config().Write("/Seat/Port", (long)p.seatPort);
+    config().Write("/Seat/Waterfall", p.seatWaterfall);
     config().Write("/Control/Socket", p.controlSocketOn);
     config().Flush();
 }

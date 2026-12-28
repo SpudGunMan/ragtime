@@ -42,6 +42,17 @@ struct Rig
     std::optional<double> txLevelDb;  // data2g-host's TXPOWER, when it gives one
 };
 
+// The waterfall a desktop Ragtime keeps for a seated phone (docs/ANDROID.md,
+// "The waterfall"): the snapshot's "waterfall" member. The rows themselves
+// go by request (ear::BandHistory).
+struct Waterfall
+{
+    bool on = false;                  // Settings > Station > Enable Remote Waterfall
+    bool listening = false;           // sound is coming
+    std::string source;               // the sound card it comes from
+    std::string why;                  // why it isn't, when it isn't
+};
+
 // The engines a snapshot is made from. sessionFileLines: this ragchew's
 // finished files, shown in its thread until the next session reads them
 // back from the session log. autoWaiting: the gearshift's Auto has heard
@@ -67,12 +78,18 @@ struct Engines
     // The seals, for the badge beside each broadcast line; without them a
     // line of ours shows its state alone, and a heard one none.
     const broadcast::Seals* seals = nullptr;
+    // The waterfall kept for phones, on a desktop.
+    const Waterfall* waterfall = nullptr;
 };
 
 // The whole snapshot, one JSON object (docs/ANDROID.md): the link, both
 // chats, the stations, the files and the gearshift, and the rig when
 // there is one.
 std::string snapshot(const Engines& e, uint64_t now);
+// A roll call of ours: the stations whose Hands answered it, in the order
+// heard, {"call","sessions"} each, whether it takes sessions. One heard
+// only by a hash has no call to answer, and is left out.
+std::string handSnapshot(const broadcast::Message& m);
 // Why a ping to call can't go now, in a few words ("in a session"), as the
 // desktop's station menu greys its Ping; empty when it can.
 std::string whyNoPing(const Engines& e, const std::string& call, uint64_t now);
@@ -85,7 +102,16 @@ struct ReactAsk
     uint8_t code = 0;
 };
 std::optional<ReactAsk> reactAsk(const std::string& value);
+// What resend asks for: one of our own lines by its id in the snapshot, on
+// D2G ("b:41") or in the ragchew ("s:7"). Nothing when it is neither.
+struct ResendAsk
+{
+    bool session = false;
+    uint64_t id = 0;
+};
+std::optional<ResendAsk> resendAsk(const std::string& value);
 std::string rigSnapshot(const Rig& rig);
+std::string waterfallSnapshot(const Waterfall& waterfall);
 // "hot": the list read (entries, and the lines skipped), and the file's own
 // text, for the phone to edit and send back whole (hot-list).
 std::string hotSnapshot(const std::string& text);
