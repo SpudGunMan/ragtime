@@ -19,7 +19,7 @@ if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.2 CACHE STRING "Minimum macOS version")
 endif()
 
-project(ragtime VERSION 1.0.0 LANGUAGES CXX)
+project(ragtime VERSION 1.0.1 LANGUAGES CXX)
 # What a pre-release says after its version ("pre" for 1.0.0-pre), which
 # CMake's own version can't hold. Empty for a release. The window, --version
 # and packaging/release-name.sh take it from here.

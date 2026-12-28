@@ -153,8 +153,8 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
         preferences.edit().putBoolean("alerts",on).apply()
         if(!on)alerts.clear()
     }
-    /** Stations' Globus box. Off until the operator ticks it, then as they left it. */
-    var globusOn by mutableStateOf(preferences.getBoolean("globus",false))
+    /** Stations' Globus box. On, as the desktop's is, until the operator unticks it, then as they left it. */
+    var globusOn by mutableStateOf(globusShown(preferences))
         private set
     fun showGlobus(on:Boolean) { globusOn=on;preferences.edit().putBoolean("globus",on).apply() }
     // The computer's waterfall (WaterfallRows.kt), asked for only while its tab is showing.

@@ -1,5 +1,6 @@
 package org.ragtime.radio
 
+import android.content.SharedPreferences
 import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.*
 import org.junit.Test
@@ -26,5 +27,19 @@ class GlobusTest {
         fun station(call: String, locator: String) = StationRow(call, "", "", "", "", locator)
         assertEquals("W1QSO\tFN42\nK7QTH\tCN87", globusStations(listOf(station("W1QSO", "FN42"), station("N0GRID", ""), station("K7QTH", "CN87"))))
         assertEquals("", globusStations(emptyList()))
+    }
+
+    @Test fun globusShowsUntilItsBoxIsUnticked() {
+        val saved = mutableMapOf<String, Any>()
+        val preferences = java.lang.reflect.Proxy.newProxyInstance(SharedPreferences::class.java.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->
+            check(method.name == "getBoolean")
+            saved[args[0] as String] ?: args[1]
+        } as SharedPreferences
+        assertTrue(globusShown(preferences))
+        // As it was left, either way.
+        saved["globus"] = false
+        assertFalse(globusShown(preferences))
+        saved["globus"] = true
+        assertTrue(globusShown(preferences))
     }
 }
