@@ -5312,6 +5312,23 @@ bool MainFrame::deskAction(const std::string& name, const std::string& value, ui
         refreshMessages();
         return ok;
     }
+    if (name == "resend")
+    {
+        // One of our own lines, as Re-send on its right-click menu.
+        const std::optional<client::ResendAsk> ask = client::resendAsk(value);
+        if (!ask) throw std::invalid_argument("resend takes one of our lines, as b:41 on D2G or s:7 in the ragchew");
+        const bool ok = ask->session ? session_.resend(ask->id, now) != 0
+                                     : link_.groupOpen() && chat_.resend(ask->id, broadcastMode(), now);
+        if (!ok)
+        {
+            error = "That line can't go again now";
+            return false;
+        }
+        host_->flush();
+        if (ask->session) refreshSession();
+        else refreshMessages();
+        return true;
+    }
     if (name == "qsy")
     {
         // The dial in Hz, as the hot frequencies pick it, with the

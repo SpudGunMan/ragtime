@@ -116,6 +116,14 @@ give the list as the line's `hands` in the snapshot (`call`, `sessions`),
 as Hands come in; a desktop from before it gives none, so its roll calls
 have no menu.
 
+On a message of our own, on Broadcast or in a session, the menu has
+*Re-send message*, the desktop's Re-send: on D2G the same record goes
+again, so a station that heard it the first time doesn't list it twice,
+and one addressed to a station is acknowledged again; in a session it goes
+as a new message. A message still on its way has no menu: the engines say
+which may go again (`canResend`). The action is `resend`, with `b:` or
+`s:` and the line's `id`.
+
 A line's reactions show under it as chips with the stations' calls
 (`reactions`: `code`, `shown`, `calls`, `mine`, `waiting`). A tap on one
 gives the same; a tap on ours takes it back while it still waits to ride
@@ -218,7 +226,7 @@ received folder.
 **The desk.** What a seat may do is `client::Desk`, which `MainFrame` is:
 the snapshot, the actions, a picture's bytes as they come, and the folder
 uploads go to. Its actions are Raggety's (`broadcast`, `session`, `call`,
-`leave`, `abort`, `pause`, `narrow`, `sessions`, `checkin`, `ping`, `react`, the `gear` ones, the file
+`leave`, `abort`, `pause`, `narrow`, `sessions`, `checkin`, `ping`, `react`, `resend`, the `gear` ones, the file
 ones and the uploads' sends), done as the window's own buttons do them
 but with no box asking: whoever acts is at the desk. A desktop has a rig,
 so it adds five: `qsy` (the dial in Hz, set as a hot frequency is,

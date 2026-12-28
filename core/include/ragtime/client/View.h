@@ -102,6 +102,14 @@ struct ReactAsk
     uint8_t code = 0;
 };
 std::optional<ReactAsk> reactAsk(const std::string& value);
+// What resend asks for: one of our own lines by its id in the snapshot, on
+// D2G ("b:41") or in the ragchew ("s:7"). Nothing when it is neither.
+struct ResendAsk
+{
+    bool session = false;
+    uint64_t id = 0;
+};
+std::optional<ResendAsk> resendAsk(const std::string& value);
 std::string rigSnapshot(const Rig& rig);
 std::string waterfallSnapshot(const Waterfall& waterfall);
 // "hot": the list read (entries, and the lines skipped), and the file's own

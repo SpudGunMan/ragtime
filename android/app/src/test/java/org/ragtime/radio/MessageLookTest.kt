@@ -103,6 +103,18 @@ class MessageLookTest {
         assertFalse(HandMenu.of(call, net.copy(ready = false))[0].canSession)
     }
 
+    @Test fun aMessageOfOursCanGoAgain() {
+        val mine = line("N0DEMO", ours = true).copy(canResend = true)
+        assertEquals(ResendMenu("Re-send message", true, "b:${mine.id}"), ResendMenu.of(mine, false, net))
+        assertFalse(ResendMenu.of(mine, false, net.copy(ready = false))!!.can)
+        // In the session, while there is one to send it in.
+        assertEquals(ResendMenu("Re-send message", true, "s:${mine.id}"), ResendMenu.of(mine, true, net.copy(active = true, phase = 2, peer = "K7QTH")))
+        assertFalse(ResendMenu.of(mine, true, net)!!.can)
+        // One still on its way, another's, and any from a computer that doesn't say.
+        assertNull(ResendMenu.of(mine.copy(canResend = false), false, net))
+        assertNull(ResendMenu.of(line().copy(canResend = true), false, net))
+    }
+
     @Test fun aReplyKeepsWhatWasTyped() {
         assertEquals("@K7QTH ", LineMenu.reply("K7QTH", ""))
         assertEquals("@K7QTH good copy", LineMenu.reply("K7QTH", "good copy"))
@@ -123,7 +135,7 @@ class MessageLookTest {
         val rest = """"ready":true,"ptt":false,"busy":false,"paused":false,"narrow":false,"dataUp":true,"mode":"","channel":"","peer":"","active":false,"phase":0,"sessionStatus":"","session":[]"""
         val new = RadioSnapshot.parse("""{$rest,"broadcast":[{"id":7,"from":"K7QTH","text":"hello","to":"","ours":false,"time":5,"state":"","kind":0,
             "badge":"sealed","canReact":true,"reactions":[{"code":1,"shown":"X","calls":["W1QSO","N0DEMO"],"mine":true,"waiting":true}]},
-            {"id":8,"from":"N0DEMO","text":"hi","to":"","ours":true,"time":6,"state":"Sent","kind":0,"badge":"held","holders":["W1QSO"],"wanting":["F5QRN"],"canReact":false},
+            {"id":8,"from":"N0DEMO","text":"hi","to":"","ours":true,"time":6,"state":"Sent","kind":0,"canResend":true,"badge":"held","holders":["W1QSO"],"wanting":["F5QRN"],"canReact":false},
             {"id":9,"from":"N0DEMO","text":"Roll call: 2 checked in","to":"","ours":true,"time":7,"state":"Sent","kind":4,"hands":[{"call":"K7QTH","sessions":true},{"call":"W1QSO","sessions":false}]}],
             "stations":[{"call":"K7QTH","where":"CN87","status":"● QRV","heard":"just now","snr":"","locator":"CN87ux","noPing":"in a session"}],
             "home":"FN42","sessions":false,"palette":[{"code":1,"shown":"X","name":"thumbs up","word":false}]}""")
@@ -131,6 +143,7 @@ class MessageLookTest {
         assertTrue(new.broadcast[0].canReact)
         assertEquals(listOf("W1QSO"), new.broadcast[1].holders)
         assertEquals(listOf("F5QRN"), new.broadcast[1].wanting)
+        assertTrue(new.broadcast[1].canResend && !new.broadcast[0].canResend)
         assertEquals(listOf(HandHeard("K7QTH", true), HandHeard("W1QSO", false)), new.broadcast[2].hands)
         assertEquals("CN87ux", new.stations[0].locator)
         assertEquals("in a session", new.stations[0].noPing)

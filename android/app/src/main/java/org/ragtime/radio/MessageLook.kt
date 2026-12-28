@@ -284,6 +284,21 @@ internal fun HandMenuItems(hands: List<HandMenu>, onSession: (String) -> Unit, o
     }
 }
 
+/**
+ * The menu a press and hold on a message of our own opens, on Broadcast or
+ * in the session: it goes again. Its engines say which may (one still on
+ * its way may not); value is what the resend action takes.
+ */
+internal data class ResendMenu(val label: String, val can: Boolean, val value: String) {
+    companion object {
+        fun of(row: ChatRow, session: Boolean, s: RadioSnapshot): ResendMenu? = when {
+            !row.ours || !row.canResend -> null
+            session -> (s.active && s.phase == 2).let { up -> ResendMenu(if(up) "Re-send message" else "Re-send message (no session up)", up, "s:${row.id}") }
+            else -> ResendMenu(if(s.ready) "Re-send message" else "Re-send message (not on D2G)", s.ready, "b:${row.id}")
+        }
+    }
+}
+
 /** A line's press and hold: the phone's tick, and a name for it in TalkBack. */
 @Composable
 internal fun Modifier.pressAndHold(onHold: (() -> Unit)?): Modifier {

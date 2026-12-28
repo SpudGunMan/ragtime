@@ -169,6 +169,14 @@ std::optional<ReactAsk> reactAsk(const std::string& value)
     return ReactAsk{std::stoull(id), (uint8_t)number};
 }
 
+std::optional<ResendAsk> resendAsk(const std::string& value)
+{
+    if (value.size() < 3 || value.size() > 20 || value[1] != ':' || (value[0] != 'b' && value[0] != 's')) return std::nullopt;
+    const std::string id = value.substr(2);
+    if (id.find_first_not_of("0123456789") != std::string::npos) return std::nullopt;
+    return ResendAsk{value[0] == 's', std::stoull(id)};
+}
+
 std::string snapshot(const Engines& e, uint64_t now)
 {
     std::ostringstream out;
@@ -213,6 +221,7 @@ std::string snapshot(const Engines& e, uint64_t now)
         out << ",\"canReact\":" << json::boolean(e.broadcast.canReact(m));
         if (!m.reactions.empty() || m.myReaction != 0 || m.myWaiting != 0)
             out << ",\"reactions\":" << reactionList(m, e.link.settings().callsign);
+        if (e.broadcast.canResend(m)) out << ",\"canResend\":true";
         if (m.kind == broadcast::Message::Kind::RollCall && m.ours && !m.hands.empty()) out << ",\"hands\":" << handSnapshot(m);
         out << '}';
     }
@@ -226,7 +235,7 @@ std::string snapshot(const Engines& e, uint64_t now)
             << ",\"kind\":" << (int)m.kind << ",\"past\":" << json::boolean(m.past)
             << ",\"file\":" << json::quoted(file) << ",\"path\":" << json::quoted(m.path) << ",\"picture\":" << json::boolean(m.picture)
             << ",\"voice\":" << json::boolean(m.voice) << ",\"plain\":" << json::boolean(m.plain)
-            << ",\"badge\":" << json::quoted(badgeOf(m)) << '}';
+            << ",\"badge\":" << json::quoted(badgeOf(m)) << (session::SessionChat::canResend(m) ? ",\"canResend\":true" : "") << '}';
     };
     // This ragchew's files go in among its lines, by time: the finished
     // ones, and the pictures still coming or going, which show as they do.

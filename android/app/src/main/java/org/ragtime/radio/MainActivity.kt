@@ -406,11 +406,13 @@ private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: Rad
     // On our own roll call, the same for each station that answered it.
     val menu=if(place=="Broadcast")LineMenu.of(row,state) else null
     val hands=if(place=="Broadcast")HandMenu.of(row,state) else emptyList()
+    // On a message of our own, on Broadcast or in the session, sending it again.
+    val again=ResendMenu.of(row,place!="Broadcast",state)
     var open by remember { mutableStateOf(false) }
     val react={ code:Int -> model.action("react","${row.id} $code") }
     Box {
         if(row.isChat) Surface(color=if(row.ours&&!compact)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=MaterialTheme.shapes.medium,
-            modifier=Modifier.pressAndHold(if(menu==null)null else ({ open=true })).testTag("message")) {
+            modifier=Modifier.pressAndHold(if(menu==null&&again==null)null else ({ open=true })).testTag("message")) {
             Column(Modifier.fillMaxWidth().padding(if(compact)4.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text(row.from,style=MaterialTheme.typography.labelLarge)
@@ -446,6 +448,8 @@ private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: Rad
                 onPing={ open=false;model.action("ping",menu.call) },onReact={ open=false;react(it) })
         } else if(hands.isNotEmpty())DropdownMenu(expanded=open,onDismissRequest={open=false}) {
             HandMenuItems(hands,onSession={ open=false;onSession(it) },onReply={ open=false;onReply(it) })
+        } else if(again!=null)DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            DropdownMenuItem(text={ Text(again.label) },enabled=again.can,onClick={ open=false;model.action("resend",again.value) },modifier=Modifier.testTag("menu-resend"))
         }
     }
 }
