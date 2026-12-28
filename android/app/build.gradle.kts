@@ -14,7 +14,7 @@ android {
         targetSdk = 36
         // Raise versionCode with every APK handed to anyone; the notes for a
         // version are docs/ANDROID_RELEASE_NOTES.md, shown in About.
-        versionCode = 5
+        versionCode = 6
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }

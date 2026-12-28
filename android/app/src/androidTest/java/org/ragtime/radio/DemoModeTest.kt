@@ -62,6 +62,8 @@ class DemoModeTest {
             // A ragchew with a made-up station, started from Stations as the guide says.
             assertTrue(demoTip(model.snapshot,call).text.contains("Call K7QTH"))
             app.onNode(hasText("Stations") and isSelectable()).performClick()
+            // Globus has half the height: the row may be a scroll away.
+            app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("K7QTH") and hasClickAction())
             app.onNode(hasText("K7QTH") and hasClickAction()).performClick()
             app.onNodeWithText("Call K7QTH").performClick()
             app.waitUntil(60000) { model.snapshot.phase==2 }

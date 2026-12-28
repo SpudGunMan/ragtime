@@ -81,6 +81,8 @@ class NavigationTest {
             assertTrue(peer.action("broadcast","CQ D2G de TESTP1"))
             until { model().snapshot.stations.any { it.call=="TESTP1" } }
             tab("Stations").performClick()
+            // Globus has half the height: the row may be a scroll away.
+            app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("TESTP1") and hasClickAction())
             app.onNode(hasText("TESTP1") and hasClickAction()).performClick()
             app.onNodeWithText("Call TESTP1").performClick()
             until { model().snapshot.phase==2&&peerState().phase==2 }

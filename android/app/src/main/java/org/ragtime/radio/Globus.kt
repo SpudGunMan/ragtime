@@ -1,5 +1,6 @@
 package org.ragtime.radio
 
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
@@ -138,6 +139,9 @@ internal fun ColumnScope.StationsLayout(globus: Boolean, list: @Composable (Modi
         if(globus) globe(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
     }
 }
+
+/** Whether Stations shows Globus: on until the box is first unticked, then as it was left. */
+internal fun globusShown(preferences: SharedPreferences) = preferences.getBoolean("globus", true)
 
 /** The box at the top of Stations that shows Globus or puts it away. */
 @Composable

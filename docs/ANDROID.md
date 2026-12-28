@@ -150,7 +150,7 @@ is from before the switch, so it is greyed.
 
 The Globus box at the top of Stations shows the desktop's globe in a frame:
 under the list with the phone upright, beside it with the phone on its
-side. It is off until ticked, and the phone remembers it. Every station
+side. It is on until unticked, and the phone remembers it. Every station
 whose locator is known is a red dot, our own square a blue one, and the
 globe is lit as the earth is now. A tap on a station, in the list or on the
 globe, draws the path to it, with its distance and bearing underneath. A

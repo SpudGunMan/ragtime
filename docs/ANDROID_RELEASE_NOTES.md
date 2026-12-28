@@ -1,5 +1,13 @@
 # Ragtime for Android: release notes
 
+## 0.2.0, build 6
+
+28 December 2026. An insider build for testing, not a store release. It goes with Ragtime 1.0.1.
+
+- Stations shows Globus from the start. Untick its box to put it away.
+- When you sit at a computer, it needs Ragtime 1.0.1 for the seals' badges, reactions, pings, Re-send, the menu on your own roll call, the Sessions switch and the waterfall. With 1.0.0 there, those are missing or greyed and the rest works.
+- Android won't install this over an earlier build, because each is signed with a development key of its own. Uninstall the earlier one first. That clears Raggety's settings, conversations and files and its pairing with a computer, so save what you want to keep.
+
 ## 0.2.0, build 5
 
 27 December 2026. An insider build for testing, not a store release.
