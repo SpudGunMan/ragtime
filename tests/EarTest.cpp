@@ -1507,13 +1507,38 @@ void bandHistory()
     CHECK_EQ(band.since({band.run(), newest}).size(), BandHistory::HEADER_BYTES);
     CHECK_EQ(readBand(band.since({band.run() + 1, newest})).rows.size(), (std::size_t)900);
 
+    // A burst that fills the passband for ten seconds ends nearly as bright
+    // as it began, and the noise after it is still there to see.
+    {
+        BandHistory burst(3);
+        uint64_t at = 5000000;
+        auto level = [&](float gain, int lumps) {
+            for (int k = 0; k < lumps; k++)
+            {
+                for (float& x : lump) x = noise(random) * gain;
+                at += 100;
+                burst.push(lump.data(), lump.size(), RATE, false, at);
+            }
+            const BandRows r = readBand(burst.since({0, 0}));
+            double grey = 0;
+            for (int i = 100; i < 300; i++) grey += r.rows.back().grey[(std::size_t)i];
+            return grey / 200;
+        };
+        const double quiet = level(1, 100), start = level(10, 10), end = level(10, 90), after = level(1, 10);
+        CHECK(start > quiet + 70);
+        CHECK(end > start - 40);
+        CHECK(after > 4 && after < quiet + 10);
+    }
+
     // Our own sending is marked, and doesn't move the noise's level.
     hear(3, 1500, true);
     hear(1, 1500, false);
     some = readBand(band.since({band.run(), newest}));
     CHECK(some.rows.size() >= 19 && some.rows.size() <= 21);
     CHECK(some.rows[5].transmitting && !some.rows.back().transmitting);
-    CHECK(std::abs((int)some.rows.back().grey[100] - (int)last[100]) < 40);
+    sum = 0;
+    for (int i = 220; i < 320; i++) sum += some.rows.back().grey[(std::size_t)i];
+    CHECK(std::fabs(sum / 100 - noiseGrey) < 25);
 
     // A stop in the sound is a gap in the times, not in the numbers, and
     // what is older than three minutes goes.

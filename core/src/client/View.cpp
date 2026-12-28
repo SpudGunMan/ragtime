@@ -128,6 +128,18 @@ std::string paletteList()
 }
 } // namespace
 
+std::string handSnapshot(const broadcast::Message& m)
+{
+    std::string out = "[";
+    for (const broadcast::Message::Hand& h : m.hands)
+    {
+        if (h.call.empty()) continue;
+        if (out.size() > 1) out += ',';
+        out += "{\"call\":" + json::quoted(h.call) + ",\"sessions\":" + json::boolean(h.acceptsSessions) + '}';
+    }
+    return out + ']';
+}
+
 std::string whyNoPing(const Engines& e, const std::string& call, uint64_t now)
 {
     if (e.link.settings().callsign.empty() || !e.link.groupOpen()) return tr("not on D2G");
@@ -201,6 +213,7 @@ std::string snapshot(const Engines& e, uint64_t now)
         out << ",\"canReact\":" << json::boolean(e.broadcast.canReact(m));
         if (!m.reactions.empty() || m.myReaction != 0 || m.myWaiting != 0)
             out << ",\"reactions\":" << reactionList(m, e.link.settings().callsign);
+        if (m.kind == broadcast::Message::Kind::RollCall && m.ours && !m.hands.empty()) out << ",\"hands\":" << handSnapshot(m);
         out << '}';
     }
     out << "],\"session\":["; first = true;

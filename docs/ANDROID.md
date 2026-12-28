@@ -108,6 +108,14 @@ only the words, and the phone picks the badge from those it knows.
   comes from the engines (`palette`: `code`, `shown`, `name`, `word`), so
   a desktop too old to take a reaction offers none.
 
+On our own roll call, the menu lists the stations whose Hands came back,
+in the order heard, with two things for each: *@CALL*, which puts it in
+front of the entry line as *@reply* does, and *Request session*. A
+station whose Hand says it takes none shows *No sessions*. The engines
+give the list as the line's `hands` in the snapshot (`call`, `sessions`),
+as Hands come in; a desktop from before it gives none, so its roll calls
+have no menu.
+
 A line's reactions show under it as chips with the stations' calls
 (`reactions`: `code`, `shown`, `calls`, `mine`, `waiting`). A tap on one
 gives the same; a tap on ours takes it back while it still waits to ride
@@ -324,8 +332,9 @@ snapshot's `waterfall` says how it stands: `on` (the box), `listening`
 sound, or ""). A desktop from before it gives no `waterfall`.
 
 A row is a fifth of a second, 512 steps of 8 bits: 0 is 6 dB under the
-band's noise and 255 is 50 dB over it, the noise followed as the Ear
-follows it. Rows go uncompressed, since noise doesn't pack: about 4 KB
+band's noise and 255 is 50 dB over it, the noise followed down in
+seconds and up in half a minute, so that a long burst stays as bright as
+it began. Rows go uncompressed, since noise doesn't pack: about 4 KB
 a second as the wire carries them, and some 620 KB for the whole three
 minutes when the tab first opens. The desktop never sends any unasked.
 Raggety asks with `get` and the key `w:RUN:AFTER`, for the rows after the

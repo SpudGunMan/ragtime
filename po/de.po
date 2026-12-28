@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ragtime\n"
 "Report-Msgid-Bugs-To: https://github.com/baitisj/ragtime/issues\n"
-"POT-Creation-Date: 2026-12-28 05:27+0000\n"
+"POT-Creation-Date: 2026-12-28 05:33+0000\n"
 "PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Ragtime contributors\n"
 "Language-Team: German\n"
@@ -2635,29 +2635,29 @@ msgid "&Send it to %s again"
 msgstr "Erneut an %s &senden"
 
 #: app/src/MainFrame.cpp:3096 app/src/MainFrame.cpp:3122
-#: core/src/client/View.cpp:133
+#: core/src/client/View.cpp:145
 msgid "not on D2G"
 msgstr "nicht auf D2G"
 
 #: app/src/MainFrame.cpp:3097 app/src/MainFrame.cpp:3123
-#: core/src/client/View.cpp:134
+#: core/src/client/View.cpp:146
 msgid "receive only"
 msgstr "nur Empfang"
 
 #: app/src/MainFrame.cpp:3099 app/src/MainFrame.cpp:3125
-#: core/src/client/View.cpp:136
+#: core/src/client/View.cpp:148
 msgid "our session holds D2G"
 msgstr "unsere Sitzung belegt D2G"
 
-#: app/src/MainFrame.cpp:3102 core/src/client/View.cpp:139
+#: app/src/MainFrame.cpp:3102 core/src/client/View.cpp:151
 msgid "in a session"
 msgstr "in einer Sitzung"
 
-#: app/src/MainFrame.cpp:3103 core/src/client/View.cpp:140
+#: app/src/MainFrame.cpp:3103 core/src/client/View.cpp:152
 msgid "its Ragtime doesn't answer pings"
 msgstr "sein Ragtime antwortet nicht auf Pings"
 
-#: app/src/MainFrame.cpp:3107 core/src/client/View.cpp:142
+#: app/src/MainFrame.cpp:3107 core/src/client/View.cpp:154
 msgid "a ping to it is still going out"
 msgstr "ein Ping an ihn geht noch raus"
 

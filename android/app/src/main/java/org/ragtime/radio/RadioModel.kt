@@ -28,7 +28,9 @@ internal data class ChatRow(val id: Long, val from: String, val text: String, va
     val file: String = "", val path: String = "", val picture: Boolean = false, val voice: Boolean = false,
     // Its badge by the engines' name for it (Badge), who holds it and who asked for it again; and the reactions it has and may take.
     val badge: String = "", val holders: List<String> = emptyList(), val wanting: List<String> = emptyList(),
-    val canReact: Boolean = false, val reactions: List<ReactionChip> = emptyList()) {
+    val canReact: Boolean = false, val reactions: List<ReactionChip> = emptyList(),
+    // Our roll call's: the stations that answered by Hand.
+    val hands: List<HandHeard> = emptyList()) {
     /** Where an inline picture's bytes are, for RadioModel.wantPicture; empty if this is no picture. */
     val pictureSource: String get() = if(!picture) "" else if(file.isNotEmpty()) file else if(path.isNotEmpty()) "p:$path" else ""
 }
@@ -89,7 +91,7 @@ internal data class RadioSnapshot(
                     ChatRow(it.getLong("id"),it.getString("from"),it.getString("text"),it.optString("to"),it.getBoolean("ours"),it.getLong("time"),it.getString("state"),it.getInt("kind"),it.optBoolean("past"),
                         it.optString("file"),it.optString("path"),it.optBoolean("picture"),it.optBoolean("voice"),
                         it.optString("badge"),strings(it.optJSONArray("holders")),strings(it.optJSONArray("wanting")),
-                        it.optBoolean("canReact"),ReactionChip.parse(it.optJSONArray("reactions")))
+                        it.optBoolean("canReact"),ReactionChip.parse(it.optJSONArray("reactions")),HandHeard.parse(it.optJSONArray("hands")))
                 } }
             }
             val stations = j.getJSONArray("stations")

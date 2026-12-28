@@ -201,6 +201,13 @@ internal data class ReactionChip(val code: Int, val shown: String, val calls: Li
 private fun objects(array: JSONArray?): List<JSONObject> = if(array == null) emptyList() else (0 until array.length()).map { array.getJSONObject(it) }
 internal fun strings(array: JSONArray?): List<String> = if(array == null) emptyList() else (0 until array.length()).map { array.getString(it) }
 
+/** A station that answered our roll call by Hand, and whether it takes sessions. */
+internal data class HandHeard(val call: String, val sessions: Boolean) {
+    companion object {
+        fun parse(array: JSONArray?): List<HandHeard> = objects(array).map { HandHeard(it.getString("call"), it.optBoolean("sessions")) }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReactionChips(row: ChatRow, onReact: (Int) -> Unit) {
@@ -244,6 +251,36 @@ internal data class LineMenu(val call: String, val session: String, val canSessi
         }
         /** The entry line addressed to call, keeping what was typed: "@W1QSO " in front, in place of another station's. */
         fun reply(call: String, draft: String): String = "@$call " + draft.trimStart().replace(Regex("^@\\S*\\s*"), "")
+    }
+}
+
+/**
+ * The menu a press and hold on our own roll call opens: for each station
+ * whose Hand came back, a line to it and a session with it. session is what
+ * to call the second, empty when there is none to offer.
+ */
+internal data class HandMenu(val call: String, val session: String, val canSession: Boolean) {
+    companion object {
+        /** In the order heard; empty for any other line, and for a roll call nobody has answered. */
+        fun of(row: ChatRow, s: RadioSnapshot): List<HandMenu> = if(!row.ours) emptyList() else row.hands.map { hand ->
+            when {
+                s.active && s.peer == hand.call -> HandMenu(hand.call, "Open session", true)
+                s.sessions == false -> HandMenu(hand.call, "", false)
+                !hand.sessions -> HandMenu(hand.call, "No sessions", false)
+                else -> HandMenu(hand.call, "Request session", s.ready && s.dataUp && !s.active)
+            }
+        }
+    }
+}
+
+/** The menu itself, a row a station, so that a big net's still scrolls by quickly. */
+@Composable
+internal fun HandMenuItems(hands: List<HandMenu>, onSession: (String) -> Unit, onReply: (String) -> Unit) {
+    Text("Hands heard", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    for(hand in hands) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("menu-hand-${hand.call}"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { onReply(hand.call) }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.testTag("menu-reply-${hand.call}")) { Text("@${hand.call}", maxLines = 1) }
+        if(hand.session.isNotEmpty()) TextButton(onClick = { onSession(hand.call) }, enabled = hand.canSession, contentPadding = PaddingValues(horizontal = 8.dp),
+            modifier = Modifier.testTag("menu-session-${hand.call}").semantics { contentDescription = "${hand.session}, ${hand.call}" }) { Text(hand.session, maxLines = 1) }
     }
 }
 

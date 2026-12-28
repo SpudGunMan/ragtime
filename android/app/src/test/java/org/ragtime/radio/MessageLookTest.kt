@@ -87,6 +87,22 @@ class MessageLookTest {
         assertFalse(old.canPing || old.react)
     }
 
+    @Test fun aRollCallsMenuHasEachHandHeard() {
+        val call = line("N0DEMO", ours = true, kind = 4).copy(hands = listOf(HandHeard("K7QTH", true), HandHeard("F5QRN", false), HandHeard("W1QSO", true)))
+        assertEquals(listOf(HandMenu("K7QTH", "Request session", true), HandMenu("F5QRN", "No sessions", false), HandMenu("W1QSO", "Request session", true)), HandMenu.of(call, net))
+        // It is our own line, so it has no menu of the other kind; and with no Hand back, none at all.
+        assertNull(LineMenu.of(call, net))
+        assertTrue(HandMenu.of(call.copy(hands = emptyList()), net).isEmpty())
+        assertTrue(HandMenu.of(line(), net).isEmpty())
+        // In a session with one of them, that one opens and no other can be asked.
+        val session = HandMenu.of(call, net.copy(active = true, phase = 2, peer = "W1QSO"))
+        assertEquals(HandMenu("W1QSO", "Open session", true), session[2])
+        assertFalse(session[0].canSession)
+        // Sessions off in Settings: a line to each, and no session offered.
+        assertTrue(HandMenu.of(call, net.copy(sessions = false)).all { it.session.isEmpty() })
+        assertFalse(HandMenu.of(call, net.copy(ready = false))[0].canSession)
+    }
+
     @Test fun aReplyKeepsWhatWasTyped() {
         assertEquals("@K7QTH ", LineMenu.reply("K7QTH", ""))
         assertEquals("@K7QTH good copy", LineMenu.reply("K7QTH", "good copy"))
@@ -107,13 +123,15 @@ class MessageLookTest {
         val rest = """"ready":true,"ptt":false,"busy":false,"paused":false,"narrow":false,"dataUp":true,"mode":"","channel":"","peer":"","active":false,"phase":0,"sessionStatus":"","session":[]"""
         val new = RadioSnapshot.parse("""{$rest,"broadcast":[{"id":7,"from":"K7QTH","text":"hello","to":"","ours":false,"time":5,"state":"","kind":0,
             "badge":"sealed","canReact":true,"reactions":[{"code":1,"shown":"X","calls":["W1QSO","N0DEMO"],"mine":true,"waiting":true}]},
-            {"id":8,"from":"N0DEMO","text":"hi","to":"","ours":true,"time":6,"state":"Sent","kind":0,"badge":"held","holders":["W1QSO"],"wanting":["F5QRN"],"canReact":false}],
+            {"id":8,"from":"N0DEMO","text":"hi","to":"","ours":true,"time":6,"state":"Sent","kind":0,"badge":"held","holders":["W1QSO"],"wanting":["F5QRN"],"canReact":false},
+            {"id":9,"from":"N0DEMO","text":"Roll call: 2 checked in","to":"","ours":true,"time":7,"state":"Sent","kind":4,"hands":[{"call":"K7QTH","sessions":true},{"call":"W1QSO","sessions":false}]}],
             "stations":[{"call":"K7QTH","where":"CN87","status":"● QRV","heard":"just now","snr":"","locator":"CN87ux","noPing":"in a session"}],
             "home":"FN42","sessions":false,"palette":[{"code":1,"shown":"X","name":"thumbs up","word":false}]}""")
         assertEquals(listOf(ReactionChip(1, "X", listOf("W1QSO", "N0DEMO"), true, true)), new.broadcast[0].reactions)
         assertTrue(new.broadcast[0].canReact)
         assertEquals(listOf("W1QSO"), new.broadcast[1].holders)
         assertEquals(listOf("F5QRN"), new.broadcast[1].wanting)
+        assertEquals(listOf(HandHeard("K7QTH", true), HandHeard("W1QSO", false)), new.broadcast[2].hands)
         assertEquals("CN87ux", new.stations[0].locator)
         assertEquals("in a session", new.stations[0].noPing)
         assertEquals("FN42", new.home)
@@ -126,6 +144,6 @@ class MessageLookTest {
         assertEquals(listOf("CN87", "FN42aa", ""), old.stations.map { it.locator })
         assertEquals("", old.home)
         assertNull("one that doesn't say offers sessions as it always did", old.sessions)
-        assertTrue(old.palette.isEmpty() && old.broadcast[0].reactions.isEmpty() && !old.broadcast[0].canReact)
+        assertTrue(old.palette.isEmpty() && old.broadcast[0].reactions.isEmpty() && !old.broadcast[0].canReact && old.broadcast[0].hands.isEmpty())
     }
 }

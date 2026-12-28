@@ -7,7 +7,7 @@
 // A row is two of the spectrum's, a tenth of a second apart, averaged as
 // power, so no sound falls between rows. Its greys are the Ear's
 // colours' scale: from BELOW_DB under the band's noise (0) to RANGE_DB over
-// it (255), the noise followed slowly and not while we transmit.
+// it (255), the noise followed slowly, and not while we transmit.
 //
 // The rows go to the phone as they are kept, 8 bits a step, uncompressed:
 // noise doesn't pack. Each has a number, one more than the last, so the

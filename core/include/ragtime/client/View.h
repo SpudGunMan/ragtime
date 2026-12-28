@@ -86,6 +86,10 @@ struct Engines
 // chats, the stations, the files and the gearshift, and the rig when
 // there is one.
 std::string snapshot(const Engines& e, uint64_t now);
+// A roll call of ours: the stations whose Hands answered it, in the order
+// heard, {"call","sessions"} each, whether it takes sessions. One heard
+// only by a hash has no call to answer, and is left out.
+std::string handSnapshot(const broadcast::Message& m);
 // Why a ping to call can't go now, in a few words ("in a session"), as the
 // desktop's station menu greys its Ping; empty when it can.
 std::string whyNoPing(const Engines& e, const std::string& call, uint64_t now);

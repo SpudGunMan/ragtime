@@ -35,7 +35,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     internal val radioModel by lazy { RadioRuntime.model(application) }
@@ -221,7 +223,8 @@ private fun RadioApp(model: RadioModel) {
             tabs.forEach { (name,icon) ->
                 NavigationBarItem(selected=view==name,onClick={view=name;returnTo=null},icon={Icon(icon,contentDescription=null)},
                     label={Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall,fontSize=labelSize,
-                        onTextLayout={ if(it.hasVisualOverflow&&labelSize.value>7f)labelSize*=0.94f })})
+                        letterSpacing=if(labelSize==usual)TextUnit.Unspecified else 0.sp,
+                        onTextLayout={ if(it.hasVisualOverflow&&labelSize.value>6f)labelSize*=0.94f })})
             }
         } }
     ) { padding ->
@@ -400,7 +403,9 @@ internal fun FieldStatus(state: RadioSnapshot, onGear: () -> Unit, onDial: () ->
 private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: RadioModel, state: RadioSnapshot, onSession:(String)->Unit, onReply:(String)->Unit, onFile:()->Unit) {
     if(row.kind==2) { HorizontalDivider();return }
     // A press and hold on another station's line in Broadcast: what there is to do about it.
+    // On our own roll call, the same for each station that answered it.
     val menu=if(place=="Broadcast")LineMenu.of(row,state) else null
+    val hands=if(place=="Broadcast")HandMenu.of(row,state) else emptyList()
     var open by remember { mutableStateOf(false) }
     val react={ code:Int -> model.action("react","${row.id} $code") }
     Box {
@@ -428,7 +433,7 @@ private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: Rad
                     Text(words,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        } else Row(Modifier.fillMaxWidth().pressAndHold(if(menu==null)null else ({ open=true })).testTag("net-line").padding(horizontal=if(compact)4.dp else 12.dp,vertical=2.dp),
+        } else Row(Modifier.fillMaxWidth().pressAndHold(if(menu==null&&hands.isEmpty())null else ({ open=true })).testTag("net-line").padding(horizontal=if(compact)4.dp else 12.dp,vertical=2.dp),
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             // Pings, roll calls and notices: smaller and in italics, so the talk stands out from them.
             Badge.of(row)?.let { BadgeIcon(it,it.words(row),14.dp) }
@@ -439,6 +444,8 @@ private fun MessageRow(row: ChatRow, place: String, compact: Boolean, model: Rad
         if(menu!=null)DropdownMenu(expanded=open,onDismissRequest={open=false}) {
             LineMenuItems(menu,row,state.palette,onSession={ open=false;onSession(menu.call) },onReply={ open=false;onReply(menu.call) },
                 onPing={ open=false;model.action("ping",menu.call) },onReact={ open=false;react(it) })
+        } else if(hands.isNotEmpty())DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            HandMenuItems(hands,onSession={ open=false;onSession(it) },onReply={ open=false;onReply(it) })
         }
     }
 }

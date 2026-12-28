@@ -85,6 +85,22 @@ std::string refusal(Phone& p, const std::string& action, const std::string& valu
 
 int main()
 {
+    // Our roll call's Hands, for the phone's menu: those with a call.
+    {
+        broadcast::Message m;
+        CHECK_EQ(client::handSnapshot(m), std::string("[]"));
+        for (const char* call : {"K7QTH", "", "W1QSO"})
+        {
+            broadcast::Message::Hand h;
+            h.call = call;
+            h.hash = 0xa1b2c3;
+            h.acceptsSessions = h.call == "K7QTH";
+            m.hands.push_back(h);
+        }
+        CHECK_EQ(client::handSnapshot(m),
+                 std::string("[{\"call\":\"K7QTH\",\"sessions\":true},{\"call\":\"W1QSO\",\"sessions\":false}]"));
+    }
+
     const auto base = std::filesystem::temp_directory_path() /
         ("ragtime-client-chat-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     FakeAir air;

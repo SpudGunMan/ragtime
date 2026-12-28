@@ -21,9 +21,12 @@ constexpr uint64_t ROW_MS = 1000 / BandHistory::ROWS_PER_SECOND;
 // sound had stopped.
 constexpr double STRAY_MS = 600.0;
 constexpr double LEAN = 1.0 / 16;
-// How fast the noise's level is followed, a row: two seconds or so, as the
-// Ear's.
-constexpr double FLOOR_STEP = 0.1;
+// How fast the noise's level is followed, a row: down in two seconds or so,
+// as the Ear's, but up in half a minute. A Data2G burst fills the passband,
+// so a level that followed it up would fade it out and black out the noise
+// after it, which shows on a picture three minutes long.
+constexpr double FLOOR_DOWN = 0.1;
+constexpr double FLOOR_UP = 1.0 / 150;
 
 void put16(std::vector<uint8_t>& out, uint32_t v)
 {
@@ -107,7 +110,8 @@ void BandHistory::add(const std::vector<float>& a, const std::vector<float>& b, 
         const double quiet = Spectrum::quietLevel(db, TOP_HZ, pass.lowHz, pass.highHz);
         // Our own sending is no noise: a level taken from it, for want of
         // any other, goes at the first row without it.
-        floorDb_ = floorDb_ && !floorOurs_ ? *floorDb_ + (quiet - *floorDb_) * FLOOR_STEP : quiet;
+        floorDb_ = floorDb_ && !floorOurs_ ? *floorDb_ + (quiet - *floorDb_) * (quiet < *floorDb_ ? FLOOR_DOWN : FLOOR_UP)
+                                           : quiet;
         floorOurs_ = transmitting;
     }
 
