@@ -55,6 +55,7 @@
 #include "DialMenu.h"
 #include "DrawnIcon.h"
 #include "EarFrame.h"
+#include "BandListener.h"
 #include "FilesPage.h"
 #include "GearshiftDialog.h"
 #include "GpsdClient.h"
@@ -392,6 +393,7 @@ MainFrame::MainFrame()
     stationList_->setSort(sort, loadBool(keys::SORT_ASCENDING, true));
 
     loadFilesLog();
+    band_ = std::make_unique<BandListener>();
     // The desktop seat, off until Settings > Station turns it on.
     seat_ = std::make_unique<SeatServer>(static_cast<client::Desk&>(*this), software());
     seat_->pairing().load(loadSeatPhones());
@@ -535,6 +537,7 @@ MainFrame::~MainFrame()
     stopSends();
     // Phones first: their snapshots read every engine.
     seat_.reset();
+    band_.reset();
     clock_.Stop();
     voiceTimer_.Stop();
     pictureTimer_.Stop();
@@ -1265,6 +1268,7 @@ void MainFrame::onHostEvents(const std::vector<Event>& events)
                 bar_->tx->setOn(e.on);
                 rig_->hostPtt(e.on);
                 if (ear_) ear_->setTransmitting(e.on);
+                band_->setTransmitting(e.on);
                 showTuner();
                 break;
             case Event::Type::ModeUsed:
@@ -1471,6 +1475,7 @@ void MainFrame::onClock()
         Close(true);
         return;
     }
+    tendBand();
     // Waited long enough for our QRT, or our QSY.
     if (qrtBurst_ != 0 && !qrtDone_ && now >= qrtUntilMs_)
     {
@@ -5128,6 +5133,13 @@ void MainFrame::applySeat()
     }
 }
 
+void MainFrame::tendBand()
+{
+    band_->setTransmitting(bar_->tx->isOn());
+    band_->tick(prefs_.seatOn && prefs_.seatWaterfall, seat_ && !seat_->seated().empty(), loadString(keys::EAR_SOURCE, ""),
+                prefs_.host, prefs_.commandPort);
+}
+
 void MainFrame::applyControl()
 {
 #ifndef _WIN32
@@ -5184,13 +5196,15 @@ std::string MainFrame::deskSnapshot(uint64_t now)
 {
     const client::Rig rig = deskRig();
     const std::optional<std::string> hot = dialMenu_->text();
+    const client::Waterfall waterfall = band_->state();
     return client::snapshot({link_, chat_, session_, stations_, sessionFiles_, broadcastFiles_, fileTraffic_, history_,
-                             gearshift_, sessionFileLines_, false, &rig, hot ? &*hot : nullptr, &seals_},
+                             gearshift_, sessionFileLines_, false, &rig, hot ? &*hot : nullptr, &seals_, &waterfall},
                             now);
 }
 
 std::vector<uint8_t> MainFrame::deskLiveBytes(const std::string& key)
 {
+    if (key.compare(0, 2, "w:") == 0) return band_->bytes(key);
     return client::livePictureBytes(sessionFiles_, broadcastFiles_, key);
 }
 

@@ -92,7 +92,9 @@ modem. Current features include:
   same network becomes a second screen for this Ragtime, paired once
   with a six-digit code from View > Phones... It chats, ragchews and
   sends pictures, voice and files through this station's modem and
-  radio. Off by default, and not encrypted: for a network you trust
+  radio. With "Enable Remote Waterfall" ticked too, it has a tab with
+  the last three minutes of what the radio hears. Off by default, and
+  not encrypted: for a network you trust
   ([docs/ANDROID.md](docs/ANDROID.md), "The desktop seat").
 
 ## Screenshots

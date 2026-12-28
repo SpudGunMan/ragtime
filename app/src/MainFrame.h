@@ -53,6 +53,7 @@ class VoiceAudio;
 class BroadcastPage;
 struct FileCard;
 class ConnectionBar;
+class BandListener;
 class EarFrame;
 class GearshiftDialog;
 class VoiceDeck;
@@ -250,6 +251,9 @@ private:
     // running Raggety, sitting at this station over the LAN, see what the
     // window's engines hold and act through them (client::Desk).
     void applySeat();
+    // Settings > Station's Enable Remote Waterfall, and whether a phone is
+    // here to see it.
+    void tendBand();
     void showPhones();
     std::string deskSnapshot(uint64_t now) override;
     // The rig as the desk shows it, for the snapshot and for plugins.
@@ -538,6 +542,7 @@ private:
     // in the session log for the window's own).
     std::vector<ragtime::session::Message> sessionFileLines_;
     std::unique_ptr<SeatServer> seat_;
+    std::unique_ptr<BandListener> band_;    // the waterfall kept for them
 
     ConnectionBar* bar_ = nullptr;
     EarFrame* ear_ = nullptr;               // while the Ear is open

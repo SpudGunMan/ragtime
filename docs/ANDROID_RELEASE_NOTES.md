@@ -1,5 +1,12 @@
 # Ragtime for Android: release notes
 
+## 0.2.0, build 5
+
+27 December 2026. An insider build for testing, not a store release.
+
+- When you sit at a computer, Raggety has a Waterfall tab: the last three minutes of what its radio hears. The top quarter shows the newest seconds in detail, and below it time runs faster the further back it goes. What you sent yourself is in red.
+- It needs a Ragtime on the computer new enough to keep a waterfall, with Enable Remote Waterfall ticked in its Settings > Station. The waterfall crosses your network only while the Waterfall tab is showing.
+
 ## 0.2.0, build 4
 
 27 December 2026. An insider build for testing, not a store release.

@@ -34,6 +34,9 @@ internal class RemoteSeat(private val address:String,private val port:Int,privat
     // An error a request met on the way, for the next step to report.
     private var pendingError:String?=null
     private var status="Connecting to the computer"
+    // The ask for the waterfall's rows still waiting for its answer, and when the last went.
+    private var rowsAsked:Long?=null
+    private var rowsAskedAt=0L
     /** The desktop's callsign, once seated. */
     var deskCall=""; private set
     override val remote get()=true
@@ -137,7 +140,7 @@ internal class RemoteSeat(private val address:String,private val port:Int,privat
     }
     private fun drop() {
         runCatching { channel?.close() };runCatching { selector?.close() }
-        channel=null;selector=null;wire=null;connected=false;pending.clear()
+        channel=null;selector=null;wire=null;connected=false;pending.clear();rowsAsked=null
         if(status.startsWith("Connected"))status="Connecting to the computer"
     }
     /**
@@ -188,6 +191,18 @@ internal class RemoteSeat(private val address:String,private val port:Int,privat
         val w=wire?.takeIf { it.state==SeatWire.State.Ready } ?: return ByteArray(0)
         val done=await(w.get(source),30_000)
         return if(done.ok)done.bytes else ByteArray(0)
+    }
+    /** One ask at a time, a row's time apart: a slow network answers with more rows at once, and the link is never held for them. */
+    override fun waterfall(rows:WaterfallRows,now:Long):Boolean {
+        val w=wire?.takeIf { it.state==SeatWire.State.Ready } ?: return false
+        var changed=false
+        rowsAsked?.let { id->
+            val done=w.take(id) ?: return false
+            rowsAsked=null
+            if(done.ok)changed=rows.take(done.bytes)
+        }
+        if(now<rowsAskedAt||now>=rowsAskedAt+WaterfallRows.ROW_MS) { rowsAsked=w.get(rows.key());rowsAskedAt=now }
+        return changed
     }
     override fun fileBytes(path:String):ByteArray {
         val done=await(ready().get("p:$path"),60_000)

@@ -1,7 +1,7 @@
 # Raggety, Ragtime for Android
 
 A Kotlin and Compose app over Ragtime's C++ engines. What it does, its
-four views and how it is put together are in
+views and how it is put together are in
 [docs/ANDROID.md](../docs/ANDROID.md); this page is for building and
 testing it.
 
@@ -83,8 +83,10 @@ tests on Linux and the Mac and run under CTest
   it.
 
 **The JVM's**, for the demo guide's steps, what is worth a notification,
-the lines' times, badges, reactions and menu, and the snapshots of older
-desktops:
+the lines' times, badges, reactions and menu, the snapshots of older
+desktops, and the waterfall: its rows, the Time Lens, and that none are
+asked for with its tab shut (`FakeDesk`, in `app/src/sharedTest/`, plays
+the desktop):
 
 ```sh
 cd android
@@ -118,12 +120,12 @@ boot, or Android kills the app for starting too slowly.
 
 The device tests cover the JNI library as packaged (broadcasts with
 UTF-8 and emoji, acknowledgements, a ragchew, files each way, Leave,
-saved history, reconnect), documents in and out, the four views and
+saved history, reconnect), documents in and out, the views and
 their drafts, the ragchew kept by the service while the screen is
 stopped, pictures, the gearshift, the roll call, the press and hold menu,
-Globus, Tune Ant, the notices and notifications. Demo mode's, the roll
-call's, the menu's, Globus's, Tune Ant's, the notices' and the
-notifications' tests need no bench.
+Globus, Tune Ant, the waterfall, the notices and notifications. Demo mode's, the roll
+call's, the menu's, Globus's, Tune Ant's, the waterfall's, the
+notices' and the notifications' tests need no bench.
 
 Before distributing a build, also check by hand what the tests cannot
 reach: Android's own document and photo pickers and Save a copy, the

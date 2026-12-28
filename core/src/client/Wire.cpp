@@ -457,13 +457,13 @@ void SeatHost::get(const json::Value& message)
             bytes.assign(std::istreambuf_iterator<char>(in), {});
         }
     }
-    else if (key.size() > 2 && key[1] == ':' && (key[0] == 's' || key[0] == 'b'))
+    else if (key.size() > 2 && key[1] == ':' && (key[0] == 's' || key[0] == 'b' || key[0] == 'w'))
     {
         bytes = desk_.deskLiveBytes(key);
         if (bytes.size() > wire::MAX_GET_BYTES)
         {
             bytes.clear();
-            error = "The picture is too big to fetch";
+            error = key[0] == 'w' ? "The waterfall is too big to fetch" : "The picture is too big to fetch";
         }
     }
     else error = "Unknown key";

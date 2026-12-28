@@ -8,7 +8,9 @@
 // the host moves. With no host recording it stays on the card the host
 // last used, or listens to the system's default input, so it always hears
 // something, rig or no rig (ear::pickSource). The operator can pick any
-// source instead. It never plays a sound.
+// source instead. It never plays a sound. What is kept for phones
+// (app/src/BandListener) has one of its own that never takes the default
+// input: a microphone in the room is nobody's band.
 //
 // On PipeWire it never opens ALSA's devices itself, and asks for nothing
 // the host would notice:
@@ -102,8 +104,10 @@ public:
 };
 
 // PipeWire on Linux, WASAPI on Windows, Core Audio on macOS; a stand-in
-// that says why not elsewhere.
-std::unique_ptr<EarAudio> makeEarAudio();
+// that says why not elsewhere. orDefaultInput: with no host recording and
+// no card it last used, listen to the system's default input; without it,
+// to nothing.
+std::unique_ptr<EarAudio> makeEarAudio(bool orDefaultInput = true);
 
 // The process listening on a TCP port on this machine, if any we may see:
 // /proc on Linux (ear::processListeningOn), the TCP table on Windows.

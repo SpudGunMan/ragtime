@@ -181,6 +181,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, const StationPrefs& prefs,
     gpsdGet_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { askGpsd(); });
     commandPort_->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent&) { check(); });
     repairCap_->Bind(wxEVT_CHECKBOX, changed);
+    seatOn_->Bind(wxEVT_CHECKBOX, changed);
     for (wxRadioButton* r : {noRig_, useRigctld_, useHamlib_}) r->Bind(wxEVT_RADIOBUTTON, changed);
     maker_->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
         fillModels(0);
@@ -522,6 +523,13 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     seatRow->AddStretchSpacer();
     seatRow->Add(phonesButton, 0, wxALIGN_CENTER_VERTICAL);
     phones->Add(seatRow, 0, wxEXPAND | wxALL, 6);
+    seatWaterfall_ = new wxCheckBox(box, wxID_ANY, _("Enable Remote Waterfall"));
+    seatWaterfall_->SetValue(prefs.seatWaterfall);
+    seatWaterfall_->SetToolTip(_("Ragtime buffers the last three minutes of the band scope for Raggety on Android, which "
+                               "shows it in its Waterfall tab. It listens only while a phone is connected, to the "
+                               "sound card data2g-host records from or the source picked in the Ear, and never to "
+                               "the default input."));
+    phones->Add(seatWaterfall_, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
 #ifndef _WIN32
     // ragtimectl's socket (docs/CONTROL_SOCKET.md): Unix only.
     controlOn_ = new wxCheckBox(box, wxID_ANY, _("Let programs on this computer drive Ragtime (ragtimectl)"));
@@ -1514,6 +1522,7 @@ StationPrefs SettingsDialog::prefs() const
     p.repairCapMinutes = repairCapMinutes_->GetValue();
     p.seatOn = seatOn_->GetValue();
     p.seatPort = seatPort_->GetValue();
+    p.seatWaterfall = seatWaterfall_->GetValue();
     if (controlOn_ != nullptr) p.controlSocketOn = controlOn_->GetValue();
     p.rig = rig();
     p.usSegmentsOnly = p.readsDial() && usSegmentsOnly_->GetValue();
@@ -1531,6 +1540,7 @@ void SettingsDialog::check()
 {
     dataPort_->SetLabel(wxString::Format(_("Session data on %d"), commandPort_->GetValue() + 1));
     repairCapMinutes_->Enable(repairCap_->GetValue());
+    seatWaterfall_->Enable(seatOn_->GetValue());
 
     bool rigctld = useRigctld_->GetValue();
     bool hamlib = useHamlib_->GetValue();

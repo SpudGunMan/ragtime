@@ -42,6 +42,17 @@ struct Rig
     std::optional<double> txLevelDb;  // data2g-host's TXPOWER, when it gives one
 };
 
+// The waterfall a desktop Ragtime keeps for a seated phone (docs/ANDROID.md,
+// "The waterfall"): the snapshot's "waterfall" member. The rows themselves
+// go by request (ear::BandHistory).
+struct Waterfall
+{
+    bool on = false;                  // Settings > Station > Enable Remote Waterfall
+    bool listening = false;           // sound is coming
+    std::string source;               // the sound card it comes from
+    std::string why;                  // why it isn't, when it isn't
+};
+
 // The engines a snapshot is made from. sessionFileLines: this ragchew's
 // finished files, shown in its thread until the next session reads them
 // back from the session log. autoWaiting: the gearshift's Auto has heard
@@ -67,6 +78,8 @@ struct Engines
     // The seals, for the badge beside each broadcast line; without them a
     // line of ours shows its state alone, and a heard one none.
     const broadcast::Seals* seals = nullptr;
+    // The waterfall kept for phones, on a desktop.
+    const Waterfall* waterfall = nullptr;
 };
 
 // The whole snapshot, one JSON object (docs/ANDROID.md): the link, both
@@ -86,6 +99,7 @@ struct ReactAsk
 };
 std::optional<ReactAsk> reactAsk(const std::string& value);
 std::string rigSnapshot(const Rig& rig);
+std::string waterfallSnapshot(const Waterfall& waterfall);
 // "hot": the list read (entries, and the lines skipped), and the file's own
 // text, for the phone to edit and send back whole (hot-list).
 std::string hotSnapshot(const std::string& text);

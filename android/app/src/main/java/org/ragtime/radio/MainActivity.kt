@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
@@ -183,6 +185,8 @@ private fun RadioApp(model: RadioModel) {
         model.openRequest=null
     }
     fun openSession() { returnTo=view;view="Conversations";thread="Ragchew" }
+    // No computer, no waterfall: back to where one starts.
+    LaunchedEffect(model.hasWaterfall) { if(!model.hasWaterfall&&view=="Waterfall")view="Stations" }
     BackHandler(enabled=returnTo!=null && !radio && picked==null) { view=returnTo!!;returnTo=null }
     Scaffold(
         modifier=Modifier.imePadding(),
@@ -208,8 +212,16 @@ private fun RadioApp(model: RadioModel) {
             }
         } },
         bottomBar={ NavigationBar {
-            listOf("Stations" to Icons.Default.Person,"Conversations" to Icons.Default.Email,"Field desk" to Icons.Default.Build,"Files" to Icons.Default.Share).forEach { (name,icon) ->
-                NavigationBarItem(selected=view==name,onClick={view=name;returnTo=null},icon={Icon(icon,contentDescription=null)},label={Text(name,maxLines=1,style=MaterialTheme.typography.labelSmall)})
+            val tabs=listOf("Stations" to rememberVectorPainter(Icons.Default.Person),"Conversations" to rememberVectorPainter(Icons.Default.Email),
+                "Field desk" to rememberVectorPainter(Icons.Default.Build),"Files" to rememberVectorPainter(Icons.Default.Share),"Waterfall" to painterResource(R.drawable.ic_waterfall))
+                .filter { (name,_) -> name!="Waterfall"||model.hasWaterfall }
+            // Five names are tight on a narrow phone or in large type: they shrink together until the longest fits.
+            val usual=MaterialTheme.typography.labelSmall.fontSize
+            var labelSize by remember(tabs.size,LocalDensity.current.fontScale) { mutableStateOf(usual) }
+            tabs.forEach { (name,icon) ->
+                NavigationBarItem(selected=view==name,onClick={view=name;returnTo=null},icon={Icon(icon,contentDescription=null)},
+                    label={Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall,fontSize=labelSize,
+                        onTextLayout={ if(it.hasVisualOverflow&&labelSize.value>7f)labelSize*=0.94f })})
             }
         } }
     ) { padding ->
@@ -313,6 +325,8 @@ private fun RadioApp(model: RadioModel) {
                 if(listening||dictationNote.isNotEmpty())
                     Text(if(listening)"Listening… $heardSoFar" else dictationNote,Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=8.dp),
                         style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)
+            } else if(view=="Waterfall") {
+                WaterfallPage(state,model.waterfall,model.waterfallTopHz,Modifier.weight(1f)) { model.showWaterfall(it) }
             } else {
                 FilesPage(model,onPick={pickFile(it)},onSave={saveFile(it)})
             }

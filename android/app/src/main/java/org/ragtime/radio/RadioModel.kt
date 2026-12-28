@@ -76,7 +76,9 @@ internal data class RadioSnapshot(
     /** The station's own locator, and the reactions there are to give: none from a desktop that can't take one. */
     val home: String = "", val palette: List<ReactionKind> = emptyList(),
     /** Whether the station takes sessions; null from a desktop that doesn't say. */
-    val sessions: Boolean? = null
+    val sessions: Boolean? = null,
+    /** The computer's waterfall, from a desktop that can keep one. */
+    val waterfall: WaterfallState? = null
 ) {
     companion object {
         fun parse(text: String): RadioSnapshot {
@@ -101,7 +103,8 @@ internal data class RadioSnapshot(
                 } },
                 gear=GearState.parse(j.optJSONObject("gear")),rig=RigState.parse(j.optJSONObject("rig")),hot=HotList.parse(j.optJSONObject("hot")),
                 home=j.optString("home"),palette=ReactionKind.parse(j.optJSONArray("palette")),
-                sessions=if(j.has("sessions"))j.getBoolean("sessions") else null)
+                sessions=if(j.has("sessions"))j.getBoolean("sessions") else null,
+                waterfall=WaterfallState.parse(j.optJSONObject("waterfall")))
         }
     }
 }
@@ -127,7 +130,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     private val alertTracker=AlertTracker()
     private val alerts by lazy { AlertNotifier(application) }
     @Volatile private var visible=false
-    fun shown(inSight:Boolean) { visible=inSight;if(inSight) { alerts.clear();FitService.seen(getApplication()) } }
+    fun shown(inSight:Boolean) { visible=inSight;feed.inSight=inSight;if(inSight) { alerts.clear();FitService.seen(getApplication()) } }
     /** Settings > Notify me of calls and messages. On unless the operator says otherwise. */
     var alertsOn by mutableStateOf(preferences.getBoolean("alerts",true))
         private set
@@ -141,6 +144,18 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     var globusOn by mutableStateOf(preferences.getBoolean("globus",false))
         private set
     fun showGlobus(on:Boolean) { globusOn=on;preferences.edit().putBoolean("globus",on).apply() }
+    // The computer's waterfall (WaterfallRows.kt), asked for only while its tab is showing.
+    private val feed=WaterfallFeed()
+    // Whether the computer said it keeps one, the worker's own copy.
+    private var waterfallKept=false
+    /** The Waterfall tab is there while Raggety sits at a computer: a modem of its own gives no sound to show. */
+    val hasWaterfall: Boolean get()=settings.desk&&!demoActive
+    var waterfall by mutableStateOf<List<WaterfallRow>>(emptyList())
+        private set
+    var waterfallTopHz by mutableStateOf(4000)
+        private set
+    /** The Waterfall tab opened or went. */
+    fun showWaterfall(open:Boolean) { feed.open=open }
     // Settings > Sessions, for the engines here. On unless the operator says otherwise.
     private var sessionsKept by mutableStateOf(preferences.getBoolean("sessions",true))
     @Volatile private var sessionsWanted=preferences.getBoolean("sessions",true)
@@ -277,6 +292,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
             }
             stationDirectory=directory
             alertTracker.reset();readAloud.reset();forgetPictures()
+            feed.rows.clear();waterfallKept=false;main.post { waterfall=emptyList() }
             seat=if(valid.desk&&!valid.demo) {
                 val key=deskKey(valid.deskHost,valid.deskPort)
                 val kept=preferences.getString(key,"")!!.split(' ')
@@ -765,6 +781,10 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
         val desk=(current as? RemoteSeat)?.deskCall ?: ""
         if(desk.isNotEmpty()&&desk!=link.call) { link=link.copy(call=desk);main.post { settings=settings.copy(call=desk) } }
         publish()
+        feed.step(current,waterfallKept,System.currentTimeMillis())?.let { rows->
+            val top=feed.rows.topHz
+            main.post { waterfall=rows;waterfallTopHz=top }
+        }
     }
     private fun publish() {
         val json=seat?.snapshotJson() ?: ""
@@ -772,6 +792,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
         if(signature==lastJson)return
         lastJson=signature
         val value=if(json.isEmpty())RadioSnapshot() else RadioSnapshot.parse(json)
+        waterfallKept=value.waterfall?.on==true
         if(json.isNotEmpty()) {
             // Told every snapshot, so that what was read in sight is not news later.
             val news=alertTracker.update(value,link.call)

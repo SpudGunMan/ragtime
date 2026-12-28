@@ -255,7 +255,14 @@ std::string snapshot(const Engines& e, uint64_t now)
     }
     return out.str() + "],\"home\":" + json::quoted(e.stations.home()) + ",\"palette\":" + paletteList() + ",\"files\":" + fileSnapshot(e, now) + ",\"gear\":" + gearSnapshot(e.gearshift, e.autoWaiting)
            + (e.rig != nullptr ? ",\"rig\":" + rigSnapshot(*e.rig) : std::string())
-           + (e.hot != nullptr ? ",\"hot\":" + hotSnapshot(*e.hot) : std::string()) + "}";
+           + (e.hot != nullptr ? ",\"hot\":" + hotSnapshot(*e.hot) : std::string())
+           + (e.waterfall != nullptr ? ",\"waterfall\":" + waterfallSnapshot(*e.waterfall) : std::string()) + "}";
+}
+
+std::string waterfallSnapshot(const Waterfall& w)
+{
+    return "{\"on\":" + std::string(json::boolean(w.on)) + ",\"listening\":" + json::boolean(w.listening)
+           + ",\"source\":" + json::quoted(w.source) + ",\"why\":" + json::quoted(w.why) + "}";
 }
 
 std::string hotSnapshot(const std::string& text)

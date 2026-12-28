@@ -31,7 +31,7 @@ public:
 
 } // namespace
 
-std::unique_ptr<EarAudio> makeEarAudio()
+std::unique_ptr<EarAudio> makeEarAudio(bool)
 {
     return std::make_unique<NoEar>();
 }

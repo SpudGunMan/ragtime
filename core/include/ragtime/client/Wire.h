@@ -79,7 +79,8 @@ public:
     // An action as Raggety names it (docs/ANDROID.md). False when it can't,
     // with error saying why when there is a reason; it may throw too.
     virtual bool deskAction(const std::string& name, const std::string& value, uint64_t now, std::string& error) = 0;
-    // A live picture's bytes as they stand ("s:ID", "b:ID").
+    // A live picture's bytes as they stand ("s:ID", "b:ID"), or the rows of
+    // the waterfall a phone lacks ("w:RUN:AFTER", ear::BandHistory).
     virtual std::vector<uint8_t> deskLiveBytes(const std::string& key) = 0;
     // Where the phone's uploads are written. Files sent on a phone's say-so
     // come only from here.

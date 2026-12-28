@@ -10,6 +10,7 @@
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 
+#include "BandListener.h"
 #include "EarScope.h"
 #include "Language.h"
 #include "Prefs.h"
@@ -42,11 +43,6 @@ uint64_t nowMs()
     return (uint64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::steady_clock::now().time_since_epoch())
         .count();
-}
-
-bool onThisMachine(const std::string& host)
-{
-    return host.empty() || host == "127.0.0.1" || host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0;
 }
 
 } // namespace
@@ -199,10 +195,7 @@ void EarFrame::setRig(std::function<EarRig()> rig)
 
 void EarFrame::lookForHost()
 {
-    if (commandPort_ > 0 && onThisMachine(host_))
-        audio_->setHostPid(audio::processListeningOn(commandPort_));
-    else
-        audio_->setHostPid(std::nullopt);
+    audio_->setHostPid(hostPid(host_, commandPort_));
 }
 
 void EarFrame::tick()

@@ -91,6 +91,8 @@ struct StationPrefs
     // port. Off by default.
     bool seatOn = false;
     int seatPort = 8340;
+    // The band's last three minutes kept for them (app/src/BandListener).
+    bool seatWaterfall = false;
     // The control socket for ragtimectl (docs/CONTROL_SOCKET.md): a Unix
     // socket for programs of this user on this computer. Off by default;
     // RAGTIME_CONTROL_SOCKET overrides it either way.
