@@ -84,6 +84,8 @@ internal data class RadioSnapshot(
     /** The computer's waterfall, from a desktop that can keep one. */
     val waterfall: WaterfallState? = null
 ) {
+    /** LocalSeat's status is "Connected", RemoteSeat's "Connected to AG7EW's Ragtime". */
+    val connected: Boolean get()=connection.startsWith("Connected")
     companion object {
         fun parse(text: String): RadioSnapshot {
             val j = JSONObject(text)
@@ -111,6 +113,13 @@ internal data class RadioSnapshot(
                 waterfall=WaterfallState.parse(j.optJSONObject("waterfall")))
         }
     }
+}
+
+/** Why the computer's Accept sessions can't be changed from here, or "" when it can. */
+internal fun sessionsRefusal(state:RadioSnapshot):String = when {
+    !state.connected -> "The computer's Accept sessions: connect to change it."
+    state.sessions==null -> "Update Ragtime on the computer to change this from here."
+    else -> ""
 }
 
 internal class RadioModel(application: Application) : AndroidViewModel(application) {
@@ -168,7 +177,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     /** Whether there are sessions at all: others may call us, and Raggety offers to call them. */
     val sessionsOn: Boolean get()=if(sessionsAtComputer)snapshot.sessions!=false else sessionsKept
     /** A computer from before the switch, or none connected, has nothing to change. */
-    val canSetSessions: Boolean get()=!sessionsAtComputer||(snapshot.connection=="Connected"&&snapshot.sessions!=null)
+    val canSetSessions: Boolean get()=!sessionsAtComputer||sessionsRefusal(snapshot).isEmpty()
     fun setSessions(on:Boolean) {
         if(!sessionsAtComputer) {
             sessionsKept=on;sessionsWanted=on

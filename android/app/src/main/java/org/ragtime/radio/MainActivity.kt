@@ -577,7 +577,7 @@ private fun HostControls(model: RadioModel, onConnected: () -> Unit, onAbout:()-
             Column(Modifier.weight(1f).padding(end=12.dp)) {
                 Text("Sessions")
                 Text(when {
-                    !model.canSetSessions -> if(state.connection=="Connected")"Update Ragtime on the computer to change this from here." else "The computer's Accept sessions: connect to change it."
+                    !model.canSetSessions -> sessionsRefusal(state)
                     model.sessionsOn -> "Other stations can call you, and you can call them, for a one-to-one session."
                     state.active -> "Off once you leave the session with ${state.peer}."
                     else -> "Off: nobody can call you, and Raggety doesn't offer to call anyone. Broadcast works as before."

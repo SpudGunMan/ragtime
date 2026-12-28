@@ -8,6 +8,7 @@
 - It needs a Ragtime on the computer new enough to keep a waterfall, with Enable Remote Waterfall ticked in its Settings > Station. The waterfall crosses your network only while the Waterfall tab is showing.
 - Press and hold your own roll call in Broadcast for the stations that answered it by Hand: tap one's @callsign to write to it, or Request session beside it.
 - Press and hold a message of your own to send it again, on Broadcast or in a session.
+- Settings > Sessions works when you sit at a computer. It was always greyed there.
 
 ## 0.2.0, build 4
 

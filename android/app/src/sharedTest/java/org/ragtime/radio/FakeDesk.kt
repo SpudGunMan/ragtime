@@ -14,9 +14,11 @@ import org.json.JSONObject
  * the seat's wire as core's client::SeatHost speaks it, and rows as
  * ear::BandHistory gives them. It pairs any phone that knows CODE, keeps
  * a new row every fifth of a second, and sends rows only when asked,
- * keeping each key asked for in asked.
+ * keeping each key asked for in asked. sessions is its Accept sessions,
+ * which the sessions action changes; null is a desktop from before it.
  */
-internal class FakeDesk(waterfall:JSONObject?=JSONObject().put("on",true).put("listening",true).put("source","Pretend radio").put("why","")) : AutoCloseable {
+internal class FakeDesk(waterfall:JSONObject?=JSONObject().put("on",true).put("listening",true).put("source","Pretend radio").put("why",""),
+                        sessions:Boolean?=null) : AutoCloseable {
     private val server=ServerSocket(0,4,InetAddress.getByName("127.0.0.1"))
     val port get()=server.localPort
     val asked=CopyOnWriteArrayList<String>()
@@ -24,12 +26,13 @@ internal class FakeDesk(waterfall:JSONObject?=JSONObject().put("on",true).put("l
     private val started=System.currentTimeMillis()-60_000
     /** The number of the newest row there is by now. */
     fun newest()=(System.currentTimeMillis()-started)/WaterfallRows.ROW_MS
-    private val snapshot=JSONObject(SNAPSHOT).also { if(waterfall!=null)it.put("waterfall",waterfall) }
+    private val snapshot=JSONObject(SNAPSHOT).also { if(waterfall!=null)it.put("waterfall",waterfall);if(sessions!=null)it.put("sessions",sessions) }
     private val thread=Thread({ runCatching { while(true)server.accept().use { serve(it) } } },"fake-desk").apply { isDaemon=true;start() }
 
     private fun serve(socket:java.net.Socket) = runCatching {
         val out=socket.getOutputStream()
         fun send(message:JSONObject) { out.write((message.toString()+"\n").toByteArray());out.flush() }
+        var rev=0
         val nonce="0123456789abcdef0123456789abcdef"
         send(JSONObject().put("t","hello").put("seat",1).put("program","Ragtime test").put("call","AG7EW").put("nonce",nonce).put("pairing",true))
         for(line in socket.getInputStream().bufferedReader().lineSequence()) {
@@ -39,7 +42,7 @@ internal class FakeDesk(waterfall:JSONObject?=JSONObject().put("on",true).put("l
                     val theirs=m.getString("nonce")
                     val token=SeatWire.hmac(CODE,"token|$nonce|$theirs")
                     send(JSONObject().put("t","welcome").put("id","00112233aabbccdd").put("proof",SeatWire.hmac(token,"server|$theirs|$nonce")))
-                    send(JSONObject().put("t","snap").put("rev",1).put("whole",true).put("snapshot",snapshot))
+                    send(JSONObject().put("t","snap").put("rev",++rev).put("whole",true).put("snapshot",snapshot))
                 }
                 "get" -> {
                     val key=m.getString("key");asked+=key
@@ -53,7 +56,13 @@ internal class FakeDesk(waterfall:JSONObject?=JSONObject().put("on",true).put("l
                     } while(from<bytes.size)
                 }
                 "ping" -> send(JSONObject().put("t","pong"))
-                "act" -> send(JSONObject().put("t","done").put("id",m.getLong("id")).put("ok",true).put("error",""))
+                "act" -> {
+                    if(m.getString("name")=="sessions") {
+                        snapshot.put("sessions",m.getString("value")=="true")
+                        send(JSONObject().put("t","snap").put("rev",++rev).put("whole",true).put("snapshot",snapshot))
+                    }
+                    send(JSONObject().put("t","done").put("id",m.getLong("id")).put("ok",true).put("error",""))
+                }
             }
         }
     }

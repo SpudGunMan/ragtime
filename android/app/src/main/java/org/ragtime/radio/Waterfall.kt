@@ -35,7 +35,7 @@ private fun waterfallImage(rows:List<WaterfallRow>,height:Int):ImageBitmap? {
 
 /** What stands between the operator and a waterfall, or "" when nothing does. */
 internal fun waterfallRefusal(state:RadioSnapshot):String = when {
-    !state.connection.startsWith("Connected") -> "Connect to the computer in Settings to see its waterfall."
+    !state.connected -> "Connect to the computer in Settings to see its waterfall."
     state.waterfall==null -> "The Ragtime on the computer is from before the waterfall. Update it to see one here."
     !state.waterfall.on -> "To see the waterfall here, tick Enable Remote Waterfall on the computer, in Ragtime's Settings > Station."
     else -> ""
