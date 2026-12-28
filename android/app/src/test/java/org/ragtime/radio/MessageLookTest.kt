@@ -87,6 +87,22 @@ class MessageLookTest {
         assertFalse(old.canPing || old.react)
     }
 
+    @Test fun aStationsPingSaysWhyNotAndWhatCameOfIt() {
+        assertEquals(PingItem("Ping station", true), PingItem.of("K7QTH", net))
+        assertEquals(PingItem("Ping station (in a session)", false), PingItem.of("W1QSO", net))
+        assertEquals(PingItem("Ping station (not on D2G)", false), PingItem.of("K7QTH", net.copy(ready = false)))
+        assertEquals(PingItem("Ping station (needs a newer Ragtime)", false), PingItem.of("K7QTH", net.copy(palette = emptyList())))
+
+        fun ping(id: Long, to: String, text: String, ours: Boolean = true, kind: Int = 3) = ChatRow(id, if(ours) "N0DEMO" else to, text, to, ours, 0, "", kind)
+        val rows = listOf(ping(3, "K7QTH", "Pong from K7QTH in 4 s"), ping(5, "K7QTH", "No pong from K7QTH in 20 s"), ping(6, "W1QSO", "Ping W1QSO, sending"),
+            ping(7, "K7QTH", "K7QTH pinged us", ours = false), ping(8, "K7QTH", "just talk", kind = 0))
+        val s = net.copy(broadcast = rows)
+        // Our newest to that station, and no earlier press's.
+        assertEquals("No pong from K7QTH in 20 s", PingItem.answer("K7QTH", 3, s))
+        assertEquals("", PingItem.answer("K7QTH", 5, s))
+        assertEquals("Ping W1QSO, sending", PingItem.answer("W1QSO", 0, s))
+    }
+
     @Test fun aRollCallsMenuHasEachHandHeard() {
         val call = line("N0DEMO", ours = true, kind = 4).copy(hands = listOf(HandHeard("K7QTH", true), HandHeard("F5QRN", false), HandHeard("W1QSO", true)))
         assertEquals(listOf(HandMenu("K7QTH", "Request session", true), HandMenu("F5QRN", "No sessions", false), HandMenu("W1QSO", "Request session", true)), HandMenu.of(call, net))

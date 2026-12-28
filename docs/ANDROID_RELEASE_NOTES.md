@@ -1,5 +1,12 @@
 # Ragtime for Android: release notes
 
+## 0.2.0, build 8
+
+28 December 2026. An insider build for testing, not a store release.
+
+- Tap a station in Stations for Ping station: it asks that station how well it hears you, and the answer, or that none came, shows right there and in Broadcast.
+- It has everything in build 7, and like it won't install over an earlier build: uninstall the earlier one first, which clears Raggety's settings, conversations and files and its pairing with a computer.
+
 ## 0.2.0, build 7
 
 28 December 2026. An insider build for testing, not a store release.

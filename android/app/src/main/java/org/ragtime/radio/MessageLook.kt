@@ -230,6 +230,24 @@ internal fun ReactionChips(row: ChatRow, onReact: (Int) -> Unit) {
     }
 }
 
+/** Ping station, in a line's menu and on a station's sheet: greyed, with the reason, when a ping can't go. */
+internal data class PingItem(val label: String, val can: Boolean) {
+    companion object {
+        fun of(call: String, s: RadioSnapshot): PingItem {
+            val why = when {
+                // A computer from before reactions gives no palette, and takes no ping.
+                s.palette.isEmpty() -> "needs a newer Ragtime"
+                !s.ready -> "not on D2G"
+                else -> s.stations.firstOrNull { it.call == call }?.noPing ?: if(s.active) "our session holds D2G" else ""
+            }
+            return PingItem(if(why.isEmpty()) "Ping station" else "Ping station ($why)", why.isEmpty())
+        }
+        /** How our newest ping to call since the row numbered after has fared, in its own row's words: going out, its Pong, or none. */
+        fun answer(call: String, after: Long, s: RadioSnapshot): String =
+            s.broadcast.lastOrNull { it.ours && it.kind == 3 && it.to == call && it.id > after }?.text ?: ""
+    }
+}
+
 /** The menu a press and hold on a Broadcast line opens: what each item can do now, from the snapshot alone. session: empty when there is none to offer. */
 internal data class LineMenu(val call: String, val session: String, val canSession: Boolean, val ping: String, val canPing: Boolean, val react: Boolean) {
     companion object {
@@ -238,16 +256,10 @@ internal data class LineMenu(val call: String, val session: String, val canSessi
         fun of(row: ChatRow, s: RadioSnapshot): LineMenu? {
             if(row.ours || row.kind == 2 || !CALL.matches(row.from) || row.from.none { it.isDigit() }) return null
             val here = s.active && s.peer == row.from
-            // A computer from before reactions gives no palette, and takes neither action.
-            val knows = s.palette.isNotEmpty()
-            val why = when {
-                !knows -> "needs a newer Ragtime"
-                !s.ready -> "not on D2G"
-                else -> s.stations.firstOrNull { it.call == row.from }?.noPing ?: if(s.active) "our session holds D2G" else ""
-            }
+            val ping = PingItem.of(row.from, s)
             // Sessions off in Settings: none to ask for, only the one we may still be in.
             return LineMenu(row.from, if(here) "Open session" else if(s.sessions == false) "" else "Request session", here || (s.ready && s.dataUp && !s.active),
-                if(why.isEmpty()) "Ping station" else "Ping station ($why)", why.isEmpty(), knows && row.canReact && s.ready)
+                ping.label, ping.can, s.palette.isNotEmpty() && row.canReact && s.ready)
         }
         /** The entry line addressed to call, keeping what was typed: "@W1QSO " in front, in place of another station's. */
         fun reply(call: String, draft: String): String = "@$call " + draft.trimStart().replace(Regex("^@\\S*\\s*"), "")

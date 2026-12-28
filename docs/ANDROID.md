@@ -130,6 +130,12 @@ gives the same; a tap on ours takes it back while it still waits to ride
 in a burst. The actions are `ping` (a call) and `react` (the line's `id`
 and the code, `41 1`; code 0 takes ours back).
 
+**A station's sheet,** from a tap on it in Stations, has *Ping station*
+too, under the call and the line on Broadcast, greyed with the same
+reasons (`PingItem`). The sheet stays and shows how the ping fares in its
+own row's words: going out, the Pong with both S/N figures, or that no
+Pong came. The row is in Broadcast as any ping's is.
+
 ## Sessions on or off
 
 Settings > Sessions is on until switched off, and the phone remembers it.

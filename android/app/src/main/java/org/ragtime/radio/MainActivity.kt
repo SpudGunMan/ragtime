@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -357,9 +359,14 @@ private fun RadioApp(model: RadioModel) {
     if(about) AboutRagtime(onNotice={notice=it}) { about=false }
     notice?.let { NoticeSheet(it) { notice=null } }
     if(picked!=null) {
-        val station=picked!!
-        ModalBottomSheet(onDismissRequest={picked=null}) {
-            Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        // As the station is now, while it is still in the list.
+        val station=state.stations.firstOrNull { it.call==picked!!.call } ?: picked!!
+        // The newest Broadcast row when Ping was pressed here, or null; and why it was refused.
+        var pingedAfter by remember(station.call) { mutableStateOf<Long?>(null) }
+        var pingRefused by remember(station.call) { mutableStateOf("") }
+        // No half-open stop: the ping's answer makes the sheet taller, and must not land out of sight.
+        ModalBottomSheet(onDismissRequest={picked=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(station.call,style=MaterialTheme.typography.headlineSmall)
                 Text("${station.status}\n${station.where}\n${station.snr} · heard ${station.heard}")
                 if(model.sessionsOn||state.active&&state.peer==station.call)Button(enabled=state.ready&&state.dataUp&&(!state.active||state.peer==station.call),onClick={
@@ -367,6 +374,14 @@ private fun RadioApp(model: RadioModel) {
                     else model.action("call",station.call) { ok -> if(ok){picked=null;openSession()} }
                 }) { Text(if(state.active&&state.peer==station.call)"Open session" else "Call ${station.call}") }
                 OutlinedButton(onClick={broadcastDraft="@${station.call} ";returnTo=view;view="Conversations";thread="Broadcast";picked=null}) { Text("Message on Broadcast") }
+                // The sheet stays, and says what came of it; the same row is in Broadcast.
+                val ping=PingItem.of(station.call,state)
+                OutlinedButton(enabled=ping.can,modifier=Modifier.testTag("station-ping"),onClick={
+                    pingedAfter=state.broadcast.maxOfOrNull { it.id } ?: 0L;pingRefused=""
+                    model.action("ping",station.call) { ok -> if(!ok)pingRefused=model.snapshot.error.ifEmpty { "The ping did not go." } }
+                }) { Text(ping.label) }
+                val answer=pingRefused.ifEmpty { pingedAfter?.let { PingItem.answer(station.call,it,state) } ?: "" }
+                if(answer.isNotEmpty())Text(answer,Modifier.testTag("station-ping-answer"),style=MaterialTheme.typography.bodyMedium)
                 if(state.active&&state.peer!=station.call)Text("Leave your current session before calling another station.",style=MaterialTheme.typography.bodySmall)
                 else if(!model.sessionsOn)Text("Sessions are off in Settings.",style=MaterialTheme.typography.bodySmall)
             }
