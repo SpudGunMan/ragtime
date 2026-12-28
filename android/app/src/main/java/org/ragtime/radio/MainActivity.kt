@@ -59,7 +59,8 @@ class MainActivity : ComponentActivity() {
     }
     // In sight, the screen says it all: the alerts are for when it is not.
     override fun onStart() { super.onStart();radioModel.shown(true) }
-    override fun onStop() { radioModel.shown(false);super.onStop() }
+    // Turned on its side, the phone makes the screen anew at once: that is not leaving it.
+    override fun onStop() { if(!isChangingConfigurations)radioModel.shown(false);super.onStop() }
     // Back from the text editor the hot frequencies were handed to, or, side by
     // side with it on a split screen, touched again.
     override fun onResume() { super.onResume();radioModel.hotReturned() }
@@ -561,6 +562,15 @@ private fun HostControls(model: RadioModel, onConnected: () -> Unit, onAbout:()-
                     model.readMode==ReadMode.Mine -> "Ragchews, and Broadcast lines to you, each station in a voice of its own. Hush in the top bar stops it."
                     else -> "Every line on Broadcast and in ragchews, each station in a voice of its own. Hush in the top bar stops it."
                 },style=MaterialTheme.typography.bodySmall,color=if(problem.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f).padding(end=12.dp)) {
+                        Text("Read aloud in the background")
+                        Text(if(model.readInBackground)"With another app in front or the screen off too, but not while the phone is on silent, vibrate or Do Not Disturb."
+                            else "Off: Raggety reads only while it is on the screen.",
+                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked=model.readInBackground,onCheckedChange={model.setReadBackground(it)},enabled=model.readMode!=ReadMode.Off,modifier=Modifier.testTag("read-background-switch"))
+                }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f).padding(end=12.dp)) {
                         Text("Spell callsigns phonetically")

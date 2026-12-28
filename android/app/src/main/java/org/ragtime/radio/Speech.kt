@@ -13,6 +13,15 @@ internal enum class ReadMode(val label: String) {
     companion object { fun of(name: String?) = values().firstOrNull { it.name==name } ?: Mine }
 }
 
+/**
+ * Whether what comes now is kept from being read. With Raggety on the
+ * screen, never. In the background it is with Settings > Read aloud in the
+ * background off, and whenever the phone itself is to be quiet, asked anew
+ * for each line.
+ */
+internal fun heldBack(inSight: Boolean, inBackground: Boolean, quiet: () -> Boolean): Boolean =
+    !inSight && (!inBackground || quiet())
+
 /** A voice, with its pitch and pace in percent of the engine's own. */
 internal data class Actor(val voice: String, val pitch: Int = 100, val rate: Int = 100) {
     val key: String get() = "$voice|$pitch|$rate"
@@ -130,6 +139,7 @@ internal class Cast {
  * line before too, in the same place and lately. A picture arriving is
  * told in the narrator's voice ("K7QTH sent a picture, 8 kilobytes"),
  * once, when it starts to come; Captions finds the words that go with it.
+ * What comes while the mode is Off is never read later.
  */
 internal class ReadAloud {
     companion object {
@@ -174,6 +184,8 @@ internal class ReadAloud {
         val newPictures = mutableListOf<Pair<String, ChatRow>>()
         for (row in s.broadcast) pictureKey("Broadcast", row)?.let { if (picturesSeen.add(it)) newPictures += "Broadcast" to row }
         for (row in s.session) pictureKey("Ragchew", row)?.let { if (picturesSeen.add(it)) newPictures += "Ragchew" to row }
+        // What went unread may have been anyone's: the next line says whose it is.
+        if (mode == ReadMode.Off) lastCall=""
         if (primed && mode != ReadMode.Off) {
             if (connected.isNotEmpty() && connected != inRagchewWith && s.incoming)
                 out += Utterance("", "$connected called you.", announce=false, narrator=true)

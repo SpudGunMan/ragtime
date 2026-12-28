@@ -143,7 +143,12 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     private val alertTracker=AlertTracker()
     private val alerts by lazy { AlertNotifier(application) }
     @Volatile private var visible=false
-    fun shown(inSight:Boolean) { visible=inSight;feed.inSight=inSight;if(inSight) { alerts.clear();FitService.seen(getApplication()) } }
+    fun shown(inSight:Boolean) {
+        // Between a line's being let through and its being said, Raggety can't go out of sight.
+        synchronized(readLock) { visible=inSight;hushIfHeld() }
+        feed.inSight=inSight
+        if(inSight) { alerts.clear();FitService.seen(getApplication()) }
+    }
     /** Settings > Notify me of calls and messages. On unless the operator says otherwise. */
     var alertsOn by mutableStateOf(preferences.getBoolean("alerts",true))
         private set
@@ -194,6 +199,21 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     var phonetics by mutableStateOf(preferences.getBoolean("phonetics",false))
         private set
     @Volatile private var spelling=phonetics
+    /** Settings > Read aloud in the background. On unless the operator says otherwise; the phone's own silence goes before it. */
+    var readInBackground by mutableStateOf(preferences.getBoolean("readBackground",true))
+        private set
+    @Volatile private var readingInBackground=readInBackground
+    fun setReadBackground(on:Boolean) {
+        readInBackground=on;readingInBackground=on
+        preferences.edit().putBoolean("readBackground",on).apply()
+    }
+    private val readLock=Any()
+    private val phoneQuiet=PhoneQuiet(application) { synchronized(readLock) { hushIfHeld() } }
+    private fun held()=heldBack(visible,readingInBackground) { phoneQuiet.now }
+    /** Raggety left the screen, or the phone was silenced: what is being read stops, and what waits is dropped. */
+    private fun hushIfHeld() { if(speakerMade&&held())speaker.hush() }
+    /** Told each line that goes to be read, on the worker: the device tests listen here, where a phone may have no speech engine. */
+    @Volatile internal var onRead:(Utterance)->Unit={}
     /** Something is being read aloud: the top bar offers Hush. */
     var speaking by mutableStateOf(false)
         private set
@@ -253,7 +273,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
     private var status = "Disconnected"
     private var error = ""
     private var lastJson = ""
-    init { if(reading!=ReadMode.Off)speaker.start() }
+    init { if(reading!=ReadMode.Off)speaker.start();phoneQuiet.watch() }
     private val poll = worker.scheduleWithFixedDelay({ guarded { step() } },0,100,TimeUnit.MILLISECONDS)
 
     private fun guarded(block: () -> Unit) {
@@ -810,9 +830,12 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
             // Told every snapshot, so that what was read in sight is not news later.
             val news=alertTracker.update(value,link.call)
             if(!visible&&alerting) for(alert in news) runCatching { alerts.post(alert,link.demo) }
-            // Read in sight or not: hands-free is the point.
-            val said=readAloud.update(value,link.call,reading)
-            if(said.isNotEmpty())runCatching { speaker.start();for(line in said)speaker.say(line,spelling) }
+            // Read in sight or not, as hands-free is the point, unless the
+            // operator or the phone says otherwise. What is held back is not read later.
+            synchronized(readLock) {
+                val said=readAloud.update(value,link.call,if(reading!=ReadMode.Off&&held())ReadMode.Off else reading)
+                if(said.isNotEmpty())runCatching { speaker.start();for(line in said) { onRead(line);speaker.say(line,spelling) } }
+            }
         }
         val published=value.copy(connection=status,error=error)
         main.post { snapshot=published }
@@ -823,6 +846,7 @@ internal class RadioModel(application: Application) : AndroidViewModel(applicati
         worker.shutdown()
         documents.shutdown()
         pictureThread.shutdown()
+        phoneQuiet.stop()
         if(speakerMade)speaker.shutdown()
         recorder?.stop();voicePlayer.stop()
         super.onCleared()

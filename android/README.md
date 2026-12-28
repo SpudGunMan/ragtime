@@ -123,9 +123,12 @@ UTF-8 and emoji, acknowledgements, a ragchew, files each way, Leave,
 saved history, reconnect), documents in and out, the views and
 their drafts, the ragchew kept by the service while the screen is
 stopped, pictures, the gearshift, the roll call, the press and hold menu,
-Globus, Tune Ant, the waterfall, the notices and notifications. Demo mode's, the roll
+Globus, Tune Ant, the waterfall, the notices, notifications and reading
+aloud in the background. Demo mode's, the roll
 call's, the menu's, Globus's, Tune Ant's, the waterfall's, the
-notices' and the notifications' tests need no bench.
+notices', the notifications' and reading aloud's tests need no bench.
+Reading aloud's turns the device's ringer and Do Not Disturb about and
+puts them back.
 
 Before distributing a build, also check by hand what the tests cannot
 reach: Android's own document and photo pickers and Save a copy, the
