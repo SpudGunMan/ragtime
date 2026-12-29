@@ -785,6 +785,11 @@ void BroadcastChat::answerRoll(const HeardRoll& roll, const std::optional<link::
     int channel = protocol::rollCallChannel(me, roll.round, width);
     if (!link_.handSend(ref->id, roll.tag, roll.delayS, channel, payload, nowMs, roll.wide))
         return add(tr("data2g-host couldn't take it"));
+    int narrowChannels = roll.wide ? link::wideHandChannelsWithin(500) : link::handChannelsWithin(500);
+    if (channel >= narrowChannels && narrowChannels > 0)
+        handRetry_ = HandRetry{ref->id, roll.tag, roll.delayS, roll.round, roll.channels, roll.wide, ref->snr};
+    else
+        handRetry_.reset();
     handTo_ = from;
     handRow_ = row.id;
     row.answer = Message::Answer::Waiting;
@@ -806,9 +811,10 @@ void BroadcastChat::handSettled(Message::Answer answer, const std::string& why)
     }
     handTo_.clear();
     handRow_ = 0;
+    handRetry_.reset();
 }
 
-void BroadcastChat::onHandEvent(const Event& event)
+void BroadcastChat::onHandEvent(const Event& event, uint64_t nowMs)
 {
     switch (event.type)
     {
@@ -824,6 +830,37 @@ void BroadcastChat::onHandEvent(const Event& event)
         case Event::Type::Refused:
             if (event.text.rfind("HAND SEND", 0) == 0 && !handTo_.empty())
             {
+                // BW on data2g-host is shared across command clients
+                // (docs/DATA2G.md): if another client narrowed it to BW500,
+                // channels past 0..3 (WIDE) or 0..7 are refused with WRONG.
+                // Retry once inside 500 Hz, which the caller's
+                // rollCallChannelFits still accepts.
+                if (handRetry_)
+                {
+                    HandRetry retry = *handRetry_;
+                    handRetry_.reset();
+                    int narrowWidth = std::min(retry.channels, retry.wide ? link::wideHandChannelsWithin(500)
+                                                                          : link::handChannelsWithin(500));
+                    const std::string& me = settings_.callsign;
+                    protocol::HandCheckIn hand;
+                    hand.call = me;
+                    hand.locator = settings_.locator;
+                    hand.snr = retry.snr;
+                    hand.acceptsSessions = settings_.acceptsSessions;
+                    hand.narrow = true;
+                    uint64_t payload = protocol::packHand(hand);
+                    int channel = protocol::rollCallChannel(me, retry.round, narrowWidth);
+                    if (narrowWidth > 0 && payload != 0
+                        && link_.handSend(retry.ref, retry.tag, retry.delayS, channel, payload, nowMs, retry.wide))
+                    {
+                        if (Message* m = findMessage(handRow_))
+                        {
+                            m->answerChannel = channel;
+                            version_++;
+                        }
+                        break;
+                    }
+                }
                 handNotes_.push_back(subst(tr("data2g-host wouldn't send our Hand for {0}'s roll call"), {handTo_}));
                 handSettled(Message::Answer::Refused);
             }
@@ -1622,7 +1659,7 @@ std::vector<protocol::Record> BroadcastChat::onEvent(const Event& event, uint64_
         case Event::Type::HandEnd:
         case Event::Type::HandLost:
         case Event::Type::Refused:
-            onHandEvent(event);
+            onHandEvent(event, nowMs);
             break;
         default:
             break;

@@ -1246,16 +1246,35 @@ void HostLink::pump(uint64_t nowMs)
 // Hands
 //-------------------------------------------------------------------------
 
+int HostLink::handWidthHz() const
+{
+    int width = settings_.narrow ? 500 : 2400;
+    if (!plain_)
+    {
+        int widest = 0;
+        for (const ModeInfo& m : modes_) widest = std::max(widest, m.bandwidthHz);
+        if (widest > 0)
+        {
+            // A host started with --kiss-bw 500 keeps its BW cap at 2400 Hz
+            // while MODES lists only 500 Hz modes (docs/DATA2G.md). Map to
+            // Data2G's discrete width tiers (500, 1200, 2400) so Hand counts
+            // stay in the {8, 20, 40} / {4, 10, 20} widths rollCallChannelFits
+            // checks.
+            int modesCap = widest <= 500 ? 500 : widest <= 1200 ? 1200 : 2400;
+            width = std::min(width, modesCap);
+        }
+    }
+    return width;
+}
+
 int HostLink::handChannels() const
 {
-    // The width our BW gave the host (Data2G PR #146 at 0f277ab: --kiss-bw
-    // doesn't narrow it).
-    return handChannelsWithin(settings_.narrow ? 500 : 2400);
+    return handChannelsWithin(handWidthHz());
 }
 
 int HostLink::wideHandChannels() const
 {
-    return wideHandChannelsWithin(settings_.narrow ? 500 : 2400);
+    return wideHandChannelsWithin(handWidthHz());
 }
 
 bool HostLink::hearsCalls() const
