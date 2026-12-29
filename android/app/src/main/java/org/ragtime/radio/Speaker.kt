@@ -1,14 +1,49 @@
 package org.ragtime.radio
 
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.util.Locale
+
+/**
+ * Whether the phone is to be quiet: its ringer on silent or vibrate, or Do
+ * Not Disturb on, whatever that lets through. Android itself keeps only
+ * ringing and notifications quiet on silent, not speech. changed is told on
+ * the main thread when either may have changed. Neither needs a permission.
+ */
+internal class PhoneQuiet(context: Context, private val changed: () -> Unit) {
+    companion object {
+        fun of(ringer: Int, interruptions: Int): Boolean = ringer != AudioManager.RINGER_MODE_NORMAL ||
+            interruptions == NotificationManager.INTERRUPTION_FILTER_PRIORITY ||
+            interruptions == NotificationManager.INTERRUPTION_FILTER_ALARMS ||
+            interruptions == NotificationManager.INTERRUPTION_FILTER_NONE
+    }
+    private val app = context.applicationContext
+    private val audio = app.getSystemService(AudioManager::class.java)
+    private val notifications = app.getSystemService(NotificationManager::class.java)
+    private val receiver = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) = changed() }
+
+    /** As the phone is now. */
+    val now: Boolean get() = of(audio.ringerMode, notifications.currentInterruptionFilter)
+
+    fun watch() {
+        // Only the system sends these two.
+        ContextCompat.registerReceiver(app, receiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION).apply {
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+    fun stop() { runCatching { app.unregisterReceiver(receiver) } }
+}
 
 /**
  * Says what ReadAloud finds, each station in its actor's voice (Speech.kt),

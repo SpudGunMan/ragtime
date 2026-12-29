@@ -1,5 +1,20 @@
 # Ragtime for Android: release notes
 
+## 0.2.0, build 8
+
+28 December 2026. An insider build for testing, not a store release.
+
+- Tap a station in Stations for Ping station: it asks that station how well it hears you, and the answer, or that none came, shows right there and in Broadcast.
+- It has everything in build 7, and like it won't install over an earlier build: uninstall the earlier one first, which clears Raggety's settings, conversations and files and its pairing with a computer.
+
+## 0.2.0, build 7
+
+28 December 2026. An insider build for testing, not a store release.
+
+- Settings > Read aloud has Read aloud in the background. Turn it off and Raggety reads only while it is on the screen.
+- In the background, Raggety now reads nothing while the phone is on silent, vibrate or Do Not Disturb. Silencing the phone stops a line in the middle.
+- Android won't install this over an earlier build, because each is signed with a development key of its own. Uninstall the earlier one first. That clears Raggety's settings, conversations and files and its pairing with a computer, so save what you want to keep.
+
 ## 0.2.0, build 6
 
 28 December 2026. An insider build for testing, not a store release. It goes with Ragtime 1.0.1.

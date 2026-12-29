@@ -130,6 +130,12 @@ gives the same; a tap on ours takes it back while it still waits to ride
 in a burst. The actions are `ping` (a call) and `react` (the line's `id`
 and the code, `41 1`; code 0 takes ours back).
 
+**A station's sheet,** from a tap on it in Stations, has *Ping station*
+too, under the call and the line on Broadcast, greyed with the same
+reasons (`PingItem`). The sheet stays and shows how the ping fares in its
+own row's words: going out, the Pong with both S/N figures, or that no
+Pong came. The row is in Broadcast as any ping's is.
+
 ## Sessions on or off
 
 Settings > Sessions is on until switched off, and the phone remembers it.
@@ -512,15 +518,26 @@ switch says so and offers Android's settings.
 
 ## Speech
 
-Raggety reads the net aloud with the phone's own text-to-speech engine,
-in sight or not. Settings > Read aloud picks how much: Off, To me (the
-ragchew, and Broadcast lines addressed to the operator; the default) or
-Everything (every Broadcast line too). The operator's own lines are
+Raggety reads the net aloud with the phone's own text-to-speech engine.
+Settings > Read aloud picks how much: Off, To me (the ragchew, and
+Broadcast lines addressed to the operator; the default) or Everything
+(every Broadcast line too). The operator's own lines are
 never read, nor what was on the screen when the connection started, nor
 what a new ragchew reads back from its log, and a burst of lines at
 once is cut to its last six. Hush, in the top bar while something is
 being said, stops it and drops what waits. Other sound ducks while a
 line is said.
+
+In the background (another app in front, or the screen off) it reads on,
+as hands-free is the point, unless Settings > Read aloud in the
+background is off. Whatever that switch says, it follows the phone
+there: nothing is read while the ringer is on silent or vibrate, or in
+Do Not Disturb, whatever Do Not Disturb lets through (`PhoneQuiet` in
+`Speaker.kt`, and `heldBack` in `Speech.kt`). The phone is asked as each
+line comes. Leaving Raggety with the switch off, or silencing the phone
+while it is in the background, stops a line being said and drops what
+waits. What was held back is not read later: it is on the screen. With
+Raggety on the screen neither the switch nor the ringer has a say.
 
 Each line goes through core's `speech::Lexicon` first
 (`core/include/ragtime/speech/Lexicon.h`): a callsign is spelled ("K C

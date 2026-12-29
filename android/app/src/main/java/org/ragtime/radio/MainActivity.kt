@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -59,7 +61,8 @@ class MainActivity : ComponentActivity() {
     }
     // In sight, the screen says it all: the alerts are for when it is not.
     override fun onStart() { super.onStart();radioModel.shown(true) }
-    override fun onStop() { radioModel.shown(false);super.onStop() }
+    // Turned on its side, the phone makes the screen anew at once: that is not leaving it.
+    override fun onStop() { if(!isChangingConfigurations)radioModel.shown(false);super.onStop() }
     // Back from the text editor the hot frequencies were handed to, or, side by
     // side with it on a split screen, touched again.
     override fun onResume() { super.onResume();radioModel.hotReturned() }
@@ -356,9 +359,14 @@ private fun RadioApp(model: RadioModel) {
     if(about) AboutRagtime(onNotice={notice=it}) { about=false }
     notice?.let { NoticeSheet(it) { notice=null } }
     if(picked!=null) {
-        val station=picked!!
-        ModalBottomSheet(onDismissRequest={picked=null}) {
-            Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        // As the station is now, while it is still in the list.
+        val station=state.stations.firstOrNull { it.call==picked!!.call } ?: picked!!
+        // The newest Broadcast row when Ping was pressed here, or null; and why it was refused.
+        var pingedAfter by remember(station.call) { mutableStateOf<Long?>(null) }
+        var pingRefused by remember(station.call) { mutableStateOf("") }
+        // No half-open stop: the ping's answer makes the sheet taller, and must not land out of sight.
+        ModalBottomSheet(onDismissRequest={picked=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(station.call,style=MaterialTheme.typography.headlineSmall)
                 Text("${station.status}\n${station.where}\n${station.snr} · heard ${station.heard}")
                 if(model.sessionsOn||state.active&&state.peer==station.call)Button(enabled=state.ready&&state.dataUp&&(!state.active||state.peer==station.call),onClick={
@@ -366,6 +374,14 @@ private fun RadioApp(model: RadioModel) {
                     else model.action("call",station.call) { ok -> if(ok){picked=null;openSession()} }
                 }) { Text(if(state.active&&state.peer==station.call)"Open session" else "Call ${station.call}") }
                 OutlinedButton(onClick={broadcastDraft="@${station.call} ";returnTo=view;view="Conversations";thread="Broadcast";picked=null}) { Text("Message on Broadcast") }
+                // The sheet stays, and says what came of it; the same row is in Broadcast.
+                val ping=PingItem.of(station.call,state)
+                OutlinedButton(enabled=ping.can,modifier=Modifier.testTag("station-ping"),onClick={
+                    pingedAfter=state.broadcast.maxOfOrNull { it.id } ?: 0L;pingRefused=""
+                    model.action("ping",station.call) { ok -> if(!ok)pingRefused=model.snapshot.error.ifEmpty { "The ping did not go." } }
+                }) { Text(ping.label) }
+                val answer=pingRefused.ifEmpty { pingedAfter?.let { PingItem.answer(station.call,it,state) } ?: "" }
+                if(answer.isNotEmpty())Text(answer,Modifier.testTag("station-ping-answer"),style=MaterialTheme.typography.bodyMedium)
                 if(state.active&&state.peer!=station.call)Text("Leave your current session before calling another station.",style=MaterialTheme.typography.bodySmall)
                 else if(!model.sessionsOn)Text("Sessions are off in Settings.",style=MaterialTheme.typography.bodySmall)
             }
@@ -561,6 +577,15 @@ private fun HostControls(model: RadioModel, onConnected: () -> Unit, onAbout:()-
                     model.readMode==ReadMode.Mine -> "Ragchews, and Broadcast lines to you, each station in a voice of its own. Hush in the top bar stops it."
                     else -> "Every line on Broadcast and in ragchews, each station in a voice of its own. Hush in the top bar stops it."
                 },style=MaterialTheme.typography.bodySmall,color=if(problem.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f).padding(end=12.dp)) {
+                        Text("Read aloud in the background")
+                        Text(if(model.readInBackground)"With another app in front or the screen off too, but not while the phone is on silent, vibrate or Do Not Disturb."
+                            else "Off: Raggety reads only while it is on the screen.",
+                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked=model.readInBackground,onCheckedChange={model.setReadBackground(it)},enabled=model.readMode!=ReadMode.Off,modifier=Modifier.testTag("read-background-switch"))
+                }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f).padding(end=12.dp)) {
                         Text("Spell callsigns phonetically")

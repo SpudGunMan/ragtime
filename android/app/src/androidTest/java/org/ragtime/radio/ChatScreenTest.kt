@@ -9,7 +9,8 @@ import org.junit.Test
 
 /**
  * What the conversations and Stations show and do beside the words, on demo
- * mode's net: no bench and no modem. The press and hold menu with a ping, a
+ * mode's net: no bench and no modem. A ping from a station's sheet; the
+ * press and hold menu with a ping, a
  * reaction and a reply; the badges and both clocks; Settings > Sessions off; and Globus in its frame,
  * under the list or beside it.
  */
@@ -79,6 +80,27 @@ class ChatScreenTest {
             app.onNodeWithTag("menu-resend").performClick()
             app.waitUntil(10000) { !ours().canResend }
             app.waitUntil(40000) { ours().id==id&&ours().canResend&&ours().badge=="acknowledged" }
+        } finally {
+            app.runOnUiThread { model.demoOff() }
+        }
+    }
+
+    /** Ping station on a station's sheet: the sheet stays, and shows the Pong; its row is in Broadcast as any ping's is. */
+    @Test fun aStationIsPingedFromItsSheet() {
+        try {
+            startDemo()
+            tab("Stations").performClick()
+            app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("K7QTH") and hasClickAction())
+            app.onNode(hasText("K7QTH") and hasClickAction()).performClick()
+            app.onNodeWithTag("station-ping-answer").assertDoesNotExist()
+            app.onNodeWithTag("station-ping").assertTextEquals("Ping station").assertIsEnabled().performClick()
+            app.waitUntil(40000) { app.onAllNodes(hasTestTag("station-ping-answer") and hasText("Pong from K7QTH",substring=true)).fetchSemanticsNodes().isNotEmpty() }
+            app.onNodeWithTag("station-ping-answer").assertIsDisplayed()
+            assertEquals(1,model.snapshot.broadcast.count { it.ours&&it.kind==3&&it.to=="K7QTH" })
+            // Answered, it can go again.
+            app.onNodeWithTag("station-ping").assertIsEnabled()
+            androidx.test.espresso.Espresso.pressBack()
+            app.onNodeWithTag("station-ping").assertDoesNotExist()
         } finally {
             app.runOnUiThread { model.demoOff() }
         }

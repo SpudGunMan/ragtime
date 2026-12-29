@@ -1,5 +1,7 @@
 package org.ragtime.radio
 
+import android.app.NotificationManager
+import android.media.AudioManager
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -120,6 +122,38 @@ class SpeechTest {
         assertTrue(reader.update(one, "N0DEMO", ReadMode.Off).isEmpty())
         val two = one.copy(broadcast=one.broadcast+line(2, "W1QSO", "now on", "N0DEMO"))
         assertEquals(listOf("now on"), reader.update(two, "N0DEMO", ReadMode.Mine).map { it.text })
+    }
+
+    @Test fun theBackgroundIsHeldBackBySwitchOrPhone() {
+        // On the screen the operator is reading along: neither has a say, and the phone isn't asked.
+        assertFalse(heldBack(inSight=true, inBackground=true) { fail("asked"); true })
+        assertFalse(heldBack(inSight=true, inBackground=false) { fail("asked"); true })
+        assertFalse(heldBack(inSight=false, inBackground=true) { false })
+        assertTrue(heldBack(inSight=false, inBackground=true) { true })
+        assertTrue(heldBack(inSight=false, inBackground=false) { false })
+        assertTrue(heldBack(inSight=false, inBackground=false) { true })
+    }
+
+    @Test fun silentVibrateAndDoNotDisturbAreQuiet() {
+        val all = NotificationManager.INTERRUPTION_FILTER_ALL
+        assertFalse(PhoneQuiet.of(AudioManager.RINGER_MODE_NORMAL, all))
+        assertFalse("not known is not on", PhoneQuiet.of(AudioManager.RINGER_MODE_NORMAL, NotificationManager.INTERRUPTION_FILTER_UNKNOWN))
+        assertTrue(PhoneQuiet.of(AudioManager.RINGER_MODE_SILENT, all))
+        assertTrue(PhoneQuiet.of(AudioManager.RINGER_MODE_VIBRATE, all))
+        for (filter in listOf(NotificationManager.INTERRUPTION_FILTER_PRIORITY, NotificationManager.INTERRUPTION_FILTER_ALARMS,
+            NotificationManager.INTERRUPTION_FILTER_NONE)) assertTrue(PhoneQuiet.of(AudioManager.RINGER_MODE_NORMAL, filter))
+    }
+
+    @Test fun afterASilenceTheNextLineSaysWhoseItIs() {
+        val reader = ReadAloud()
+        reader.update(net, "N0DEMO", ReadMode.Mine)
+        val one = net.copy(broadcast=listOf(line(1, "W1QSO", "heard", "N0DEMO")))
+        assertEquals(1, reader.update(one, "N0DEMO", ReadMode.Mine).size)
+        // The phone went silent for a line, and came back.
+        val two = one.copy(broadcast=one.broadcast+line(2, "W1QSO", "held back", "N0DEMO"))
+        assertTrue(reader.update(two, "N0DEMO", ReadMode.Off).isEmpty())
+        val three = two.copy(broadcast=two.broadcast+line(3, "W1QSO", "heard again", "N0DEMO"))
+        assertEquals(listOf(Utterance("W1QSO", "heard again", true)), reader.update(three, "N0DEMO", ReadMode.Mine))
     }
 
     @Test fun aRagchewIsReadWithItsCallOnceAndItsLogNever() {
