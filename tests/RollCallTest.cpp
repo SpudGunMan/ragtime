@@ -272,6 +272,12 @@ struct End
     // WRONG all the same.
     bool calls = true;
     bool refuseCalls = false;
+    // Simulates data2g-host --kiss-bw 500 (MODES lists only 500 Hz modes while
+    // narrow is off) and another command client setting BW500 on data2g-host
+    // (HAND SEND refuses channels outside 500 Hz with WRONG).
+    bool kissBw500 = false;
+    bool externalBw500 = false;
+    bool refuseHands = false;
 };
 
 int refs = 0;
@@ -319,11 +325,21 @@ void step(std::vector<End*> ends)
             if (line.compare(0, 10, "BCAST OPEN") == 0)
                 replies += "BCAST PORT " + std::to_string(GROUP_PORT) + "\r";
             else if (line == "MODES")
-                replies += "MODE qpsk-r1/3 2300 32 64 1.50 20.00\rMODE fsk16r25-r1/3 500 38 9 4.98 89.22\rOK\r";
+                replies += end->kissBw500
+                               ? "MODE fsk16r25-r1/3 500 38 9 4.98 89.22\rOK\r"
+                               : "MODE qpsk-r1/3 2300 32 64 1.50 20.00\rMODE fsk16r25-r1/3 500 38 9 4.98 89.22\rOK\r";
             else if ((w.size() == 7 || (w.size() == 8 && w[7] == "WIDE")) && w[0] == "HAND" && w[1] == "SEND")
             {
-                end->hand = End::Hand{std::stoi(w[2]), std::stoi(w[3]), std::stoi(w[5]),
-                                      std::stoull(w[6], nullptr, 16), w.size() == 8};
+                bool wide = w.size() == 8;
+                int ch = std::stoi(w[5]);
+                int limit = wide ? link::wideHandChannelsWithin(500) : link::handChannelsWithin(500);
+                if (end->refuseHands || (end->externalBw500 && ch >= limit))
+                {
+                    replies += "WRONG\r";
+                    continue;
+                }
+                end->hand = End::Hand{std::stoi(w[2]), std::stoi(w[3]), ch,
+                                      std::stoull(w[6], nullptr, 16), wide};
                 replies += "OK\r";
             }
             else if (line == "VERSION")
@@ -1605,6 +1621,139 @@ void testRepairHandPayload()
           && got->round->delayTenths == 30);
 }
 
+// A 2400 Hz caller calling roll (20 WIDE) with a responder whose data2g-host
+// was started with --kiss-bw 500 (narrow switch off, MODES lists 500 Hz only):
+// the responder stays inside 500 Hz (WIDE channels 0..3) and marks narrow=true,
+// and its own roll call stays inside 500 Hz (8 channels, not WIDE).
+void testRollByCallWithKissBw500()
+{
+    End a("W1AW", "FN31pr", 9.0);
+    End c("G4XYZ", "IO91wm", 3.0);
+    c.kissBw500 = true;
+    std::vector<End*> all{&a, &c};
+    for (End* e : all)
+    {
+        e->calls = true;
+        e->probeAnswer = "OK";
+    }
+    up(all);
+    CHECK_EQ(a.link.handChannels(), 40);
+    CHECK_EQ(a.link.wideHandChannels(), 20);
+    CHECK_EQ(c.link.handChannels(), 8);
+    CHECK_EQ(c.link.wideHandChannels(), 4);
+
+    CHECK(a.chat.checkIn("", now));
+    settle(all);
+    const Message* row = rollRow(a);
+    CHECK(row != nullptr && row->rollWide && row->rollChannels == 20);
+    uint16_t round = row != nullptr ? row->round : 0;
+    CHECK(c.hand.has_value() && c.hand->wide);
+    if (c.hand)
+    {
+        CHECK_EQ(c.hand->channel, protocol::rollCallChannel("G4XYZ", round, 4));
+        CHECK(c.hand->channel >= 0 && c.hand->channel < 4);
+        std::optional<protocol::HandCheckIn> unpacked = protocol::unpackHand(c.hand->payload);
+        CHECK(unpacked.has_value() && unpacked->narrow);
+    }
+    raiseHands(all);
+    settle(all, 2);
+    row = rollRow(a);
+    CHECK(row != nullptr && row->roll == Message::Roll::Done && hasHand(row, "G4XYZ"));
+    if (row != nullptr)
+    {
+        for (const Message::Hand& h : row->hands)
+        {
+            if (h.call == "G4XYZ") CHECK(h.narrow);
+        }
+    }
+
+    // Calling roll from the --kiss-bw 500 host stays inside 500 Hz (8 NARROW).
+    c.lines.clear();
+    CHECK(c.chat.checkIn("", now));
+    settle(all);
+    const Message* cRow = rollRow(c);
+    CHECK(cRow != nullptr && !cRow->rollWide && cRow->rollChannels == 8);
+    raiseHands(all);
+    settle(all, 2);
+}
+
+// Another command client set BW500 on data2g-host while Ragtime has narrow off:
+// HAND SEND on a channel outside 0..3 (WIDE) gets WRONG, so BroadcastChat
+// retries once inside 500 Hz (0..3, narrow=true) and the 2400 Hz caller accepts
+// it.
+void testRollByCallRetriesExternalBw500()
+{
+    End a("W1AW", "FN31pr", 9.0);
+    End b("KC2G", "FN20", -6.0);
+    b.externalBw500 = true;
+    std::vector<End*> all{&a, &b};
+    for (End* e : all)
+    {
+        e->calls = true;
+        e->probeAnswer = "OK";
+    }
+    up(all);
+
+    // Advance rounds until KC2G's mod-20 channel lands outside 0..3 so the
+    // first HAND SEND is refused and the 500 Hz retry runs.
+    bool retried = false;
+    for (int tries = 0; tries < 20 && !retried; tries++)
+    {
+        b.lines.clear();
+        b.notes.clear();
+        CHECK(a.chat.checkIn("", now));
+        settle(all);
+        const Message* row = rollRow(a);
+        CHECK(row != nullptr && row->rollWide && row->rollChannels == 20);
+        uint16_t round = row != nullptr ? row->round : 0;
+        int wideCh = protocol::rollCallChannel("KC2G", round, 20);
+        int narrowCh = protocol::rollCallChannel("KC2G", round, 4);
+
+        CHECK(b.hand.has_value() && b.hand->wide);
+        if (wideCh >= 4)
+        {
+            retried = true;
+            // Two HAND SEND lines went out: the refused wide channel, then the
+            // 500 Hz retry.
+            size_t sends = 0;
+            for (const std::string& l : b.lines)
+                if (l.rfind("HAND SEND ", 0) == 0) sends++;
+            CHECK_EQ(sends, (size_t)2);
+            if (b.hand)
+            {
+                CHECK_EQ(b.hand->channel, narrowCh);
+                std::optional<protocol::HandCheckIn> unpacked = protocol::unpackHand(b.hand->payload);
+                CHECK(unpacked.has_value() && unpacked->narrow);
+            }
+            const Message* theirs = theirRow(b);
+            CHECK(theirs != nullptr && theirs->answer == Message::Answer::Waiting && theirs->answerChannel == narrowCh);
+        }
+        raiseHands(all);
+        settle(all, 2);
+        row = rollRow(a);
+        CHECK(row != nullptr && row->roll == Message::Roll::Done && hasHand(row, "KC2G"));
+    }
+    CHECK(retried);
+
+    // If the host refuses HAND SEND unconditionally, retry at most once and
+    // settle as Refused.
+    b.refuseHands = true;
+    b.lines.clear();
+    b.notes.clear();
+    CHECK(a.chat.checkIn("", now));
+    settle(all);
+    size_t sends = 0;
+    for (const std::string& l : b.lines)
+        if (l.rfind("HAND SEND ", 0) == 0) sends++;
+    CHECK(sends >= 1 && sends <= 2);
+    CHECK(!b.hand.has_value());
+    const Message* refused = theirRow(b);
+    CHECK(refused != nullptr && refused->answer == Message::Answer::Refused);
+    CHECK(!b.notes.empty() && b.notes.back().find("wouldn't send our Hand") != std::string::npos);
+    raiseHands(all);
+    settle(all, 2);
+}
+
 int main()
 {
     testStandardCalls();
@@ -1631,5 +1780,7 @@ int main()
     testRollByCall();
     testNoCallsNoRoll();
     testSecondRoundByCall();
+    testRollByCallWithKissBw500();
+    testRollByCallRetriesExternalBw500();
     return ragtime_test::finish();
 }

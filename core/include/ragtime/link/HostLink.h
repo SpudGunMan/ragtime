@@ -367,11 +367,12 @@ public:
     // Hands (Data2G PR #146, docs/DATA2G.md "Hands")
     //---------------------------------------------------------------------
 
-    // The channels a Hand may use here: those inside our BW (BW500 with
-    // the narrow setting, else BW2300), so 8 or 40. The host's --kiss-bw
-    // doesn't narrow them.
+    // The channels a Hand may use here: those inside the narrower of our BW
+    // (BW500 with the narrow setting, else BW2300) and the widest mode MODES
+    // offers (so a host started with --kiss-bw 500 keeps Hands inside 500 Hz
+    // even with the narrow setting off): 8, 20 or 40.
     int handChannels() const;
-    // The same for WIDE Hands (Data2G PR #521): 4 or 20.
+    // The same for WIDE Hands (Data2G PR #521): 4, 10 or 20.
     int wideHandChannels() const;
     // The host's version, as it answered VERSION (asked as the link comes
     // up): "Data2G 1.0.0-beta4". Empty until it has, or from a host that
@@ -566,6 +567,7 @@ private:
     void plainHeard(const KissFrame& frame, uint64_t nowMs);
     uint64_t notSentMs(const Burst& burst) const;
     void askSn(uint64_t nowMs);
+    int handWidthHz() const;
     Burst* current();
     void emit(Event event) { events_.push_back(std::move(event)); }
 

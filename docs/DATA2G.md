@@ -413,9 +413,13 @@ design is in Data2G's `docs/hand-burst.md`, the commands in `docs/arq.md`
   (`link::handChannelHz`). Only the channels inside the host's width
   are taken, set by the client's `BW` alone (`--kiss-bw` is for KISS
   clients and doesn't apply, since 0f277ab): 8 at 500 Hz, 20 at 1200,
-  40 at 2400 (`link::handChannelsWithin`, and `HostLink::handChannels`:
-  8 with the narrow setting's BW500, else 40). `BW` is the host's, not
-  the client's: another command client sending one changes it. A CRC-16 seeded with an 8-bit tag and the channel
+  40 at 2400 (`link::handChannelsWithin`). `HostLink::handChannels` takes
+  the narrower of our `BW` (8 with the narrow setting's BW500, else 40)
+  and the widest mode `MODES` offers (so a host started with `--kiss-bw
+  500` stays inside 500 Hz even with the narrow setting off). `BW` is
+  the host's, not the client's: another command client sending one
+  changes it (if that leaves `HAND SEND` refused outside 500 Hz,
+  `BroadcastChat` retries once inside 500 Hz). A CRC-16 seeded with an 8-bit tag and the channel
   rides under the polar code, so a Hand can't answer another net's call
   or land a channel over. Data2G measures 90% decoded at -19.2 dB in
   noise and -13.8 to -16.3 dB on fading paths.
@@ -588,7 +592,8 @@ fading: 8 tones 12.5 Hz apart, twice the other's spacing, the same
 tags and timing. A channel is 100 Hz wide on a 120 Hz pitch, numbered
 from the centre out (0 at 1440 Hz, 1 at 1560, 2 at 1320): 20 of them, 4
 within 500 Hz and 10 within 1200 (`link::wideHandChannelsWithin`,
-`HostLink::wideHandChannels`: 4 with the narrow setting, else 20).
+`HostLink::wideHandChannels`: 4 with the narrow setting or a 500 Hz
+`MODES` cap, 10 with 1200 Hz, else 20).
 Data2G measures it about 0.8 dB worse on noise alone, as good or better
 on ordinary fading, about -15 dB at 10 Hz Doppler spread and -7.7 dB at
 30 Hz, where the other never decodes.

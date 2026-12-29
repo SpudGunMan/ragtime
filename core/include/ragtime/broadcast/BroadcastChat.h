@@ -651,7 +651,7 @@ private:
     bool callRoll(const std::string& mode, uint32_t time, uint64_t nowMs);
     // Our roll call m, refused by the host: it didn't go.
     void rollRefused(Message& m);
-    void onHandEvent(const link::HostLink::Event& event);
+    void onHandEvent(const link::HostLink::Event& event, uint64_t nowMs);
     Message* activeRoll();
     // Our Hand for handTo_'s roll call is settled: its row says how.
     void handSettled(Message::Answer answer, const std::string& why = std::string());
@@ -752,6 +752,19 @@ private:
     std::set<std::pair<std::string, uint16_t>> answered_;   // (net control, round) we answered
     std::string handTo_;                            // net control our Hand waiting to go answers
     uint64_t handRow_ = 0;                          // the row of that station's roll call
+    // One-shot 500 Hz retry if data2g-host refuses a wider HAND SEND channel
+    // (another command client narrowed BW to BW500).
+    struct HandRetry
+    {
+        int ref = 0;
+        int tag = 0;
+        double delayS = ROLL_CALL_DELAY_S;
+        uint16_t round = 0;
+        int channels = 0;
+        bool wide = false;
+        double snr = 0.0;
+    };
+    std::optional<HandRetry> handRetry_;
     std::vector<Message::Hand> checkIns_;
     std::vector<std::string> handNotes_;
     std::set<std::string> calls_;                   // every call heard on the group

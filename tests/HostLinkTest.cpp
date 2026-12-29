@@ -1061,7 +1061,31 @@ void testHands()
     HostLink link = opened(0);
     // BW2300: all 40 channels; BW500: 8.
     CHECK_EQ(link.handChannels(), 40);
+    CHECK_EQ(link.wideHandChannels(), 20);
     CHECK_EQ(opened(0, true).handChannels(), 8);
+    CHECK_EQ(opened(0, true).wideHandChannels(), 4);
+    // A host started with --kiss-bw 500 lists only 500 Hz modes in MODES
+    // even when narrow is off: Hands stay inside 500 Hz (8 / 4 channels).
+    {
+        HostLink kiss500({"ag7ew", true, false});
+        kiss500.commandUp(0);
+        kiss500.takeCommandOutput();
+        say(kiss500, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rMODE fsk16r25-r1/3 500 38 9 4.98 89.22\rOK\r", 10);
+        CHECK_EQ(kiss500.handChannels(), 8);
+        CHECK_EQ(kiss500.wideHandChannels(), 4);
+        CHECK(!kiss500.handSend(1, 1, 3.0, 8, 1, 20));
+        CHECK(!kiss500.handSend(1, 1, 3.0, 4, 1, 20, true));
+        CHECK(kiss500.handSend(1, 1, 3.0, 3, 1, 20, true));
+    }
+    // A 1200 Hz MODES cap gives the 1200 Hz tier (20 / 10 channels).
+    {
+        HostLink kiss1200({"ag7ew", true, false});
+        kiss1200.commandUp(0);
+        kiss1200.takeCommandOutput();
+        say(kiss1200, "OK\rOK\rWRONG\rWRONG\rOK\rOK\rBCAST PORT 2\rMODE qpsk-r1/3 1200 76 64 1.78 74.36\rOK\r", 10);
+        CHECK_EQ(kiss1200.handChannels(), 20);
+        CHECK_EQ(kiss1200.wideHandChannels(), 10);
+    }
 
     // A REF line on the command port, and a REF frame on the KISS port
     // ahead of its burst's frames: those frames carry it. Either shows
