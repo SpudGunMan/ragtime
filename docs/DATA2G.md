@@ -178,6 +178,15 @@ for session acknowledgements. Since PR #186 `MODES` carries the S/N
 thresholds of `data2g/codes_data/mode_thresholds.json` (GEARBOX.md);
 the gearshift's gears come from them.
 
+Data2G's branch for 1.1 (read at 5ebee1be, 2026-12-29, not released)
+adds twelve single-carrier modes, `sc24-<points>-r<rate>`, 2400 Hz wide.
+The points are the constellation's: 4 is QPSK, 8 is 8-PSK, then 16-, 32-
+and 64-QAM. Their `MODE` and `THRESHOLD` lines are like the others', and
+`BCAST MODE` takes them. `MODES` lists them whether or not the host's
+"Single-carrier modes" setting is on. Sessions use them only when both
+stations have it on, but a broadcast in one isn't heard by a station
+with it off, or by Data2G 1.0.
+
 ## A broadcast burst
 
 - One queue for every port. The next burst takes the first queued

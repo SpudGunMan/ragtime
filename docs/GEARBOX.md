@@ -19,8 +19,10 @@ Submode Map:
 
 - Speed across (bits per second, log scale from 20 to 10k), the S/N each
   mode needs down the side (harder further down), one dot per mode,
-  coloured by modulation: FSK `#0f766e`, QPSK `#1f5fbf`, 16-QAM `#7c3aed`,
-  64-QAM `#b8326b`, 256-QAM `#9a3412`, polar `#a16207`. Hovering a dot
+  coloured by modulation: FSK `#0f766e`, QPSK `#1f5fbf`, 8-PSK `#0ea5e9`,
+  16-QAM `#7c3aed`, 32-QAM `#c026d3`, 64-QAM `#b8326b`, 256-QAM
+  `#9a3412`, polar `#a16207`. The legend names those the host's modes
+  use. Hovering a dot
   shows its short name and Data2G name, width, modulation, speed and
   threshold.
 - **Width** chips, narrowest to widest: 200 Hz, 500 Hz, 1.2 kHz, 2.4 kHz

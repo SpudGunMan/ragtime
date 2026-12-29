@@ -84,6 +84,9 @@ void testCommandLines()
     CHECK(parseCommandLine("WRONG").type == Type::Wrong);
     CHECK(parseCommandLine("DISCONNECTED").type == Type::Disconnected);
     CHECK(parseCommandLine("connected k1abc w1aw").text == "K1ABC");
+    e = parseCommandLine("MODE sc24-4-r1/12 2400 58 10 2.04 15.93");
+    CHECK(e.type == Type::ModeLine && e.modeInfo.name == "sc24-4-r1/12" && e.modeInfo.bandwidthHz == 2400 &&
+          e.modeInfo.bytesPerCodeword == 58 && e.modeInfo.maxCodewords == 10);
     // A MODE line that doesn't parse is not a mode.
     CHECK(parseCommandLine("MODE qpsk-r1/3 wide 76 64 1.78 74.36").type == Type::Other);
     CHECK(parseCommandLine("BUFFER lots").type == Type::Other);
