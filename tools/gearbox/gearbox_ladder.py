@@ -13,9 +13,11 @@ For each width cap and path, the best modes are those no other mode beats
 on both speed and S/N. Gear 1 is the most robust of them, and each next
 gear is the most robust best mode at least RATIO times faster than the gear
 below, so every shift roughly doubles the speed. ack- modes carry the
-host's own ARQ control and are never gears.
+host's own ARQ control and are never gears, nor are the single-carrier modes
+(sc24-...), which Data2G 1.0 can't hear.
 """
 import json
+import re
 import sys
 
 RATIO = 1.8
@@ -51,7 +53,7 @@ def gears(modes, path, width, ratio=RATIO):
 
 def main():
     modes = json.load(open(sys.argv[1]))
-    modes = {n: m for n, m in modes.items() if "ack-" not in n}
+    modes = {n: m for n, m in modes.items() if "ack-" not in n and not re.match(r"sc\d+-\d+-", n)}
     markdown = "--markdown" in sys.argv
     for path, label in PATHS:
         for width in WIDTHS:

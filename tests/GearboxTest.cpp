@@ -394,6 +394,53 @@ void testGearshift()
     CHECK_EQ(shift.current()->mode, std::string("p-fsk-2"));
 }
 
+void testSingleCarrier()
+{
+    CHECK(isSingleCarrierMode("sc24-4-r1/12"));
+    CHECK(isSingleCarrierMode("sc28-16-r2/3"));
+    CHECK(!isSingleCarrierMode("w48-16qam-r1/2"));
+    CHECK(!isSingleCarrierMode("something-new"));
+
+    // Better than every other mode, and still no gear: the ladders and
+    // Auto's picks are as without them.
+    std::vector<HostMode> modes = placeholderModes();
+    modes.push_back({"sc24-4-r1/3", 2400, 300, {-12.5, -4.0, -8.0, -9.0}});
+    modes.push_back({"sc24-64-r5/6", 2400, 900, {4.0, 5.0, 4.0, 3.0}});
+    Gearshift plain, shift;
+    plain.setHostModes(placeholderModes());
+    shift.setHostModes(modes);
+    for (Path path : ALL_PATHS)
+    {
+        plain.setPath(path);
+        shift.setPath(path);
+        CHECK_EQ(names(shift.ladder()), names(plain.ladder()));
+        shift.setPathSnr(30.0, 3, "W1AW");
+        plain.setPathSnr(30.0, 3, "W1AW");
+        CHECK_EQ(shift.suggestion()->mode, plain.suggestion()->mode);
+    }
+    shift.setPath(Path::Calm);
+    shift.setPathSnr(std::nullopt);
+    CHECK(shift.usable().find("sc24-4-r1/3") != nullptr);  // drawn all the same
+
+    // The operator can pick one.
+    CHECK(shift.selectMode("sc24-4-r1/3"));
+    CHECK_EQ(shift.current()->mode, std::string("sc24-4-r1/3"));
+    CHECK_EQ(shift.current()->number, 0);
+    // Auto doesn't keep it, with no S/N yet or with one, and turning Auto
+    // off brings it back.
+    shift.setAuto(true);
+    CHECK_EQ(shift.current()->mode, std::string("p-qpsk-2"));
+    shift.setPathSnr(30.0, 3, "W1AW");
+    CHECK_EQ(shift.current()->mode, std::string("p-64qam"));
+    shift.setAuto(false);
+    CHECK_EQ(shift.current()->mode, std::string("sc24-4-r1/3"));
+    // Any other mode off the ladder stays under Auto until an S/N comes.
+    shift.setPathSnr(std::nullopt);
+    CHECK(shift.selectMode("polar-p1"));
+    shift.setAuto(true);
+    CHECK_EQ(shift.current()->mode, std::string("polar-p1"));
+}
+
 } // namespace
 
 void testDial()
@@ -425,5 +472,6 @@ int main()
     testFormatting();
     testNames();
     testGearshift();
+    testSingleCarrier();
     return ragtime_test::finish();
 }

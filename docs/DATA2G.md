@@ -185,7 +185,8 @@ and 64-QAM. Their `MODE` and `THRESHOLD` lines are like the others', and
 `BCAST MODE` takes them. `MODES` lists them whether or not the host's
 "Single-carrier modes" setting is on. Sessions use them only when both
 stations have it on, but a broadcast in one isn't heard by a station
-with it off, or by Data2G 1.0.
+with it off, or by Data2G 1.0, so Ragtime sends one only when the
+operator picks that mode (GEARBOX.md).
 
 ## A broadcast burst
 

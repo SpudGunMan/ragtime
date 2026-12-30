@@ -43,7 +43,7 @@ std::vector<const Submode*> bestModes(const SubmodeTable& table, Path path, int 
     std::vector<const Submode*> usable;
     for (const Submode& mode : table.modes())
     {
-        if (mode.hasFacts() && mode.widthHz <= capHz && mode.thresholdOn(path))
+        if (mode.hasFacts() && mode.widthHz <= capHz && mode.thresholdOn(path) && !isSingleCarrierMode(mode.name))
             usable.push_back(&mode);
     }
     std::sort(usable.begin(), usable.end(), [path](const Submode* a, const Submode* b) {
@@ -367,6 +367,10 @@ std::optional<Gear> Gearshift::current() const
     {
         if (std::optional<Gear> pick = suggestion())
             return pick;
+        // Auto never sends in a single-carrier mode, even one picked by
+        // hand before it was turned on.
+        if (offLadder_ && isSingleCarrierMode(offLadder_->mode) && !ladder_.empty())
+            return ladder_[static_cast<std::size_t>(fallback_)];
     }
     return chosen();
 }
@@ -401,6 +405,12 @@ void Gearshift::rebuild()
             && mode->thresholdOn(path_))
         {
             offLadder_ = makeGear(*mode, path_, 0, names_);
+            fallback_ = 0;
+            for (std::size_t i = 0; i < ladder_.size(); i++)
+            {
+                if (ladder_[i].bitsPerSecond <= mode->bitsPerSecond)
+                    fallback_ = static_cast<int>(i);
+            }
             return;
         }
     }

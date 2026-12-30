@@ -132,6 +132,11 @@ bool isArqControlMode(const std::string& name)
     return name.find("ack-") != std::string::npos;
 }
 
+bool isSingleCarrierMode(const std::string& name)
+{
+    return singleCarrierPoints(name) > 0;
+}
+
 double payloadBitsPerSecond(int bytesPerCodeword, int maxCodewords, double secondsAtOne,
                             double secondsAtMax)
 {
