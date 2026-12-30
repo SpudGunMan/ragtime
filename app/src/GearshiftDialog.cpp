@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -63,9 +64,10 @@ constexpr double KNOB_RADIUS = 9.5;       // half a gear knob's height
 constexpr double KNOB_HALF_WIDTH = 19.0;  // wide enough for a short name, "E2C"
 constexpr double S_AXIS_WIDTH = 64.0;     // the S-meter axis, right of the plot
 
-// The modulations in the map's legend, in order.
-const std::array<Modulation, 6> LEGEND_KINDS = {Modulation::Fsk,   Modulation::Qpsk,   Modulation::Qam16,
-                                               Modulation::Qam64, Modulation::Qam256, Modulation::Polar};
+// The modulations in the map's legend, in order: those the host has.
+const std::array<Modulation, 9> LEGEND_KINDS = {Modulation::Fsk,   Modulation::Qpsk,  Modulation::Psk8,
+                                               Modulation::Qam16, Modulation::Qam32, Modulation::Qam64,
+                                               Modulation::Qam256, Modulation::Polar, Modulation::Other};
 
 // The gear list's columns: their headings, the widths they were drawn at,
 // and their widest usual text. A column is as wide as its text needs at
@@ -215,35 +217,40 @@ private:
         double across;      // "bit/s" this far under the plot
     };
 
-    // The legend over the plot: a dot and words for each modulation, then
-    // the hollow dot for modes wider than the width, left to right from the
-    // plot's left edge, onto another row where the next would run past the
-    // panel's (bigger text, narrower map).
+    // The legend over the plot: a dot and words for each modulation the
+    // host's modes use, then the hollow dot for modes wider than the width,
+    // left to right from the plot's left edge, onto another row where the
+    // next would run past the panel's (bigger text, narrower map).
     struct LegendItem
     {
         wxString label;
+        std::optional<Modulation> kind;  // none for the hollow dot
         double x, y;
     };
 
     std::vector<LegendItem> legendItems(double left) const
     {
         const wxFont small = GetFont().Smaller();
-        std::vector<wxString> labels;
-        for (Modulation kind : LEGEND_KINDS)
-            labels.push_back(wxGetTranslation(modulationLabel(kind)));
-        labels.push_back(wxString::Format(_("wider than %s"), widthLabel(shift_.effectiveWidth())));
         std::vector<LegendItem> items;
+        const std::vector<Submode>& modes = shift_.usable().modes();
+        for (Modulation kind : LEGEND_KINDS)
+        {
+            if (std::any_of(modes.begin(), modes.end(), [kind](const Submode& m) { return m.modulation == kind; }))
+                items.push_back({wxGetTranslation(modulationLabel(kind)), kind, 0.0, 0.0});
+        }
+        items.push_back({wxString::Format(_("wider than %s"), widthLabel(shift_.effectiveWidth())), std::nullopt, 0.0, 0.0});
         double x = left, y = 10;
-        for (const wxString& label : labels)
+        for (LegendItem& item : items)
         {
             int w = 0, h = 0;
-            GetTextExtent(label, &w, &h, nullptr, nullptr, &small);
+            GetTextExtent(item.label, &w, &h, nullptr, nullptr, &small);
             if (x > left && x + 13 + w > GetClientSize().x - 4)
             {
                 x = left;
                 y += std::max(13, h) + 4;
             }
-            items.push_back({label, x, y});
+            item.x = x;
+            item.y = y;
             x += 13 + w + 14;
         }
         return items;
@@ -538,14 +545,12 @@ private:
         // The legend.
         {
             gc->SetFont(small, ink);
-            const std::vector<LegendItem> legend = legendItems(p.left);
-            for (std::size_t i = 0; i < legend.size(); i++)
+            for (const LegendItem& item : legendItems(p.left))
             {
-                const LegendItem& item = legend[i];
-                if (i < LEGEND_KINDS.size())
+                if (item.kind)
                 {
                     gc->SetPen(*wxTRANSPARENT_PEN);
-                    gc->SetBrush(wxBrush(fromRgb(modulationColour(LEGEND_KINDS[i]))));
+                    gc->SetBrush(wxBrush(fromRgb(modulationColour(*item.kind))));
                 }
                 else
                 {

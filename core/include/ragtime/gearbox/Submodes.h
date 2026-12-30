@@ -41,19 +41,24 @@ enum class Modulation
 {
     Fsk,
     Qpsk,
+    Psk8,
     Qam16,
+    Qam32,
     Qam64,
     Qam256,
     Polar,
     Other,
 };
 
-// From the mode's name: fsk16r25-r1/3, n10-64l-r3/4, polar-k96-f4.
+// From the mode's name: fsk16r25-r1/3, n10-64l-r3/4, polar-k96-f4. The
+// single-carrier modes give the constellation's points, sc24-16-r3/4.
 Modulation modulationOf(const std::string& modeName);
-// "FSK", "QPSK", "16-QAM", "64-QAM", "256-QAM", "Polar", "Other".
+// "FSK", "QPSK", "8-PSK", "16-QAM", "32-QAM", "64-QAM", "256-QAM", "Polar",
+// "Other".
 const char* modulationLabel(Modulation modulation);
-// The map's dot colour, 0xRRGGBB: FSK #0f766e, QPSK #1f5fbf, 16-QAM #7c3aed,
-// 64-QAM #b8326b, 256-QAM #9a3412, polar #a16207.
+// The map's dot colour, 0xRRGGBB: FSK #0f766e, QPSK #1f5fbf, 8-PSK #0ea5e9,
+// 16-QAM #7c3aed, 32-QAM #c026d3, 64-QAM #b8326b, 256-QAM #9a3412, polar
+// #a16207.
 std::uint32_t modulationColour(Modulation modulation);
 
 struct Submode

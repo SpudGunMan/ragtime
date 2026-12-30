@@ -114,6 +114,20 @@ void testTable()
     CHECK(modulationOf("w48-16qam-r1/2") == Modulation::Qam16);
     CHECK(modulationOf("n4-qpsk-r1/3") == Modulation::Qpsk);
     CHECK(modulationOf("something-new") == Modulation::Other);
+    // The single-carrier modes name the constellation's points.
+    CHECK(modulationOf("sc24-4-r1/12") == Modulation::Qpsk);
+    CHECK(modulationOf("sc24-4-r1/4") == Modulation::Qpsk);
+    CHECK(modulationOf("sc24-8-r2/3") == Modulation::Psk8);
+    CHECK(modulationOf("sc24-16-r3/4") == Modulation::Qam16);
+    CHECK(modulationOf("sc24-32-r3/4") == Modulation::Qam32);
+    CHECK(modulationOf("sc24-64-r5/6") == Modulation::Qam64);
+    CHECK(modulationOf("sc28-16-r2/3") == Modulation::Qam16);
+    CHECK(modulationOf("sc24-5-r1/2") == Modulation::Other);
+    CHECK(modulationOf("sc24") == Modulation::Other);
+    CHECK(modulationOf("sc24-16") == Modulation::Other);
+    CHECK(modulationOf("scx-16-r1/2") == Modulation::Other);
+    CHECK_EQ(std::string(modulationLabel(Modulation::Psk8)), std::string("8-PSK"));
+    CHECK_EQ(std::string(modulationLabel(Modulation::Qam32)), std::string("32-QAM"));
     CHECK_EQ(modulationColour(Modulation::Polar), 0xa16207u);
 }
 
