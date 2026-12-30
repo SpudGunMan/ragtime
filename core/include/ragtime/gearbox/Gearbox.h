@@ -72,7 +72,7 @@ std::map<std::string, std::string> shortNames(const SubmodeTable& table);
 
 // The best modes no wider than capHz on a path: those no other mode beats on
 // both speed and S/N, most robust first. Modes with no threshold on the path
-// are left out.
+// and the single-carrier modes (isSingleCarrierMode) are left out.
 std::vector<const Submode*> bestModes(const SubmodeTable& table, Path path, int capHz);
 
 // The gears: gear 1 is the most robust best mode, and each next gear the
@@ -168,7 +168,8 @@ public:
     Path path() const { return path_; }
 
     // With Auto on and a path S/N known, the gear in effect is Auto's pick;
-    // with no S/N reports yet, it stays the chosen gear.
+    // with no S/N reports yet, it stays the chosen gear, or for a
+    // single-carrier mode the fastest gear no faster than it.
     void setAuto(bool on) { auto_ = on; }
     bool isAuto() const { return auto_; }
 
@@ -218,6 +219,7 @@ private:
     std::vector<Gear> ladder_;
     int chosen_ = 0;  // index into ladder_
     std::string chosenMode_;
+    int fallback_ = 0;  // the gear Auto takes for a single-carrier offLadder_
     std::optional<Gear> offLadder_;  // chosenMode_, when it is off the ladder
 };
 

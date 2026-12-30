@@ -93,6 +93,12 @@ double payloadBitsPerSecond(int bytesPerCodeword, int maxCodewords, double secon
 // control, never data, so they are never gears (Jeff, 2026-10-22).
 bool isArqControlMode(const std::string& name);
 
+// Data2G 1.1's single-carrier modes, sc24-16-r3/4 and its like. A station
+// on Data2G 1.0, or with those modes off in its host, can't hear a
+// broadcast in one, so they are never gears and Ragtime never picks one by
+// itself; the operator still can (Jeff, 2026-12-30).
+bool isSingleCarrierMode(const std::string& name);
+
 class SubmodeTable
 {
 public:

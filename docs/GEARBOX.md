@@ -94,6 +94,11 @@ Submode Map:
   while the mode is drawn within the width (meanwhile the gear falls back
   as for a width change). Picking a gear clears it.
 - Leave out the `ack-` modes: they carry the host's own ARQ control.
+- The single-carrier modes (`sc24-*`, Data2G 1.1) are drawn on the map
+  but are never gears, so neither Auto nor a repair picks one (Jeff,
+  2026-12-30): a station on Data2G 1.0, or with them turned off, can't
+  hear a broadcast in one. **Any mode**, a click on the dot or another
+  station's gear still picks one by hand.
 
 The Gear button by Send is the one way in (Jeff, 2026-10-23), last in
 the row after Send and the file button, as on the Session tab: a
@@ -124,7 +129,8 @@ mode (Ion HF, Mercury), heard lines show no gear.
 For each width cap and path:
 
 1. Keep the modes no wider than the cap that have a threshold on this
-   path (a missing threshold means the mode never reached 90% copy).
+   path (a missing threshold means the mode never reached 90% copy), but
+   for the single-carrier modes.
 2. The best modes are those no other mode beats on both speed and S/N:
    sort by threshold, and keep each mode faster than every one before it.
    That leaves 2 to 26 modes, too many to shift through.
