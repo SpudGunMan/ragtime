@@ -286,6 +286,13 @@ std::string lowerFirst(std::string text)
     return text;
 }
 
+// The picture window's title.
+wxString pictureTitle(bool ours, const std::string& from, const std::string& name)
+{
+    return ours ? wxString::Format(_("Your picture: %s"), utf8(name))
+                : wxString::Format(_("Picture from %s: %s"), utf8(from), utf8(name));
+}
+
 } // namespace
 
 MainFrame::MainFrame()
@@ -1098,6 +1105,9 @@ void MainFrame::buildLayout()
     filesPage_->onRowMenu([this](const files::FileRow& row, wxMenu& menu) {
         if (row.via == files::Via::Session) sessionFileMenu(row, menu);
         else broadcastFileMenu(row, menu);
+    });
+    filesPage_->onViewPicture([this](const files::FinishedFile& f) {
+        viewPictureFile(f.path, pictureTitle(f.outgoing, f.peer, f.name));
     });
     filesPage_->onFinishedMenu([this](const files::FinishedFile& file, wxMenu& menu) { finishedFileMenu(file, menu); });
     startSends();
@@ -2825,14 +2835,11 @@ void MainFrame::fileAction(const std::string& action, uint64_t id)
     else if (action == "up" || action == "down")
         sessionFiles_.reorder(id, action == "up" ? -1 : 1);
     else if (action == "open")
-        openWithDesktop(t->path);
+        openSaved("s" + std::to_string(id), t->path, pictureTitle(t->outgoing, t->peer, t->name), t->name);
     else if (action == "folder")
         openWithDesktop(std::string(wxFileName(utf8(t->path)).GetPath().utf8_str()));
     else if (action == "view")
-        viewPicture("s" + std::to_string(id),
-                    t->outgoing ? wxString::Format(_("Your picture: %s"), utf8(t->name))
-                                : wxString::Format(_("Picture from %s: %s"), utf8(t->peer), utf8(t->name)),
-                    t->name);
+        viewPicture("s" + std::to_string(id), pictureTitle(t->outgoing, t->peer, t->name), t->name);
     else if (action == "enough")
         sessionFiles_.enough(id);
     fileTraffic_.update(HostConnection::nowMs());
@@ -2955,11 +2962,10 @@ void MainFrame::finishedFileMenu(const files::FinishedFile& file, wxMenu& menu)
 {
     using Result = files::FinishedFile::Result;
     // A picture, saved or sent, opens in the picture window.
-    if (file.picture && !file.path.empty() && wxFileName::FileExists(utf8(file.path)))
+    if (isAirPicture(file.path))
     {
         std::string path = file.path;
-        wxString title = file.outgoing ? wxString::Format(_("Your picture: %s"), utf8(file.name))
-                                       : wxString::Format(_("Picture from %s: %s"), utf8(file.peer), utf8(file.name));
+        wxString title = pictureTitle(file.outgoing, file.peer, file.name);
         menu.Append(ID_FILE_VIEW_PICTURE, _("&View the picture"));
         menu.Bind(wxEVT_MENU, [=](wxCommandEvent&) { CallAfter([=]() { viewPictureFile(path, title); }); },
                   ID_FILE_VIEW_PICTURE);
@@ -3696,14 +3702,11 @@ void MainFrame::broadcastFileAction(uint64_t id, const std::string& action)
     else if (action == "close")
         broadcastFiles_.closeRepairs(id);
     else if (action == "open" && !f.path.empty())
-        openWithDesktop(f.path);
+        openSaved("b" + std::to_string(id), f.path, pictureTitle(f.outgoing, f.from, f.name), f.name);
     else if (action == "folder" && !f.path.empty())
         openWithDesktop(std::string(wxFileName(utf8(f.path)).GetPath().utf8_str()));
     else if (action == "view")
-        viewPicture("b" + std::to_string(id),
-                    f.outgoing ? wxString::Format(_("Your picture: %s"), utf8(f.name))
-                               : wxString::Format(_("Picture from %s: %s"), utf8(f.from), utf8(f.name)),
-                    f.name);
+        viewPicture("b" + std::to_string(id), pictureTitle(f.outgoing, f.from, f.name), f.name);
     onBroadcastFiles();
     host_->flush();
     refreshFiles();
@@ -4333,6 +4336,14 @@ void MainFrame::viewPictureFile(const std::string& path, const wxString& title)
         return;
     }
     viewPicture(key, title, std::string(wxFileName(utf8(path)).GetFullName().utf8_str()));
+}
+
+void MainFrame::openSaved(const std::string& key, const std::string& path, const wxString& title,
+                          const std::string& name)
+{
+    if (pictures_.find(key) != nullptr) viewPicture(key, title, name);
+    else if (isAirPicture(path)) viewPictureFile(path, title);
+    else openWithDesktop(path);
 }
 
 void MainFrame::showInFrame(const std::string& key)

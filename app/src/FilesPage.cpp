@@ -15,6 +15,7 @@
 
 #include "Html.h"
 #include "Language.h"
+#include "Pictures.h"
 
 using namespace ragtime::files;
 
@@ -214,6 +215,10 @@ FilesPage::FilesPage(wxWindow* parent, FileHistory& history) : wxPanel(parent), 
         // A voice message plays (or stops) rather than open elsewhere.
         if (f->voice && onPlayVoice_ && !f->path.empty() && wxFileName::FileExists(utf8(f->path)))
             onPlayVoice_(*f);
+        // A picture opens in Ragtime's own window: the desktop may have no
+        // program that reads one.
+        else if (onViewPicture_ && isAirPicture(f->path))
+            onViewPicture_(*f);
         else
             openFinished(*f, false);
     });
@@ -365,8 +370,12 @@ void FilesPage::showFinishedMenu(wxDataViewEvent& e)
     if (onFinishedMenu_) onFinishedMenu_(f, menu);
     if (menu.GetMenuItemCount() > 0 && !menu.FindItemByPosition(menu.GetMenuItemCount() - 1)->IsSeparator())
         menu.AppendSeparator();
-    menu.Append(ID_OPEN, _("&Open"));
-    menu.Enable(ID_OPEN, there);
+    // A picture has View the picture instead (onFinishedMenu).
+    if (!isAirPicture(f.path))
+    {
+        menu.Append(ID_OPEN, _("&Open"));
+        menu.Enable(ID_OPEN, there);
+    }
     menu.Append(ID_OPEN_FOLDER, _("Open &folder"));
     menu.Enable(ID_OPEN_FOLDER, there);
     menu.AppendSeparator();

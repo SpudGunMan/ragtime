@@ -142,6 +142,20 @@ bool pictureSize(const uint8_t* bytes, size_t length, int& width, int& height)
     return true;
 }
 
+bool isAirPicture(const std::string& path)
+{
+    if (path.empty()) return false;
+    std::ifstream in(ragtime::files::pathFromUtf8(path), std::ios::binary);
+    std::vector<uint8_t> head(256);
+    in.read(reinterpret_cast<char*>(head.data()), (std::streamsize)head.size());
+    head.resize((size_t)std::max<std::streamsize>(in.gcount(), 0));
+    if (ragtime::picture::isCodestream(head.data(), head.size())) return ragtime::image::available();
+    // Cool-chic's header has no marker of its own, so only by its name too.
+    int width = 0, height = 0;
+    return wxString::FromUTF8(path).Lower().EndsWith(".rcc")
+           && pictureSize(head.data(), head.size(), width, height);
+}
+
 wxString pictureWildcard()
 {
     wxString kinds = "*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff;*.j2k;*.j2c;*.jpc;*.jp2";
