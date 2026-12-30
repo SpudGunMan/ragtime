@@ -26,7 +26,8 @@ class wxStaticText;
 // The page draws; the window owns the engines. It hands the page every
 // row in progress with setRows(), and fills each row's right-click menu
 // (onRowMenu: by the row's via, session files or broadcast files). The
-// page itself offers Open, Open folder and Remove from list on a finished
+// page itself offers Open (but for a picture, which onFinishedMenu has
+// View the picture for), Open folder and Remove from list on a finished
 // row, after anything onFinishedMenu adds.
 class FilesPage : public wxPanel
 {
@@ -65,6 +66,9 @@ public:
         onPlayVoice_ = std::move(play);
         isPlaying_ = std::move(playing);
     }
+    // Pictures as they go on the air (isAirPicture): a double click on a
+    // finished one shows it.
+    void onViewPicture(std::function<void(const ragtime::files::FinishedFile&)> fn) { onViewPicture_ = std::move(fn); }
     // The play and stop signs again, when what plays has changed.
     void showPlaying();
 
@@ -96,6 +100,7 @@ private:
     std::function<void()> onOpenFolder_;
     std::function<void(const ragtime::files::FinishedFile&)> onPlayVoice_;
     std::function<bool(const std::string&)> isPlaying_;
+    std::function<void(const ragtime::files::FinishedFile&)> onViewPicture_;
 };
 
 // Opens a file or a folder with the desktop's own program.

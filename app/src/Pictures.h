@@ -62,6 +62,12 @@ bool decodePicture(const uint8_t* bytes, size_t length, ragtime::picture::Image&
 // say.
 bool pictureSize(const uint8_t* bytes, size_t length, int& width, int& height);
 
+// Whether a file on disk is a picture as it goes on the air, JPEG 2000 or
+// Cool-chic (.rcc), by its first bytes. These open in Ragtime's own picture
+// window: few desktops have a program for either (Ubuntu's image viewer
+// reads no JPEG 2000: issue #324). False for a file that is gone.
+bool isAirPicture(const std::string& path);
+
 // The file dialog's wildcard for pictures Ragtime reads.
 wxString pictureWildcard();
 

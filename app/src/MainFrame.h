@@ -356,6 +356,10 @@ private:
                          const wxString& stopHref = wxString());
     void viewPicture(const std::string& key, const wxString& title, const std::string& name);
     void viewPictureFile(const std::string& path, const wxString& title);
+    // Open on a saved file: a picture in the picture window (from the shelf
+    // by its key, or from its file), anything else with the desktop's own
+    // program.
+    void openSaved(const std::string& key, const std::string& path, const wxString& title, const std::string& name);
     // A picture file read into the shelf under "p" + path, and a past
     // session line's picture from it ("" when it can't be read).
     bool shelvePictureFile(const std::string& path);

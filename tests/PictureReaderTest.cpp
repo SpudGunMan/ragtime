@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -66,6 +67,25 @@ int main(int argc, char** argv)
         CHECK(w > 0 && h > 0);
         int w2 = 0, h2 = 0;
         CHECK(!pictureSize(bytes.data(), 4, w2, h2));
+
+        // What opens in the picture window rather than with the desktop's
+        // program (issue #324): a codestream whatever its name, a Cool-chic
+        // stream by its name too, and nothing else.
+        CHECK(isAirPicture(tiny));
+        CHECK(!isAirPicture(""));
+        CHECK(!isAirPicture(std::string(RAGTIME_SOURCE_DIR) + "/tests/data/coolchic/no-such-file.rcc"));
+        CHECK(!isAirPicture(std::string(RAGTIME_SOURCE_DIR) + "/README.md"));
+        if (ragtime::image::available())
+        {
+            ragtime::image::Coded coded;
+            std::string error;
+            CHECK(ragtime::image::encode(ragtime::picture::Image::blank(64, 48, 3), 2000, coded, error));
+            const std::string path = (std::filesystem::temp_directory_path() / "ragtime-air-picture-test.bin").string();
+            std::ofstream(path, std::ios::binary)
+                .write(reinterpret_cast<const char*>(coded.bytes.data()), (std::streamsize)coded.bytes.size());
+            CHECK(isAirPicture(path));
+            std::filesystem::remove(path);
+        }
 
         // Read on the thread: the picture, and a file that isn't one.
         PictureReader reader;
