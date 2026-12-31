@@ -9,6 +9,7 @@ line a JSON object, appended and never rewritten.
 - {"home": "net" or "ragchew"}, {"hint": title}: where the board lives,
   and its title from an invitation.
 - {"sealed": true}: a batch on it came sealed, its Open entry unheard.
+- {"background": name}: the board's picture in the received folder.
 
 A board read back is worked out exactly as it was.
 
@@ -94,8 +95,8 @@ class Store:
         self._write(board, {"settled": [author, number], "time": int(time)})
 
     def note(self, board, **fields):
-        """home=, hint= or sealed=: what the board's file keeps beside its
-        batches."""
+        """home=, hint=, sealed= or background=: what the board's file keeps
+        beside its batches."""
         self._write(board, fields)
 
     def load_all(self):
@@ -117,6 +118,7 @@ class Store:
         board = None
         home = hint = None
         sealed = False
+        background = ""
         unsent = set()
         settled = []
         with open(path, encoding="utf-8") as f:
@@ -141,6 +143,9 @@ class Store:
                     if "sealed" in rec:
                         sealed = bool(rec["sealed"])
                         continue
+                    if "background" in rec:
+                        background = str(rec["background"])
+                        continue
                     data = base64.b64decode(rec["data"])
                     batch = coding.decode(data)
                 except (ValueError, KeyError, TypeError):
@@ -161,5 +166,6 @@ class Store:
         if hint:
             board.hint = str(hint)
         board.sealed_heard = sealed
+        board.background = background
         board.unsent = unsent
         return board

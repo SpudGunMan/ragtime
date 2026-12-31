@@ -39,6 +39,7 @@ class Board:
         self.hint = ""              # its title from an invitation, before its Open is heard
         self.unsent = set()         # (author, number): batches of ours that haven't gone yet
         self.sealed_heard = False   # a batch on it came sealed
+        self.background = ""        # a picture file in the received folder, its name
         self._batches = {}          # (author, batch) -> (time, Batch, its bytes)
         self._dirty = True
         self._state = None
