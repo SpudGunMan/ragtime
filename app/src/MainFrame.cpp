@@ -34,7 +34,6 @@
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/richmsgdlg.h>
-#include <wx/notifmsg.h>
 #include <wx/panel.h>
 #include <wx/persist/toplevel.h>
 #include <wx/settings.h>
@@ -60,6 +59,7 @@
 #include "GearshiftDialog.h"
 #include "GpsdClient.h"
 #include "HostConnection.h"
+#include "Notice.h"
 #include "PathsDialog.h"
 #include "PluginCards.h"
 #include "PluginHost.h"
@@ -1715,8 +1715,7 @@ void MainFrame::notifyHeard(size_t count, const std::string& from, const std::st
     else
         title = subst(trn("{0} message on D2G", "{0} messages on D2G", count), {n});
     std::string body = count == 1 || where.empty() ? text : from + colon() + text;
-    wxNotificationMessage notice(utf8(title), utf8(body), this);
-    notice.Show();
+    showNotice(this, utf8(title), utf8(body));
     RequestUserAttention(wxUSER_ATTENTION_INFO);
 }
 
@@ -2704,8 +2703,7 @@ void MainFrame::onFileEvents()
             if (!(tabs_->GetSelection() == TAB_SESSION && IsActive())) sessionUnread_++;
             if (!IsActive())
             {
-                wxNotificationMessage notice("Ragtime", utf8(what), this);
-                notice.Show();
+                showNotice(this, "Ragtime", utf8(what));
                 RequestUserAttention(wxUSER_ATTENTION_INFO);
             }
         }
@@ -6210,8 +6208,7 @@ void MainFrame::ringBells()
         std::string title = subst(qrv ? tr("{0} is QRV") : tr("{0} heard on D2G"), {ring.call});
         std::string body =
             qrv ? subst(ring.free ? tr("Free for a session now. {0}") : tr("Free for a session. {0}"), {where}) : where;
-        wxNotificationMessage notice(utf8(title), utf8(body), this);
-        notice.Show();
+        showNotice(this, utf8(title), utf8(body));
         note_ = subst(tr("Bell: {0} ({1})"), {title, where});
         if (qrv) stationList_->flash(ring.call, now);
 

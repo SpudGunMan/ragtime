@@ -1543,6 +1543,40 @@ void testEdits()
     CHECK(a.chat.edit(ids[0], "now gone", "", now) == BroadcastChat::EditResult::Busy);
 }
 
+// A line that comes after its sender's later ones is marked late, for the
+// window's note (issue #331); one that goes at the bottom isn't.
+void testLateMarked()
+{
+    End a("TEST1", "CN87"), b("TEST2", "FN31");
+    b.link.commandUp(now);
+    settle(a, b);
+    size_t rows = b.chat.messages().size();
+    const uint32_t t0 = (uint32_t)(now / 1000);
+    auto hear = [&](uint32_t seq, const std::string& words) {
+        protocol::Text text;
+        text.text = words;
+        protocol::Numbering numbering("W1AW", seq - 1);
+        std::vector<uint8_t> kiss =
+            link::kissEncode(GROUP_PORT, protocol::encodeFrame({numbering.record(text, t0 + seq)}));
+        b.link.kissBytes(kiss.data(), kiss.size(), now);
+        b.events();
+    };
+    hear(1, "one");
+    hear(3, "three");
+    now += 300000;
+    hear(2, "two");
+    hear(4, "four");
+    CHECK_EQ(b.chat.messages().size(), rows + 4);
+    if (b.chat.messages().size() != rows + 4) return;
+    const char* words[] = {"one", "two", "three", "four"};
+    for (size_t i = 0; i < 4; i++)
+    {
+        const Message& m = b.chat.messages()[rows + i];
+        CHECK_EQ(m.text, std::string(words[i]));
+        CHECK_EQ(m.late, i == 1);
+    }
+}
+
 // A line heard carries the gear it came in when the host names it (Data2G
 // PR #455's RXMODE frame ahead of its burst's frames), and none from an
 // older host.
@@ -1638,6 +1672,7 @@ int main()
     testAddressee();
     testNewerFormat();
     testHostTooOld();
+    testLateMarked();
     testHeardInAGear();
     testPhrasesTyped();
     testMessageBothWays();

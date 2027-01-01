@@ -209,6 +209,12 @@ on the microphone deck are where long translations show first. The terms:
   восстановление, пакет (burst), фрагмент, трансивер, шкала, Ухо,
   Недавние связи, плагины, С/Ш; it has three plural forms.
 
+**Notifications** go through `showNotice` (`app/src/Notice`), never
+wxNotificationMessage itself: on Windows that is a tray balloon Windows
+neither lists nor keeps, and wx's own toasts don't build with MinGW, so
+`app/src/WindowsToast` makes the WinRT calls. Wine has no toasts; the full
+CI run tests them on a real Windows.
+
 **Spelling** (`text::SpellCheck`, `app/src/SpellBackend`) uses the
 system's own checker, found at run time and never linked.
 

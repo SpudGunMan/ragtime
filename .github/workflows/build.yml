@@ -97,6 +97,21 @@ jobs:
         path: dist/*.zip
         if-no-files-found: error
 
+  windows-notifications:
+    # Wine has no Windows notifications, so their test runs on a real
+    # Windows too, built with the MinGW-w64 that comes with the runner.
+    name: Windows notifications (real Windows)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-2025
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build and test
+      shell: bash
+      run: |
+        g++ -std=c++17 -O2 -Wall -Wextra -static -Iapp/src -Itests tests/WindowsToastTest.cpp \
+          app/src/WindowsToast.cpp -o toast-test.exe -lole32 -luuid -ladvapi32
+        ./toast-test.exe --need
+
   appimage:
     name: Linux AppImage
     if: github.event_name == 'workflow_dispatch'

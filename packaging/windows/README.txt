@@ -6,7 +6,9 @@ the HF data modem by Andrew Rodland, KC2G. https://github.com/baitisj/ragtime
 
 This is a portable build: there is no installer. Unzip the folder anywhere
 and run ragtime.exe. To remove Ragtime, delete the folder, the settings
-under HKEY_CURRENT_USER\Software\Ragtime and the folder %APPDATA%\Ragtime.
+under HKEY_CURRENT_USER\Software\Ragtime and the folder %APPDATA%\Ragtime,
+and the key Ragtime's notifications are listed under,
+HKEY_CURRENT_USER\Software\Classes\AppUserModelId\AG7EW.Ragtime.
 
 You need data2g-host
 --------------------
@@ -39,6 +41,16 @@ Where things go
   Settings          HKEY_CURRENT_USER\Software\Ragtime
   Ragtime's files   %APPDATA%\Ragtime (the files log, the chat history)
   Received files    Documents\Ragtime received (Settings > Station)
+
+Notifications
+-------------
+
+On Windows 10 and later, a message heard while Ragtime is in the
+background comes as one of Windows' own notifications. Windows keeps it in
+the notification centre until you clear it. After the first one, Ragtime
+is listed in Windows' Settings > System > Notifications, where you can
+silence it or turn it off. Settings in Ragtime chooses whether every
+message on D2G makes one, or only those addressed to you.
 
 Pictures
 --------

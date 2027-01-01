@@ -81,6 +81,7 @@ void fillFileMenu(wxMenu& menu, const FileCard& card, int firstId, std::function
 // whether they match their seal. Seals aren't signed until Stage 2, so a
 // badge never claims an identity.
 class FindStrip;
+class LateStrip;
 
 class BroadcastPage : public wxPanel
 {
@@ -253,6 +254,10 @@ private:
     // The ham phrases on the line, highlighted as they are typed.
     void showPhrases();
     void showMenu(int row);
+    // Late lines since the last look go on the note under the list.
+    void noteLate();
+    // A late line picked and in view; false when it is gone.
+    bool showLate(uint64_t id);
     void showFileMenu(const ragtime::broadcast::Message& m);
     void showPingMenu(const ragtime::broadcast::Message& m);
     void showRollCallMenu(const ragtime::broadcast::Message& m);
@@ -264,6 +269,8 @@ private:
     const ragtime::broadcast::BroadcastChat& chat_;
     MessageList* list_ = nullptr;
     FindStrip* find_ = nullptr;
+    LateStrip* late_ = nullptr;
+    uint64_t lateSeen_ = 0;         // the newest line looked at for the note
     wxStaticText* paused_ = nullptr;
     wxStaticText* editStrip_ = nullptr;
     uint64_t editing_ = 0;          // the line of ours being fixed

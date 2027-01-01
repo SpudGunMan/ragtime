@@ -30,6 +30,7 @@ add_executable(ragtime WIN32
     src/Language.cpp
     src/MainFrame.cpp
     src/MainFrameControl.cpp
+    src/Notice.cpp
     src/MainFrameSends.cpp
     src/ControlSocket.cpp
     src/BroadcastPage.cpp
@@ -79,6 +80,7 @@ add_executable(ragtime WIN32
     src/Report.cpp
     src/SearchPage.cpp
     src/FindStrip.cpp
+    src/LateStrip.cpp
     src/SessionPage.cpp
     src/SettingsDialog.cpp
     src/SpellBackend.cpp
@@ -136,8 +138,10 @@ target_link_libraries(ragtime PRIVATE ragtime_core ragtime_rig ragtime_audio rag
 # The spell checker is the system's, found at run time (SpellBackend.cpp):
 # Enchant or Hunspell through dlopen, the Windows one through COM.
 if(WIN32)
+    # Notifications of Windows' own (Notice.cpp), found at run time too.
+    target_sources(ragtime PRIVATE src/WindowsToast.cpp)
     # The desktop seat's mDNS socket (SeatServer.cpp) is Winsock's own.
-    target_link_libraries(ragtime PRIVATE ole32 uuid ws2_32)
+    target_link_libraries(ragtime PRIVATE advapi32 ole32 uuid ws2_32)
 else()
     target_link_libraries(ragtime PRIVATE ${CMAKE_DL_LIBS})
 endif()
@@ -162,6 +166,17 @@ if(RAGTIME_TESTS AND NOT WIN32)
     ragtime_warnings(ragtime_spell_backend_test)
     add_test(NAME ragtime_spell_backend_test COMMAND ragtime_spell_backend_test)
     set_tests_properties(ragtime_spell_backend_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+endif()
+
+# Windows' own notifications: under Wine, which has none, only what they
+# are made of; CI runs it on a real Windows as well (--need).
+if(RAGTIME_TESTS AND WIN32)
+    add_executable(ragtime_windows_toast_test ${PROJECT_SOURCE_DIR}/tests/WindowsToastTest.cpp src/WindowsToast.cpp)
+    target_include_directories(ragtime_windows_toast_test PRIVATE src ${PROJECT_SOURCE_DIR}/tests)
+    target_link_libraries(ragtime_windows_toast_test PRIVATE advapi32 ole32 uuid)
+    ragtime_warnings(ragtime_windows_toast_test)
+    add_test(NAME ragtime_windows_toast_test COMMAND ragtime_windows_toast_test)
+    set_tests_properties(ragtime_windows_toast_test PROPERTIES TIMEOUT 60)
 endif()
 
 # The Globus toggle over the tab strip, on Windows (under Wine in CI), where

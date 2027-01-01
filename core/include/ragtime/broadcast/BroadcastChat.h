@@ -161,6 +161,8 @@ struct Message
     uint32_t time = 0;          // the record's, Unix seconds
     uint64_t atMs = 0;          // when we made or heard it
     State state = State::Heard;
+    bool late = false;          // heard after its sender's later lines (by repair, say), so it
+                                // went in above them. Not kept in the log
     uint64_t burst = 0;         // ours: HostLink's burst id
     std::string mode;           // the mode it went (or is going) out in, when known;
                                 // a heard row's, the mode it came in, from a host

@@ -1734,6 +1734,7 @@ void BroadcastChat::onRecord(const protocol::Record& record, uint64_t nowMs)
         m.state = State::Heard;
         m.mode = heardMode_;
         auto at = placeFor(m);
+        m.late = at != messages_.end();
         if (log_ != nullptr) log_->added(m, at != messages_.end() ? at->id : 0);
         Message& line = *messages_.insert(at, std::move(m));
         // Reactions that came before it.
