@@ -36,10 +36,10 @@ public:
     const std::vector<ragtime::picture::Send>& sends() const { return sends_; }
     const ragtime::picture::Send* find(const std::string& id) const;
 
-    // A new Send: its folder, the picture as it is to be coded (shrunk,
-    // its text painted in), queued, and the queue started. False, with
+    // A new Send: its folder, the picture as it is to be coded (cropped,
+    // shrunk, its layout painted on), queued, and the queue started. False, with
     // why, if it couldn't be kept.
-    // base is the picture shrunk with no text, kept for Edit... when the
+    // base is the same with nothing on it, kept for Edit... when the
     // picture picked is gone.
     bool add(ragtime::picture::Send& send, const wxImage& picture, const wxImage& base, std::string& error);
     // A Send changed: saved, and made again if remake (its picture given
@@ -63,7 +63,7 @@ public:
     // Its thumbnail (or the picture it will be made from), empty if none.
     wxImage thumb(const std::string& id) const;
     // The picture it is made from (picture.png), or empty; and that
-    // picture with no text on it (base.png), or empty.
+    // picture with nothing laid over it (base.png), or empty.
     wxImage picture(const std::string& id) const;
     wxImage base(const std::string& id) const;
 
@@ -124,11 +124,7 @@ private:
     static constexpr int WATCH_MS = 250;
 };
 
-// The picture's own text painted in a band along its bottom: white on a
-// dark veil, sized to the picture. Unchanged when text is empty.
-wxImage withSendText(const wxImage& picture, const wxString& text);
-
-// The picture with no text on it, in a Send's folder beside the others.
+// The picture with nothing laid over it, in a Send's folder beside the others.
 constexpr const char* SEND_BASE = "base.png";
 
 // How a Send goes in a gear with so many seconds allowed (0: as long as it

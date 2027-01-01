@@ -14,12 +14,8 @@
 #include <utility>
 #include <vector>
 
-#include <wx/bitmap.h>
-#include <wx/dcmemory.h>
 #include <wx/filefn.h>
 #include <wx/filename.h>
-#include <wx/font.h>
-#include <wx/graphics.h>
 #include <wx/log.h>
 #include <wx/utils.h>
 
@@ -544,50 +540,6 @@ bool SendMaker::writeThumb(const std::string& id, const picture::Image& decoded)
     }
     wxLogNull quiet;
     return image.SaveFile(utf8(store_.path(id, picture::SEND_THUMB)), wxBITMAP_TYPE_PNG);
-}
-
-wxImage withSendText(const wxImage& picture, const wxString& text)
-{
-    wxString line = text;
-    line.Trim(true).Trim(false);
-    if (!picture.IsOk() || line.empty()) return picture;
-    const int w = picture.GetWidth(), h = picture.GetHeight();
-    // Any transparency laid over white first, as the picture is coded.
-    wxBitmap bitmap(picture.HasAlpha() ? toWxImage(fromWxImage(picture)) : picture);
-    {
-        wxMemoryDC dc(bitmap);
-        std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-        if (gc)
-        {
-            gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
-            // Sized to the picture, so it reads the same at any size it is
-            // made: about a fourteenth of its height, never tiny.
-            double points = std::max(7.0, std::min(w, h) / 14.0);
-            wxFont font(wxFontInfo(1).Bold().Family(wxFONTFAMILY_SWISS));
-            font.SetFractionalPointSize(points * 72.0 / 96.0);
-            gc->SetFont(font, *wxWHITE);
-            double tw = 0, th = 0, descent = 0, leading = 0;
-            gc->GetTextExtent(line, &tw, &th, &descent, &leading);
-            // Too long for the width: smaller until it fits.
-            const double room = w * 0.92;
-            if (tw > room && tw > 0)
-            {
-                points *= room / tw;
-                font.SetFractionalPointSize(std::max(4.0, points * 72.0 / 96.0));
-                gc->SetFont(font, *wxWHITE);
-                gc->GetTextExtent(line, &tw, &th, &descent, &leading);
-            }
-            const double pad = std::max(2.0, th * 0.25);
-            const double band = th + 2 * pad;
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->SetBrush(wxBrush(wxColour(0, 0, 0, 150)));
-            gc->DrawRectangle(0, h - band, w, band);
-            gc->DrawText(line, (w - tw) / 2.0, h - band + pad);
-        }
-    }
-    wxImage out = bitmap.ConvertToImage();
-    if (out.HasAlpha()) out.ClearAlpha();
-    return out;
 }
 
 namespace

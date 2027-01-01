@@ -114,6 +114,7 @@ void store()
         CHECK_EQ(all[0].budget, (uint64_t)3912);
         CHECK_EQ(all[0].createdMs, a.createdMs);
         CHECK_EQ(all[0].source, a.source);
+        CHECK(all[0].layout.empty() && all[0].crop.whole());    // from before there were any
     }
 
     // Made, saved, read back.
@@ -123,11 +124,15 @@ void store()
     a.height = 360;
     a.madeMs = a.createdMs + 252000;
     a.makeSeconds = 252.5;
+    a.layout = overlay::builtInTemplates()[0];
+    a.crop = picture::Part{0.25, 0.0, 0.5, 1.0};
     CHECK(sends.save(a, error));
     Send back;
     CHECK(sends.load(a.id, back));
     CHECK(back.ready());
     CHECK_EQ(back.width, 480);
+    CHECK_EQ(overlay::write(back.layout), overlay::write(a.layout));
+    CHECK(back.crop == a.crop);
     CHECK_EQ(back.madeMs, a.madeMs);
     CHECK(back.makeSeconds > 252.0 && back.makeSeconds < 253.0);
     CHECK_EQ(sends.path(a.id, picture::SEND_THUMB),

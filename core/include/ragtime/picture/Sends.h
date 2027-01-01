@@ -7,8 +7,9 @@
 // folder of its own under the store's root:
 //
 //   send.json      what it is (Send, below), as the window last saved it
-//   picture.png    the picture as it is coded: shrunk, its text painted in
-//   base.png       the same with no text, for the window to paint anew
+//   picture.png    the picture as it is coded: cropped, shrunk, its layout
+//                  (text, boxes, smaller pictures) painted on
+//   base.png       the same with nothing on it, for the window to paint anew
 //   <file>         the coded stream, once made: what goes on the air
 //   thumb.png      a small copy of the coded picture, for the windows
 //
@@ -24,6 +25,9 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include "ragtime/overlay/Layout.h"
+#include "ragtime/picture/CropBox.h"
 
 namespace ragtime
 {
@@ -54,7 +58,11 @@ struct Send
     std::string mode;           // in this mode (data2g-host's name for it)
     std::string gear;           // and those words for it: "gear E2C"
     uint64_t budget = 0;        // so at most this many bytes
-    std::string text;           // painted on it, its fields filled in when made: "{mycall} · {grid}"
+    Part crop;                  // the part of the picture picked that it shows
+    overlay::Layout layout;     // painted on it, its fields filled in when made
+    // The words on it, on one line, for the search. In a Send from before
+    // there were layouts, a line painted along the bottom.
+    std::string text;
     std::string caption;        // sent with it, filled in as it goes: "{theircall} de {mycall}"
     std::string source;         // the picture picked, UTF-8 (shown, and read again by Edit)
     State state = State::Queued;

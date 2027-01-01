@@ -26,6 +26,7 @@
 #include "HostConnection.h"
 #include "Language.h"
 #include "PictureDialog.h"
+#include "Pictures.h"
 #include "RigControl.h"
 #include "SendEditor.h"
 #include "SendMaker.h"
@@ -109,6 +110,12 @@ SendEditorContext MainFrame::sendContext() const
     context.callsign = prefs_.callsign;
     context.locator = prefs_.locator;
     context.gears = pictureGears(true, "", HostConnection::nowMs());
+    context.templates = sendTemplatesDir();
+    // The newest picture saved from the air that is still there.
+    const std::deque<files::FinishedFile>& finished = history_.entries();
+    for (auto it = finished.rbegin(); it != finished.rend() && context.lastReceived.empty(); ++it)
+        if (!it->outgoing && it->picture && it->result == files::FinishedFile::Result::Saved && isAirPicture(it->path))
+            context.lastReceived = it->path;
     return context;
 }
 

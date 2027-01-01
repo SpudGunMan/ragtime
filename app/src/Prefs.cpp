@@ -613,6 +613,14 @@ std::string sendsDir()
     return std::string(dir.GetPath().utf8_str());
 }
 
+std::string sendTemplatesDir()
+{
+    if (!configPath.empty()) return configPath + ".send-templates";
+    wxFileName dir = wxFileName::DirName(wxString::FromUTF8(appDataDir()));
+    dir.AppendDir("send-templates");
+    return std::string(dir.GetPath().utf8_str());
+}
+
 std::string seatUploadsDir()
 {
     if (!configPath.empty()) return configPath + ".seat-uploads";

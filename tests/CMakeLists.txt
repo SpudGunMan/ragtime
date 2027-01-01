@@ -143,6 +143,8 @@ target_link_libraries(ragtime_picture_sends_test PRIVATE ragtime_image)
 target_compile_definitions(ragtime_picture_sends_test PRIVATE RAGTIME_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # The square and subject crops.
 ragtime_test(ragtime_picture_crop_test PictureCropTest.cpp)
+# Text, boxes and pictures laid over one, and the crop drawn by hand.
+ragtime_test(ragtime_overlay_test OverlayTest.cpp)
 # Voice messages: the .sot file, the pitch strip and airtime, on
 # tests/data/voice/.
 ragtime_test(ragtime_voice_test VoiceTest.cpp)

@@ -64,6 +64,10 @@ add_executable(ragtime WIN32
     src/PictureView.cpp
     src/Pictures.cpp
     src/SendEditor.cpp
+    src/ComposerView.cpp
+    src/CropDialog.cpp
+    src/ItemBar.cpp
+    src/OverlayLetters.cpp
     src/SendMaker.cpp
     src/SendsFrame.cpp
     src/ReactionChips.cpp
@@ -231,6 +235,10 @@ if(RAGTIME_TESTS AND NOT WIN32)
     ragtime_widget_test(ragtime_picture_reader_test ${PROJECT_SOURCE_DIR}/tests/PictureReaderTest.cpp src/Pictures.cpp)
     target_link_libraries(ragtime_picture_reader_test PRIVATE ragtime_image)
     target_compile_definitions(ragtime_picture_reader_test PRIVATE RAGTIME_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    ragtime_widget_test(ragtime_send_composer_test ${PROJECT_SOURCE_DIR}/tests/SendComposerTest.cpp
+        src/ComposerView.cpp src/CropDialog.cpp src/ItemBar.cpp src/OverlayLetters.cpp src/SendEditor.cpp src/Html.cpp
+        src/Language.cpp src/PicturePreview.cpp src/Pictures.cpp src/Prefs.cpp src/Theme.cpp)
+    target_link_libraries(ragtime_send_composer_test PRIVATE ragtime_image)
     if(GTK3_FOUND)
         ragtime_widget_test(ragtime_picture_preview_test ${PROJECT_SOURCE_DIR}/tests/PicturePreviewTest.cpp
             src/PicturePreview.cpp src/Pictures.cpp)
@@ -240,7 +248,7 @@ if(RAGTIME_TESTS AND NOT WIN32)
     # One window test at a time: on the Mac two wx apps started together
     # (ctest -j) left the second one stuck before its first window drew.
     set_tests_properties(ragtime_chat_list_test ragtime_kept_rows_list_test ragtime_recent_work_pane_test
-        ragtime_picture_reader_test PROPERTIES TIMEOUT 30 RESOURCE_LOCK desktop)
+        ragtime_picture_reader_test ragtime_send_composer_test PROPERTIES TIMEOUT 30 RESOURCE_LOCK desktop)
     if(APPLE)
         find_package(Python3 QUIET COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
