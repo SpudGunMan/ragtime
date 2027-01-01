@@ -25,6 +25,7 @@
 #include "DrawnIcon.h"
 #include "GearshiftIcon.h"
 #include "FindStrip.h"
+#include "LateStrip.h"
 #include "Html.h"
 #include "Language.h"
 #include "PhraseHighlight.h"
@@ -709,9 +710,13 @@ BroadcastPage::BroadcastPage(wxWindow* parent, const BroadcastChat& chat)
         e.Skip();
     });
 
+    late_ = new LateStrip(this);
+    late_->onShow([this](uint64_t id) { return showLate(id); });
+
     auto* sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(find_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
     sizer->Add(list_, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
+    sizer->Add(late_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
     sizer->Add(paused_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
     sizer->Add(editStrip_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
     sizer->Add(row_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 6);
@@ -965,6 +970,34 @@ void BroadcastPage::refresh()
     shownVersion_ = chat_.version();
     shownSeals_ = seals;
     list_->showRows(chat_.messages().size());
+    noteLate();
+}
+
+void BroadcastPage::noteLate()
+{
+    uint64_t newest = lateSeen_;
+    for (const Message& m : chat_.messages())
+    {
+        newest = std::max(newest, m.id);
+        if (m.late && !m.past && m.id > lateSeen_) late_->add(m.id, m.from);
+    }
+    lateSeen_ = newest;
+}
+
+bool BroadcastPage::showLate(uint64_t id)
+{
+    const auto& all = chat_.messages();
+    auto at = std::find_if(all.begin(), all.end(), [id](const Message& m) { return m.id == id; });
+    if (at == all.end()) return false;
+    const size_t row = (size_t)(at - all.begin());
+    refresh();
+    // A few rows up and in view already: picked where it is, and the list
+    // goes on following the newest.
+    if (row > list_->GetVisibleRowsBegin() && list_->IsRowVisible(row))
+        list_->SetSelection((int)row);
+    else
+        showLine(row);
+    return true;
 }
 
 void BroadcastPage::showLine(size_t row)

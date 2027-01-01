@@ -49,6 +49,8 @@ modem. Current features include:
   Click one you have ragchewed with and the Session tab shows your
   earlier ragchews with it, read only, until you click it again or
   pick another station.
+- A message that comes late, by repair, goes in its place among the lines
+  sent around then, and a note under the list says so; Show jumps to it.
 - Search (Ctrl+F): a Search tab that finds words in every Broadcast line
   and every ragchew Ragtime has kept, grouped by place, with each line
   shown among the ones around it. Enter or a double click takes you to

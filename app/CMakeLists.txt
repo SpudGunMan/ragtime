@@ -79,6 +79,7 @@ add_executable(ragtime WIN32
     src/Report.cpp
     src/SearchPage.cpp
     src/FindStrip.cpp
+    src/LateStrip.cpp
     src/SessionPage.cpp
     src/SettingsDialog.cpp
     src/SpellBackend.cpp
