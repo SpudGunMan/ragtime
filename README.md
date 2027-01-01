@@ -138,10 +138,19 @@ pictures you sent before; New Send... makes one, and Sends...
 (Ctrl+Shift+S) shows them all, ready, being made, and sent. A Send is
 made once, for the most airtime you would give it; a slower gear gets
 the same picture cut short to fit, a little softer, with no new fit
-(any start of the stream is the whole picture, less sharp). Text
-painted on it, such as `{mycall} · {grid}`, is filled in when it is
-made; what changes with each contact (`{theircall}`, `{snr}`, `{utc}`,
-`{band}`) goes in a caption, a line of chat sent after the picture.
+(any start of the stream is the whole picture, less sharp).
+
+Dress a Send up before it goes: crop the picture to any shape, and lay
+text, boxes and smaller pictures over it, the one you last received
+among them, to send back. Drag them about, size them by their corners
+and turn them by the round grip, or use the arrows, `+`, `-`, `[` and
+`]`. Letters can be filled, hollow or shaded from one colour to another.
+Start from a template, or keep your own; SSTVAE's template files open
+here too. Text such as `{mycall} · {grid}` is filled in when the picture
+is made; what changes with each contact (`{theircall}`, `{snr}`,
+`{utc}`, `{band}`) goes in a caption, a line of chat sent after the
+picture.
+
 Every picture you sent can go again, or be kept as a Send, from its
 card's menu or its row on the Files tab.
 
@@ -648,7 +657,9 @@ MIT. See [LICENSE](LICENSE).
   with its Cocoa build, Core Audio voice and Ear, and the app bundle
   ([docs/MACOS.md](docs/MACOS.md)).
 - Andrew Rodland (KC2G, [@arodland](https://github.com/arodland)): Data2G,
-  the modem Ragtime talks to, and much advice on using it well.
+  the modem Ragtime talks to, and much advice on using it well; and
+  SSTVAE, whose picture layouts (text, boxes and pictures, their fields
+  and template files) Sends use, MIT here with his agreement.
 - Eduardo (N4EAC, [@N4EAC](https://github.com/N4EAC)): the hot
   frequencies dropdown on the dial, and the Apple Clang fix for the
   picture preview.

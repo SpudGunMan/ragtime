@@ -142,6 +142,17 @@ bool pictureSize(const uint8_t* bytes, size_t length, int& width, int& height)
     return true;
 }
 
+bool decodePictureFile(const std::string& path, Image& out, std::string& error)
+{
+    std::vector<uint8_t> bytes;
+    if (!readAll(path, bytes) || bytes.empty())
+    {
+        error = tr("It can't be read.");
+        return false;
+    }
+    return decodePicture(bytes.data(), bytes.size(), out, error);
+}
+
 bool isAirPicture(const std::string& path)
 {
     if (path.empty()) return false;

@@ -57,6 +57,9 @@ ragtime::picture::Image fromWxImage(const wxImage& image);
 // docs/PICTURE_CODEC.md), told apart by the codestream's first marker.
 bool decodePicture(const uint8_t* bytes, size_t length, ragtime::picture::Image& out, std::string& error);
 
+// The same, from a file.
+bool decodePictureFile(const std::string& path, ragtime::picture::Image& out, std::string& error);
+
 // A picture's own size from its first bytes, without decoding it: a JPEG
 // 2000 codestream's SIZ, a Cool-chic stream's header. False if they don't
 // say.

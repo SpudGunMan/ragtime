@@ -118,8 +118,14 @@ add_library(ragtime_core STATIC
     # crops.
     src/picture/Picture.cpp
     src/picture/Crop.cpp
+    src/picture/CropBox.cpp
     # Sends: pictures made ahead of time, their folders and captions.
     src/picture/Sends.cpp
+    # What is laid over a picture (text, boxes, smaller pictures): the
+    # layout, from SSTVAE, its drawing, and moving it about by hand.
+    src/overlay/Layout.cpp
+    src/overlay/Paint.cpp
+    src/overlay/Composer.cpp
     # Voice messages: the .sot file, the pitch strip and what a clip costs
     # the air (no audio, no codec).
     src/voice/Voice.cpp

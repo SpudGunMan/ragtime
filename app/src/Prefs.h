@@ -203,6 +203,10 @@ std::string sentPicturesDir();
 // the --config file (<config>.sends), or appDataDir()/sends; each in a
 // folder of its own.
 std::string sendsDir();
+
+// Where the operator's own layouts for pictures (text, boxes) are kept as
+// templates, one *.json each.
+std::string sendTemplatesDir();
 // The voice messages we send (.sot files), kept to repair and to play
 // again: beside the --config file (<config>.sent-voice), or
 // appDataDir()/sent-voice; each in a folder of its own, as pictures are.

@@ -119,6 +119,13 @@ std::string sendJson(const Send& send)
     v.set("gear", json::Value::of(send.gear));
     v.set("budget", json::Value::of(send.budget));
     v.set("text", json::Value::of(send.text));
+    if (!send.layout.empty()) v.set("layout", overlay::toJson(send.layout));
+    if (!send.crop.whole())
+    {
+        json::Value crop = json::Value::array();
+        for (double n : {send.crop.x, send.crop.y, send.crop.width, send.crop.height}) crop.push(json::Value::of(n));
+        v.set("crop", std::move(crop));
+    }
     v.set("caption", json::Value::of(send.caption));
     v.set("source", json::Value::of(send.source));
     v.set("state", json::Value::of(stateWord(send.state)));
@@ -152,6 +159,14 @@ bool parseSendJson(const std::string& text, Send& out)
     str("gear", s.gear);
     s.budget = (uint64_t)std::max(0.0, num("budget"));
     str("text", s.text);
+    if (const json::Value* layout = v.objectAt("layout")) overlay::fromJson(*layout, s.layout, nullptr);
+    if (const json::Value* crop = v.arrayAt("crop"))
+    {
+        const std::vector<json::Value>& n = crop->items;
+        if (n.size() == 4 && std::all_of(n.begin(), n.end(), [](const json::Value& one) { return one.isNumber(); })
+            && n[2].number > 0.0 && n[3].number > 0.0)
+            s.crop = Part{n[0].number, n[1].number, n[2].number, n[3].number};
+    }
     str("caption", s.caption);
     str("source", s.source);
     str("state", state);
