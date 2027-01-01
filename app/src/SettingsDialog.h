@@ -164,6 +164,7 @@ private:
     wxCheckBox* pictures_ = nullptr;
     bool sealChat_ = false;  // on the Settings menu now, kept as it came
     wxCheckBox* answerRollCalls_ = nullptr;
+    wxCheckBox* checkUpdates_ = nullptr;
     wxCheckBox* qrtOnClose_ = nullptr;
     wxCheckBox* askQsy_ = nullptr;
     wxCheckBox* notifyBroadcast_ = nullptr;

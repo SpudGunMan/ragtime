@@ -45,6 +45,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(RAGTIME_APP "Build the wxWidgets app (needs wxWidgets 3.2)." ON)
+option(RAGTIME_RELEASE_BUILD "A build from packaging/: it is told of new releases, where one built by hand is told of new commits on main." OFF)
 option(RAGTIME_TESTS "Build the unit tests and register them with ctest." ON)
 option(RAGTIME_WERROR "Treat compiler warnings as errors." ON)
 option(RAGTIME_BUILD_WX "Fetch and build wxWidgets statically instead of using the system's (macOS and Windows)." OFF)

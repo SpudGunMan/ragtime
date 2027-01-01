@@ -97,6 +97,8 @@ struct StationPrefs
     // socket for programs of this user on this computer. Off by default;
     // RAGTIME_CONTROL_SOCKET overrides it either way.
     bool controlSocketOn = false;
+    // Ask GitHub for a newer Ragtime and Data2G (app/src/UpdateWatch).
+    bool checkUpdates = true;
 
     bool readsDial() const { return rig.source != ragtime::radio::RigSource::None; }
 };
@@ -328,6 +330,16 @@ constexpr const char* VOICE_DECK_LEVELLER = "/Voice/Deck/LevellerTenthsDb";
 constexpr const char* VOICE_DECK_RATE = "/Voice/Deck/RateBitsPerSecond";
 // The most airtime a clip should take: the deck's bar turns red past it.
 constexpr const char* VOICE_MAX_AIR = "/Voice/MaxAirSeconds";
+// The update checker: the version (or main's hash) the operator skipped,
+// and when Later lets it speak again, in ms, for Ragtime and for Data2G.
+// No window sets UPDATES_API, where it asks instead of GitHub: for the
+// bench.
+constexpr const char* UPDATES_CHECK = "/Updates/Check";
+constexpr const char* UPDATES_SKIP = "/Updates/Skip";
+constexpr const char* UPDATES_SKIP_DATA2G = "/Updates/SkipData2G";
+constexpr const char* UPDATES_AGAIN = "/Updates/AgainMs";
+constexpr const char* UPDATES_AGAIN_DATA2G = "/Updates/AgainData2GMs";
+constexpr const char* UPDATES_API = "/Updates/Api";
 // Spotting to PSKReporter (Settings > Spotting).
 constexpr const char* SPOT_REPORT = "/Spotting/Report";
 constexpr const char* SPOT_FEED = "/Spotting/Feed";

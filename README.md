@@ -247,6 +247,21 @@ developer, and its `README.txt` says how to open it the first time). Ragtime nee
 computer or your network; it never bundles or starts one. Give its
 address and ports in Settings > Station.
 
+**Updates.** As it starts and then once a day, Ragtime asks GitHub
+whether something newer is out, and a small window says so when there
+is. A download from Releases is told of a newer release, never of a
+pre-release, and Download starts the right file in your browser; quit
+Ragtime and put it in the old one's place. A copy built from the source
+is told when `main` has commits it lacks. Data2G is checked too, by the
+version your data2g-host gives, while it is connected; one run from its
+source may give an older version than it is. Skip this version is for
+good, Later for a day. The window waits while you ragchew, while
+anything is being sent and while a message is half typed. With no
+internet nothing is said. GitHub sees your internet address, Ragtime's
+version and the commit it was built from, and nothing about your
+station. Settings > Station turns it off, and Help > Check for updates
+asks at once.
+
 The gearshift takes the modes' thresholds from data2g-host when it
 connects ([docs/GEARBOX.md](docs/GEARBOX.md)).
 
@@ -473,6 +488,10 @@ Hamlib (which needs `autoconf automake libtool`, as the AppImage does
 for its Hamlib); with
 Wine installed, `ctest --test-dir build-win` runs the unit tests as
 Windows programs.
+
+All three pass `-DRAGTIME_RELEASE_BUILD=ON`, so what they make asks
+about new releases and not, as a build of your own does, about new
+commits on `main`. Pass it too if you package Ragtime for others.
 
 The macOS recipe builds on the Mac it runs on (Apple Silicon or Intel)
 with static dependencies and bundled voice codecs, runs the tests, and
