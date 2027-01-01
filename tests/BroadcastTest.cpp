@@ -670,6 +670,56 @@ void testDuplicateFrame()
     CHECK(b.stations.find("W1AW") != nullptr);
 }
 
+// Where a line heard goes: a repaired one in its place, a new one at the
+// bottom, also when its station's numbers started over (issue #331).
+void testHeardInPlace()
+{
+    End a("TEST1", "CN87"), b("TEST2", "FN31");
+    b.link.commandUp(now);
+    settle(a, b);
+    size_t rows = b.chat.messages().size();
+    const uint32_t t0 = (uint32_t)(now / 1000);
+    auto hear = [&](const std::string& from, uint32_t seq, uint32_t time, const std::string& words) {
+        protocol::Text text;
+        text.text = words;
+        protocol::Numbering numbering(from, seq - 1);
+        std::vector<uint8_t> frame = protocol::encodeFrame({numbering.record(text, time)});
+        std::vector<uint8_t> kiss = link::kissEncode(GROUP_PORT, frame);
+        b.link.kissBytes(kiss.data(), kiss.size(), now);
+        b.events();
+    };
+    auto shown = [&]() {
+        std::string out;
+        for (size_t i = rows; i < b.chat.messages().size(); i++)
+            out += (out.empty() ? "" : " ") + b.chat.messages()[i].text;
+        return out;
+    };
+    hear("W1AW", 112, t0, "a112");
+    hear("K1ABC", 5, t0 + 10, "k5");
+    hear("W1AW", 114, t0 + 30, "a114");
+    // 113 comes repaired, minutes late: between its neighbours.
+    now += 300000;
+    hear("W1AW", 113, t0 + 20, "a113");
+    CHECK_EQ(shown(), std::string("a112 k5 a113 a114"));
+    // Its numbers start over: still the newest lines, so at the bottom.
+    hear("W1AW", 9, t0 + 400, "b9");
+    hear("K1ABC", 6, t0 + 405, "k6");
+    hear("W1AW", 11, t0 + 420, "b11");
+    CHECK_EQ(shown(), std::string("a112 k5 a113 a114 b9 k6 b11"));
+    // ... and a repaired one of the new run has its place there.
+    hear("W1AW", 10, t0 + 410, "b10");
+    CHECK_EQ(shown(), std::string("a112 k5 a113 a114 b9 k6 b10 b11"));
+    // Two made in the same second go by their numbers.
+    hear("K1ABC", 8, t0 + 430, "k8");
+    hear("K1ABC", 7, t0 + 430, "k7");
+    CHECK_EQ(shown(), std::string("a112 k5 a113 a114 b9 k6 b10 b11 k7 k8"));
+    // Numbers wrap, and the order holds.
+    hear("N0CALL", 0xFFFFFF, t0 + 440, "n0");
+    hear("N0CALL", 2, t0 + 460, "n2");
+    hear("N0CALL", 1, t0 + 450, "n1");
+    CHECK_EQ(shown(), std::string("a112 k5 a113 a114 b9 k6 b10 b11 k7 k8 n0 n1 n2"));
+}
+
 // A frame that isn't Ragtime's but reads as text (issue #274): shown as
 // a plain line, its sender the call the host's HEARD names next to it,
 // either side, or unknown; a frame that isn't text is still dropped.
@@ -1601,6 +1651,7 @@ int main()
     testLongMessageSplits();
     testPauseCancelResend();
     testDuplicateFrame();
+    testHeardInPlace();
     testPlainTextFrames();
     testHistory();
     testHistoryByPages();

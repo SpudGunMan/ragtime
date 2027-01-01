@@ -2260,10 +2260,14 @@ std::deque<Message>::iterator BroadcastChat::placeFor(const Message& m)
     // the lines that have.
     if (m.plain) return messages_.end();
     // Numbers wrap after 0xFFFFFF: later means up to half the range on.
+    // They also start over when a station loses them, or sends from a
+    // second computer or a phone, so a line made before this one is never
+    // later, whatever its number: this one would go up among its old lines,
+    // where nobody sees it (issue #331).
     auto later = [&m](const Message& o) {
         uint32_t ahead = (o.seq - m.seq) & 0xFFFFFF;
         return o.kind == Message::Kind::Text && !o.plain && !o.past && o.from == m.from && ahead != 0
-               && ahead < 0x800000;
+               && ahead < 0x800000 && o.time >= m.time;
     };
     auto at = std::find_if(messages_.begin(), messages_.end(), later);
     if (at == messages_.end()) return at;

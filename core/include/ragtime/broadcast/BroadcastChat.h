@@ -621,9 +621,9 @@ private:
     // Rules heading a page of history go back to the pages.
     void keepUnder(std::vector<Message>& page);
     // Where a line heard goes: in its place among its sender's lines (one
-    // repaired, or heard late, slots in above the sender's later ones), by
-    // the record's time among the others' there; the end when it is the
-    // sender's newest.
+    // repaired, or heard late, slots in above the sender's later ones, those
+    // with a higher number made no earlier), by the record's time among the
+    // others' there; the end when it is the sender's newest.
     std::deque<Message>::iterator placeFor(const Message& m);
     void flushAcks(const std::string& mode, uint64_t nowMs);
     // Hands frames to HostLink as one burst, with our reactions waiting
