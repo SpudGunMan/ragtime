@@ -164,6 +164,23 @@ if(RAGTIME_TESTS AND NOT WIN32)
     set_tests_properties(ragtime_spell_backend_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endif()
 
+# The Globus toggle over the tab strip, on Windows (under Wine in CI), where
+# overlapping windows need telling to keep off each other. Skipped (77) with
+# no display.
+if(RAGTIME_TESTS AND WIN32 AND RAGTIME_BUILD_WX)
+    add_executable(ragtime_tab_toggle_test ${PROJECT_SOURCE_DIR}/tests/TabToggleTest.cpp src/TabBook.cpp
+        src/globus/GlobusToggle.cpp)
+    target_include_directories(ragtime_tab_toggle_test PRIVATE src ${PROJECT_SOURCE_DIR}/tests)
+    foreach(lib ${RAGTIME_WX_LIBS})
+        get_target_property(dirs ${lib} INTERFACE_INCLUDE_DIRECTORIES)
+        target_include_directories(ragtime_tab_toggle_test SYSTEM PRIVATE ${dirs})
+    endforeach()
+    target_link_libraries(ragtime_tab_toggle_test PRIVATE ragtime_core ${RAGTIME_WX_LIBS})
+    ragtime_warnings(ragtime_tab_toggle_test)
+    add_test(NAME ragtime_tab_toggle_test COMMAND ragtime_tab_toggle_test)
+    set_tests_properties(ragtime_tab_toggle_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+endif()
+
 # Widget checks on real windows: skipped (77) with no display.
 if(RAGTIME_TESTS AND NOT WIN32)
     function(ragtime_widget_test target)
