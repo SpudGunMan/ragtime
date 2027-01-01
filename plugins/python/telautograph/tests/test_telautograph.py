@@ -7,16 +7,22 @@ import os
 import random
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
+SDK = os.path.join(os.path.expanduser("~"), "Documents", "GitHub", "ragtime", "plugins", "python")
+if not os.path.isdir(SDK):
+    SDK = os.path.dirname(PLUGIN)             # plugins/python: ragtime_plugin
 sys.path.insert(0, PLUGIN)
-sys.path.insert(0, os.path.dirname(PLUGIN))     # plugins/python: ragtime_plugin
+sys.path.insert(0, SDK)
 
 from ragtime_plugin import FakeRagtime, Plugin, advance, pair, pump, start_session  # noqa: E402
+from ragtime_plugin.plugin import RpcError  # noqa: E402
 from telautograph import coding, hamtext, hamtext_table  # noqa: E402
 from telautograph.app import (QUIET_S, QUIET_SESSION_S, REQUEST_GAP_S, TALLY_QUIET_S,  # noqa: E402
                               TALLY_QUIET_SESSION_S, TALLY_RIDE_S, Telautograph)
@@ -24,8 +30,20 @@ from telautograph.bits import pack_call, pack_locator, unpack_locator  # noqa: E
 from telautograph.coding import Batch, Copies, Entry, Have, Invite, Ref, Request, Tally  # noqa: E402
 from telautograph.model import Board  # noqa: E402
 from telautograph.simplify import simplify, split  # noqa: E402
+from telautograph import received  # noqa: E402
 from telautograph.store import Store  # noqa: E402
 from telautograph.tabs import BOARDS, LAMPS, TabsView  # noqa: E402
+
+def _png(width=2, height=2, rgb=(220, 60, 40)):
+    """A tiny real PNG: magic, IHDR, IDAT (zlib of filter-0 scanlines), IEND."""
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff))
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(PLUGIN)))
 TABLE_H = os.path.join(REPO, "core", "include", "ragtime", "text", "HamTextTable.h")
@@ -244,6 +262,17 @@ class Disk(unittest.TestCase):
         self.assertEqual(again[0].title, "Antennas")
         self.assertEqual([d.ref.key() for d in again[0].live()], [("K7ABC", 1, 0)])
 
+    def test_the_background_is_kept_on_disk(self):
+        store = Store(self.dir)
+        b = Board("AG7EW", 1)
+        store.note(b, background="x.png")
+        again = Store(self.dir).load_all()
+        self.assertEqual(len(again), 1)
+        self.assertEqual(again[0].background, "x.png")
+        store.note(b, background="")
+        again = Store(self.dir).load_all()
+        self.assertEqual(again[0].background, "")
+
 
 class Clock:
     def __init__(self, fake):
@@ -385,8 +414,15 @@ class InTabs(unittest.TestCase):
         self.app.views.append(self.view)
         self.fake.attach(self.plugin)
         self.fake.pump()
+        self.images = os.path.join(self.dir, "received")
+        os.makedirs(self.images)
+        self._default_folder = received.default_folder
+        received.default_folder = lambda: self.images
+        with open(os.path.join(self.images, "logo.png"), "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100)
 
     def tearDown(self):
+        received.default_folder = self._default_folder
         shutil.rmtree(self.dir)
 
     def open_board(self, title="Field Day"):
@@ -550,7 +586,8 @@ class InTabs(unittest.TestCase):
             self.fake.pump()
             return [i["label"] for i in self.fake.asks[0].params["items"] if "label" in i]
 
-        self.assertEqual(right_click(), ["Send now", "Lock", "Pin on Globus...", "Close the board"])
+        self.assertEqual(right_click(), ["Send now", "Lock", "Pin on Globus...", "Close the board",
+                                          "Use background...", "No background"])
         self.fake.pick(None)
         self.fake.pump()
         self.assertFalse(board.locked)
@@ -655,6 +692,130 @@ class InTabs(unittest.TestCase):
         fake.pump()
         self.assertEqual(fake.tabs, {})
 
+
+class InTabsBackground(unittest.TestCase):
+    """The background picture, from the received folder, per board."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.fake = FakeRagtime(call="AG7EW", locator="CN85pm", app=3, seals=True)
+        self.plugin = Plugin(app=3, name="Telautograph", version="0.2")
+        self.app = Telautograph(self.plugin, Store(self.dir), clock=Clock(self.fake))
+        self.view = TabsView(self.plugin, self.app)
+        self.app.views.append(self.view)
+        self.fake.attach(self.plugin)
+        self.fake.pump()
+        self.plugin.data_dir = self.dir
+        self.images = os.path.join(self.dir, "received")
+        os.makedirs(self.images)
+        # The plugin reads the received folder as Ragtime shows it: this temp dir.
+        self._default_folder = received.default_folder
+        received.default_folder = lambda: self.images
+        self.png = _png()
+        with open(os.path.join(self.images, "logo.png"), "wb") as f:
+            f.write(self.png)
+        with open(os.path.join(self.images, "notes.txt"), "w") as f:
+            f.write("not a picture")
+        with open(os.path.join(self.images, "broken.png"), "wb") as f:
+            f.write(b"not a png at all")
+
+    def tearDown(self):
+        received.default_folder = self._default_folder
+        shutil.rmtree(self.dir)
+
+    def open_board(self, title="Field Day"):
+        board = self.app.new_board(title)
+        self.view.show(board)
+        self.fake.pump()
+        tab = self.view._by_key[board.key]
+        self.fake.paint(tab, "board", 1024, 768)        # as Ragtime shows it: 1 to 1
+        return board, tab
+
+    def kinds(self, ops):
+        return [op[0] for op in ops]
+
+    def _image_op(self, ops):
+        for op in ops:
+            if op[0] == "image":
+                return op
+        return None
+
+    def test_the_board_menu_and_the_canvas(self):
+        board, tab = self.open_board()
+        self.assertIsNone(self._image_op(self.fake.paint(tab, "board", 1024, 768)))
+        self.fake.pointer(tab, "down", 400, 400, button="right")
+        self.fake.pump()
+        popup = self.fake.asks[0]
+        self.assertEqual(popup.kind, "popup")
+        ids = [i.get("id") for i in popup.params["items"] if not i.get("separator")]
+        self.assertEqual(ids, ["send", "lock", "place", "close", "bg-use", "bg-none"])
+        self.fake.pick("bg-use")
+        self.fake.pump()
+        ask = self.fake.asks[0]
+        self.assertEqual(ask.kind, "ask")
+        field = next(f for f in ask.params.get("fields", []) if f.get("kind") == "choice")
+        labels = [o.get("label", "") for o in field.get("options", [])]
+        self.assertTrue(any("logo.png" in n for n in labels))
+        self.assertFalse(any("notes.txt" in n for n in labels))
+        self.assertFalse(any("broken.png" in n for n in labels))
+        self.assertEqual(field.get("value"), "")
+        self.fake.answer_ask({"name": "logo.png"})
+        self.fake.pump()
+        self.assertEqual(board.background, "logo.png")
+        self.assertEqual(self.fake.images.get("bg-" + tab), self.png)
+        self.assertEqual(Store(self.dir).load_all()[0].background, "logo.png")
+        op = self._image_op(self.fake.paint(tab, "board", 1024, 768))
+        self.assertIsNotNone(op)
+        self.assertEqual(op[1], "bg-" + tab)
+        # A re-open of the popup shows the tick.
+        self.fake.pointer(tab, "down", 400, 400, button="right")
+        self.fake.pump()
+        items = self.fake.asks[0].params["items"]
+        self.assertEqual(next(i for i in items if i.get("id") == "bg-none").get("checked"), False)
+        self.fake.pick(None)                     # click away: the tick is a tick
+
+    def test_clearing_the_background(self):
+        board, tab = self.open_board()
+        self.fake.pointer(tab, "down", 400, 400, button="right")
+        self.fake.pump()
+        self.fake.pick("bg-use")
+        self.fake.pump()
+        self.fake.answer_ask({"name": "logo.png"})
+        self.fake.pump()
+        self.assertEqual(board.background, "logo.png")
+        self.fake.pointer(tab, "down", 400, 400, button="right")
+        self.fake.pump()
+        self.fake.pick("bg-none")
+        self.fake.pump()
+        self.assertEqual(board.background, "")
+        self.assertIsNone(self._image_op(self.fake.paint(tab, "board", 1024, 768)))
+        self.assertEqual(Store(self.dir).load_all()[0].background, "")
+
+    def test_a_refusal_is_said_out_loud(self):
+        board, tab = self.open_board()
+        self.fake.pointer(tab, "down", 400, 400, button="right")
+        self.fake.pump()
+        self.fake.pick("bg-use")
+        self.fake.pump()
+        self.fake.answer_ask({"name": "logo.png"})
+        self.fake.pump()
+        self.assertEqual(board.background, "logo.png")
+
+        real_request = self.plugin.request
+
+        def refused(method, params=None, on_result=None, on_error=None, before_ready=False):
+            if method == "tab.image" and on_error is not None:
+                on_error(RpcError(-32602, "not a PNG"))
+                return
+            return real_request(method, params, on_result, on_error, before_ready)
+
+        self.plugin.request = refused
+        self.view.boards[tab].hand_over_image()
+        self.fake.pump()
+        asks = [a for a in self.fake.asks if a.kind == "ask"]
+        self.assertEqual(len(asks), 1)
+        self.assertIn("couldn't be used", asks[0].text)
+        self.assertIn("not a PNG", asks[0].text)
 
 class OtherRecords(unittest.TestCase):
     def test_they_come_back(self):

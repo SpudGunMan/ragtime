@@ -5,17 +5,18 @@ for the board's picture when it needs one; this module paints it, turns
 the mouse into marks and asks the operator what it needs with Ragtime's
 forms. What a mark means, and when it goes, is app.py's.
 
-The canvas has two layers: "board", the marks, painted again when the
-board changes, and "live", what the operator is drawing or dragging,
-painted again at each move of the mouse.
+The canvas has two layers: "board", the background picture and the marks,
+painted again when the board changes, and "live", what the operator is
+drawing or dragging, painted again at each move of the mouse.
 """
 
 import math
 import time
 
 from ragtime_plugin import ui
+from ragtime_plugin.plugin import b64encode
 
-from . import coding
+from . import coding, received
 from .coding import Entry
 
 COLOURS = ("#000000", "#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#8c564b", "#7f7f7f")
@@ -151,6 +152,7 @@ class TabsView:
             self.app.board_shown(board)
         else:
             self._lay_out(tab, self.boards[tab].layout(), focus=True)
+        self.boards[tab].hand_over_image()
 
     def is_open(self, board):
         return board.key in self._by_key
@@ -487,6 +489,67 @@ class BoardTab:
         elif value and value.startswith("answer:"):
             ask_to_answer(self.view, b, value[7:])
 
+
+    # --- The background picture ──────────────────────────────────────────
+
+    def _image_id(self):
+        return "bg-" + self.tab
+
+    def _available_images(self):
+        """The pictures in the received folder that can be used, sorted."""
+        folder = received.default_folder()
+        return [n for n in received.images(folder) if received.read_image(folder, n)]
+
+    def _image_bytes(self):
+        """The board's background picture, or None if it isn't usable."""
+        name = self.board.background
+        if not name:
+            return None
+        return received.read_image(received.default_folder(), name)
+
+    def ask_background(self):
+        """Ask for the background picture, as radio buttons for the PNGs
+        in the received folder."""
+        names = self._available_images()
+        start = self.board.background
+        if start not in names:
+            start = ""
+        options = [ui.option(n, n) for n in names]
+        options.append(ui.option("", "No background"))
+
+        def answered(values):
+            if values is None:
+                return
+            self._set_background(values.get("name", "") or "")
+
+        self.plugin.ask("Use background",
+                    text="Pick the picture from Ragtime received that goes behind this board.",
+                    fields=[ui.choice_field("name", options, value=start, label="Picture"),
+                            ui.note_field("Only usable PNGs are listed.")],
+                        ok="Use", tab=self.tab, on_answer=answered)
+
+    def hand_over_image(self):
+        """Hand the background to Ragtime, under this tab's own id."""
+        png = self._image_bytes()
+        if not png:
+            return
+
+        def refused(e):
+            self.plugin.tell("That picture couldn't be used: %s" % e.message, title="Background")
+
+        self.plugin.request("tab.image", {"image": self._image_id(), "png": b64encode(png)},
+                            on_error=refused)
+
+    def _set_background(self, name):
+        """Set the board's background, keeping it on disk and on the canvas."""
+        b = self.board
+        if b.background == name:
+            return
+        b.background = name
+        self.app.store.note(b, background=name)
+        self.hand_over_image()
+        self.app.changed(b)
+
     def ask_place(self, value=None):
         b = self.board
 
@@ -550,15 +613,19 @@ class BoardTab:
         c.pen("@grey", 1)
         c.brush("#ffffff")
         c.rect(ox, oy, coding.WIDTH * s, coding.HEIGHT * s)
-        c.clip(ox, oy, coding.WIDTH * s, coding.HEIGHT * s)
-        moving = self.drag["what"] if self.drag and self.drag.get("tool") == "move" else None
-        shown, arriving = self.shown()
-        for d, waiting, f in shown:
-            if moving is not None and ((moving[0] == "pend" and moving[1] is d.entry)
-                                       or (moving[0] == "ref" and moving[1] == d.ref)):
-                continue
-            self.draw(c, d.entry, d.points, waiting, f)
-        self.paint_lamp(c, s, ox, oy)
+        with c.saved():
+            c.clip(ox, oy, coding.WIDTH * s, coding.HEIGHT * s)
+            png = self._image_bytes()
+            if png:
+                c.image(self._image_id(), ox, oy, coding.WIDTH * s, coding.HEIGHT * s)
+            moving = self.drag["what"] if self.drag and self.drag.get("tool") == "move" else None
+            shown, arriving = self.shown()
+            for d, waiting, f in shown:
+                if moving is not None and ((moving[0] == "pend" and moving[1] is d.entry)
+                                           or (moving[0] == "ref" and moving[1] == d.ref)):
+                    continue
+                self.draw(c, d.entry, d.points, waiting, f)
+            self.paint_lamp(c, s, ox, oy)
         if arriving and self._frame is None:
             self._frame = self.plugin.after(FRAME_S, self._next_frame)
 
@@ -822,6 +889,9 @@ class BoardTab:
         items.append(ui.item("send", "Send now", enabled=bool(app.waiting(b))))
         items.append(ui.separator())
         items.extend(self._board_menu())
+        items.append(ui.separator())
+        items.append(ui.item("bg-use", "Use background..."))
+        items.append(ui.item("bg-none", "No background", checked=not b.background))
 
         def picked(item):
             if item == "hide_here":
@@ -830,6 +900,10 @@ class BoardTab:
                 app.hide(b, ref)
             elif item == "send":
                 app.send_now(b)
+            elif item == "bg-none":
+                self._set_background("")
+            elif item == "bg-use":
+                self.ask_background()
             elif item is not None:
                 self.board_item(item)
                 self.view._lay_out(self.tab, self.layout())
