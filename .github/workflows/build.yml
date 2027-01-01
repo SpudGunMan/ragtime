@@ -73,13 +73,17 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends cmake make git zip \
-          g++-mingw-w64-x86-64-posix wine wine64 autoconf automake libtool gettext
+          g++-mingw-w64-x86-64-posix wine wine64 xvfb xauth autoconf automake libtool gettext
     - name: Build and zip
       run: packaging/windows/make-zip.sh
     - name: Test under Wine
+      # On a virtual display, for the test that makes real windows. With one,
+      # a new Wine folder would stop to offer Mono and Gecko, which no test
+      # needs.
       env:
         WINEDEBUG: -all
-      run: ctest --test-dir build-win --output-on-failure
+        WINEDLLOVERRIDES: mscoree,mshtml=
+      run: xvfb-run -a ctest --test-dir build-win --output-on-failure
     - name: Checksum
       # Printed in the log and the run summary, to check a downloaded
       # artifact against before it goes into a release. Every packaging

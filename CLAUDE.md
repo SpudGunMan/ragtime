@@ -491,7 +491,9 @@ point either at the radio's USB codec.
 `build-win` the first time (or set `RAGTIME_WX_SOURCE` and
 `RAGTIME_HAMLIB_SOURCE` to checkouts; Hamlib needs `autoconf automake
 libtool`), and
-`ctest --test-dir build-win` runs the tests under Wine (`wine64`). The exe
+`ctest --test-dir build-win` runs the tests under Wine (`wine64`);
+`ragtime_tab_toggle_test` makes real windows, so it needs a display
+(`xvfb-run`) and is skipped without one. The exe
 links everything in, so it needs no DLLs beside it. Windows file names
 ignore case: a test that saves `two.bin` beside `TWO.BIN` overwrites it.
 The bench's fake hosts are POSIX, but `wine ragtime.exe` talks to a Linux
@@ -566,6 +568,10 @@ back. Never point them at a modem that is on a radio.
   position from the parent window's corner for a widget with no window of
   its own (a button, a text box), so the menu opens somewhere else. A
   menu at the pointer passes `wxDefaultPosition` (Spud's PR #290).
+- A widget laid over a sibling (the Globus toggle on the tab strip) needs
+  `WS_CLIPSIBLINGS` on the one beneath on Windows, as `TabBook` has it:
+  wxWidgets leaves it off, and the one beneath draws over the other when
+  it repaints (issue #318). GTK keeps them apart by itself.
 - An update-UI handler that calls `Check()` must reach only items that can
   be ticked: wxWidgets 3.3 asserts (`IsCheckable()` in
   `Set3StateValue()`) on a plain item, and 3.2 says nothing, so CI won't

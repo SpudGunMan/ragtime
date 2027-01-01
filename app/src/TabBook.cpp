@@ -8,6 +8,10 @@
 #include <wx/dc.h>
 #include <wx/dcclient.h>
 #include <wx/settings.h>
+#ifdef __WXMSW__
+#include <wx/msw/private.h>
+#include <wx/msw/private/winstyle.h>
+#endif
 
 namespace {
 
@@ -177,6 +181,13 @@ TabBook::TabBook(wxWindow* parent)
       looks_(std::make_shared<Looks>())
 {
     SetArtProvider(new TabArt(looks_));
+#ifdef __WXMSW__
+    // The window lays the Globus toggle over the strip's empty right end.
+    // wxWidgets creates windows without this style, and then Windows lets
+    // the strip draw over the toggle whenever it repaints, as after a
+    // resize (issue #318).
+    wxMSWWinStyleUpdater(GetHwnd()).TurnOn(WS_CLIPSIBLINGS);
+#endif
     // Ragtime removes a page itself: only a closable one, and only when the
     // callee says so.
     Bind(wxEVT_AUINOTEBOOK_PAGE_CLOSE, [this](wxAuiNotebookEvent& e) {
