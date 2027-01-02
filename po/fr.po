@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ragtime\n"
 "Report-Msgid-Bugs-To: https://github.com/baitisj/ragtime/issues\n"
-"POT-Creation-Date: 2027-01-01 23:16+0000\n"
+"POT-Creation-Date: 2027-01-02 00:25+0000\n"
 "PO-Revision-Date: 2026-12-04 12:00+0000\n"
 "Last-Translator: Ragtime contributors\n"
 "Language-Team: French\n"
@@ -6647,7 +6647,7 @@ msgstr ""
 "peuvent lire la station et faire ce que peut un téléphone installé, émission "
 "comprise. RAGTIME_CONTROL_SOCKET a priorité sur cette case."
 
-#: app/src/SettingsDialog.cpp:542 app/src/UpdateDialog.cpp:68
+#: app/src/SettingsDialog.cpp:542 app/src/UpdateDialog.cpp:69
 #: app/src/UpdateWatch.cpp:152
 msgid "Updates"
 msgstr "Mises à jour"
@@ -7506,49 +7506,51 @@ msgstr "Ragtime %s est sorti"
 msgid "You have %s."
 msgstr "Vous avez la %s."
 
-#: app/src/UpdateDialog.cpp:37 app/src/UpdateDialog.cpp:59
+#: app/src/UpdateDialog.cpp:37 app/src/UpdateDialog.cpp:60
 msgid "Open its page"
 msgstr "Ouvrir sa page"
 
 #: app/src/UpdateDialog.cpp:40
 msgid ""
-"Your browser downloads the new one. Quit Ragtime, then put it in the old "
-"one's place: your settings and logs stay."
+"Click \"Download\" to launch your web browser to obtain the latest release. "
+"Afterwards, quit Ragtime, then put the new one in the old one's place: your "
+"settings and logs stay."
 msgstr ""
-"Votre navigateur télécharge le nouveau. Quittez Ragtime, puis mettez-le à la "
+"Cliquez sur « Télécharger » pour ouvrir votre navigateur web et obtenir la "
+"dernière version. Ensuite, quittez Ragtime, puis mettez le nouveau à la "
 "place de l'ancien : vos réglages et journaux restent."
 
-#: app/src/UpdateDialog.cpp:42
+#: app/src/UpdateDialog.cpp:43
 msgid "Download"
 msgstr "Télécharger"
 
-#: app/src/UpdateDialog.cpp:46
+#: app/src/UpdateDialog.cpp:47
 #, c-format
 msgid "Ragtime's main has %d newer commit"
 msgid_plural "Ragtime's main has %d newer commits"
 msgstr[0] "Le main de Ragtime a %d commit de plus"
 msgstr[1] "Le main de Ragtime a %d commits de plus"
 
-#: app/src/UpdateDialog.cpp:49
+#: app/src/UpdateDialog.cpp:50
 #, c-format
 msgid "This copy was built from %s. Pull main and build it again to have them."
 msgstr ""
 "Cette copie vient de %s. Récupérez main et recompilez-la pour les avoir."
 
-#: app/src/UpdateDialog.cpp:51
+#: app/src/UpdateDialog.cpp:52
 msgid "See the commits"
 msgstr "Voir les commits"
 
-#: app/src/UpdateDialog.cpp:52
+#: app/src/UpdateDialog.cpp:53
 msgid "Skip these"
 msgstr "Ignorer ceux-ci"
 
-#: app/src/UpdateDialog.cpp:55
+#: app/src/UpdateDialog.cpp:56
 #, c-format
 msgid "Data2G %s is out"
 msgstr "Data2G %s est sorti"
 
-#: app/src/UpdateDialog.cpp:56
+#: app/src/UpdateDialog.cpp:57
 #, c-format
 msgid ""
 "Your data2g-host says it is %s. One run from its source may say an older "
@@ -7557,11 +7559,11 @@ msgstr ""
 "Votre data2g-host dit être %s. Lancé depuis ses sources, il peut annoncer "
 "une version plus ancienne que la sienne."
 
-#: app/src/UpdateDialog.cpp:73
+#: app/src/UpdateDialog.cpp:74
 msgid "Later"
 msgstr "Plus tard"
 
-#: app/src/UpdateDialog.cpp:91
+#: app/src/UpdateDialog.cpp:92
 msgid "What's new"
 msgstr "Nouveautés"
 

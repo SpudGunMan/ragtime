@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ragtime 1.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/baitisj/ragtime/issues\n"
-"POT-Creation-Date: 2027-01-01 23:45+0000\n"
+"POT-Creation-Date: 2027-01-02 00:25+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -5978,7 +5978,7 @@ msgid ""
 "RAGTIME_CONTROL_SOCKET overrides this."
 msgstr ""
 
-#: app/src/SettingsDialog.cpp:542 app/src/UpdateDialog.cpp:68
+#: app/src/SettingsDialog.cpp:542 app/src/UpdateDialog.cpp:69
 #: app/src/UpdateWatch.cpp:152
 msgid "Updates"
 msgstr ""
@@ -6725,57 +6725,58 @@ msgstr ""
 msgid "You have %s."
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:37 app/src/UpdateDialog.cpp:59
+#: app/src/UpdateDialog.cpp:37 app/src/UpdateDialog.cpp:60
 msgid "Open its page"
 msgstr ""
 
 #: app/src/UpdateDialog.cpp:40
 msgid ""
-"Your browser downloads the new one. Quit Ragtime, then put it in the old "
-"one's place: your settings and logs stay."
+"Click \"Download\" to launch your web browser to obtain the latest release. "
+"Afterwards, quit Ragtime, then put the new one in the old one's place: your "
+"settings and logs stay."
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:42
+#: app/src/UpdateDialog.cpp:43
 msgid "Download"
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:46
+#: app/src/UpdateDialog.cpp:47
 #, c-format
 msgid "Ragtime's main has %d newer commit"
 msgid_plural "Ragtime's main has %d newer commits"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/UpdateDialog.cpp:49
+#: app/src/UpdateDialog.cpp:50
 #, c-format
 msgid "This copy was built from %s. Pull main and build it again to have them."
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:51
+#: app/src/UpdateDialog.cpp:52
 msgid "See the commits"
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:52
+#: app/src/UpdateDialog.cpp:53
 msgid "Skip these"
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:55
+#: app/src/UpdateDialog.cpp:56
 #, c-format
 msgid "Data2G %s is out"
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:56
+#: app/src/UpdateDialog.cpp:57
 #, c-format
 msgid ""
 "Your data2g-host says it is %s. One run from its source may say an older "
 "version than it is."
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:73
+#: app/src/UpdateDialog.cpp:74
 msgid "Later"
 msgstr ""
 
-#: app/src/UpdateDialog.cpp:91
+#: app/src/UpdateDialog.cpp:92
 msgid "What's new"
 msgstr ""
 

@@ -37,8 +37,9 @@ Words wordsFor(const Offer& offer)
                 w.get = _("Open its page");
             else
             {
-                w.detail += " " + _("Your browser downloads the new one. Quit Ragtime, then put it in the old one's "
-                                    "place: your settings and logs stay.");
+                w.detail += " " + _("Click \"Download\" to launch your web browser to obtain the latest release. "
+                                    "Afterwards, quit Ragtime, then put the new one in the old one's place: your "
+                                    "settings and logs stay.");
                 w.get = _("Download");
             }
             break;

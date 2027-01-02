@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ragtime\n"
 "Report-Msgid-Bugs-To: https://github.com/baitisj/ragtime/issues\n"
-"POT-Creation-Date: 2027-01-01 23:16+0000\n"
+"POT-Creation-Date: 2027-01-02 00:25+0000\n"
 "PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Ragtime contributors\n"
 "Language-Team: Russian\n"
@@ -6570,7 +6570,7 @@ msgstr ""
 "могут читать состояние станции и делать то же, что подключённый телефон, "
 "включая передачу. RAGTIME_CONTROL_SOCKET имеет приоритет над этим флажком."
 
-#: app/src/SettingsDialog.cpp:542 app/src/UpdateDialog.cpp:68
+#: app/src/SettingsDialog.cpp:542 app/src/UpdateDialog.cpp:69
 #: app/src/UpdateWatch.cpp:152
 msgid "Updates"
 msgstr "Обновления"
@@ -7420,23 +7420,25 @@ msgstr "Вышел Ragtime %s"
 msgid "You have %s."
 msgstr "У вас %s."
 
-#: app/src/UpdateDialog.cpp:37 app/src/UpdateDialog.cpp:59
+#: app/src/UpdateDialog.cpp:37 app/src/UpdateDialog.cpp:60
 msgid "Open its page"
 msgstr "Открыть страницу"
 
 #: app/src/UpdateDialog.cpp:40
 msgid ""
-"Your browser downloads the new one. Quit Ragtime, then put it in the old "
-"one's place: your settings and logs stay."
+"Click \"Download\" to launch your web browser to obtain the latest release. "
+"Afterwards, quit Ragtime, then put the new one in the old one's place: your "
+"settings and logs stay."
 msgstr ""
-"Браузер скачает новый. Закройте Ragtime и положите его на место старого: "
-"настройки и журналы останутся."
+"Нажмите «Скачать», чтобы открыть веб-браузер и получить последний выпуск. "
+"Затем закройте Ragtime и положите новый на место старого: настройки и "
+"журналы останутся."
 
-#: app/src/UpdateDialog.cpp:42
+#: app/src/UpdateDialog.cpp:43
 msgid "Download"
 msgstr "Скачать"
 
-#: app/src/UpdateDialog.cpp:46
+#: app/src/UpdateDialog.cpp:47
 #, c-format
 msgid "Ragtime's main has %d newer commit"
 msgid_plural "Ragtime's main has %d newer commits"
@@ -7444,27 +7446,27 @@ msgstr[0] "В main Ragtime на %d коммит больше"
 msgstr[1] "В main Ragtime на %d коммита больше"
 msgstr[2] "В main Ragtime на %d коммитов больше"
 
-#: app/src/UpdateDialog.cpp:49
+#: app/src/UpdateDialog.cpp:50
 #, c-format
 msgid "This copy was built from %s. Pull main and build it again to have them."
 msgstr ""
 "Эта копия собрана из %s. Заберите main и соберите её заново, чтобы их "
 "получить."
 
-#: app/src/UpdateDialog.cpp:51
+#: app/src/UpdateDialog.cpp:52
 msgid "See the commits"
 msgstr "Посмотреть коммиты"
 
-#: app/src/UpdateDialog.cpp:52
+#: app/src/UpdateDialog.cpp:53
 msgid "Skip these"
 msgstr "Пропустить эти"
 
-#: app/src/UpdateDialog.cpp:55
+#: app/src/UpdateDialog.cpp:56
 #, c-format
 msgid "Data2G %s is out"
 msgstr "Вышел Data2G %s"
 
-#: app/src/UpdateDialog.cpp:56
+#: app/src/UpdateDialog.cpp:57
 #, c-format
 msgid ""
 "Your data2g-host says it is %s. One run from its source may say an older "
@@ -7473,11 +7475,11 @@ msgstr ""
 "Ваш data2g-host говорит, что он %s. Запущенный из исходников, он может "
 "назвать версию старее, чем есть."
 
-#: app/src/UpdateDialog.cpp:73
+#: app/src/UpdateDialog.cpp:74
 msgid "Later"
 msgstr "Позже"
 
-#: app/src/UpdateDialog.cpp:91
+#: app/src/UpdateDialog.cpp:92
 msgid "What's new"
 msgstr "Что нового"
 
