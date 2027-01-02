@@ -253,8 +253,8 @@ is. A download from Releases is told of a newer release, never of a
 pre-release, and Download starts the right file in your browser; quit
 Ragtime and put it in the old one's place. A copy built from the source
 is told when `main` has commits it lacks. Data2G is checked too, by the
-version your data2g-host gives, while it is connected; one run from its
-source may give an older version than it is. Skip this version is for
+version your data2g-host reports, while it is connected; if you run it
+from source code, it may be newer than that. Skip this version is for
 good, Later for a day. The window waits while you ragchew, while
 anything is being sent and while a message is half typed. With no
 internet nothing is said. GitHub sees your internet address, Ragtime's
