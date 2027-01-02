@@ -98,6 +98,8 @@ add_library(ragtime_core STATIC
     src/spot/Ipfix.cpp
     src/spot/Mqtt.cpp
     src/spot/Spotter.cpp
+    # The update checker: what to ask GitHub, and what its answers mean.
+    src/update/Checker.cpp
     # The flight recorder: the host link on disk, for reports and --replay.
     src/link/FlightRecorder.cpp
     # The Ear: the spectrum, and finding data2g-host's sound card in

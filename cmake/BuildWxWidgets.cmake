@@ -48,6 +48,8 @@ set(wxUSE_STC OFF CACHE BOOL "" FORCE)
 set(wxUSE_OPENGL OFF CACHE BOOL "" FORCE)
 set(wxUSE_SOCKETS ON CACHE BOOL "" FORCE)
 set(wxUSE_IPV6 ON CACHE BOOL "" FORCE)
+# The update checker's HTTPS: the system's own (WinHTTP, NSURLSession).
+set(wxUSE_WEBREQUEST ON CACHE BOOL "" FORCE)
 
 if(RAGTIME_WX_SOURCE)
     add_subdirectory(${RAGTIME_WX_SOURCE} ${CMAKE_BINARY_DIR}/_deps/wxwidgets-build EXCLUDE_FROM_ALL)

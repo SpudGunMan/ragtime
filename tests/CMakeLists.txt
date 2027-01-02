@@ -13,6 +13,7 @@ function(ragtime_test name)
 endfunction()
 
 ragtime_test(ragtime_version_test VersionTest.cpp)
+ragtime_test(ragtime_update_check_test UpdateCheckTest.cpp)
 ragtime_test(ragtime_translate_test TranslateTest.cpp)
 ragtime_test(ragtime_client_station_test client/StationTest.cpp)
 ragtime_test(ragtime_client_control_test client/ControlTest.cpp)

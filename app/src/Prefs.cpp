@@ -146,6 +146,7 @@ StationPrefs loadStationPrefs()
     p.seatPort = std::min(std::max((int)config().ReadLong("/Seat/Port", p.seatPort), 1), 65535);
     p.seatWaterfall = config().ReadBool("/Seat/Waterfall", p.seatWaterfall);
     p.controlSocketOn = config().ReadBool("/Control/Socket", p.controlSocketOn);
+    p.checkUpdates = config().ReadBool(keys::UPDATES_CHECK, p.checkUpdates);
     return p;
 }
 
@@ -187,6 +188,7 @@ void saveStationPrefs(const StationPrefs& p)
     config().Write("/Seat/Port", (long)p.seatPort);
     config().Write("/Seat/Waterfall", p.seatWaterfall);
     config().Write("/Control/Socket", p.controlSocketOn);
+    config().Write(keys::UPDATES_CHECK, p.checkUpdates);
     config().Flush();
 }
 

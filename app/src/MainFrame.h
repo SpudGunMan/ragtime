@@ -95,6 +95,7 @@ class StationList;
 class wxBitmapButton;
 class wxMenu;
 class TabBook;
+class UpdateWatch;
 class wxPanel;
 class wxSplitterWindow;
 class ControlSocket;
@@ -138,6 +139,9 @@ private:
 
     void onHostEvents(const std::vector<ragtime::link::HostLink::Event>& events);
     void onClock();
+    // No burst going out, no ragchew, no message half typed, no deck and no
+    // dialog open: a popup nobody asked for may come.
+    bool operatorFree() const;
     void showConnection();
     void sizeStatusFields();
     void showThemeButton();     // its icon and tooltip, for the theme showing
@@ -534,6 +538,7 @@ private:
     std::string gpsdStatus_;        // how the last ask went, for Settings
     std::string gpsdProblem_;       // why it failed, when it did
     std::unique_ptr<DialMenu> dialMenu_;
+    std::unique_ptr<UpdateWatch> updates_;
     ragtime::radio::PathLog pathLog_;
     ragtime::broadcast::WatchList watch_;
     // Session files: the engine, the log of finished transfers (the Files

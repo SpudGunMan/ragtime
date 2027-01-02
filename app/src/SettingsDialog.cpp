@@ -539,6 +539,16 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     phones->Add(controlOn_, 0, wxLEFT | wxRIGHT | wxBOTTOM, 6);
 #endif
 
+    auto* updates = new wxStaticBoxSizer(wxVERTICAL, page, _("Updates"));
+    box = updates->GetStaticBox();
+    checkUpdates_ = new wxCheckBox(box, wxID_ANY, _("Check for new versions of Ragtime and Data2G"));
+    checkUpdates_->SetValue(prefs.checkUpdates);
+    checkUpdates_->SetToolTip(_("As it starts and then once a day, Ragtime asks GitHub over the internet, and a window "
+                                "says when something is newer. GitHub sees your internet address, Ragtime's version "
+                                "and the commit it was built from, and nothing about your station. Nothing is "
+                                "installed by itself."));
+    updates->Add(checkUpdates_, 0, wxALL, 6);
+
     // Two columns, so it stays short enough for a 1366x768 screen: the
     // station and its connection on the left, what it sends on the right.
     auto* left = new wxBoxSizer(wxVERTICAL);
@@ -548,6 +558,7 @@ wxWindow* SettingsDialog::stationPage(wxNotebook* book, const StationPrefs& pref
     auto* right = new wxBoxSizer(wxVERTICAL);
     right->Add(files, 0, wxEXPAND | wxTOP, 12);
     right->Add(broadcast, 0, wxEXPAND | wxTOP, 12);
+    right->Add(updates, 0, wxEXPAND | wxTOP, 12);
     auto* columns = new wxBoxSizer(wxHORIZONTAL);
     columns->Add(left, 1, wxEXPAND | wxLEFT, 12);
     columns->Add(right, 1, wxEXPAND | wxLEFT | wxRIGHT, 12);
@@ -1511,6 +1522,7 @@ StationPrefs SettingsDialog::prefs() const
     }
     p.sealChat = sealChat_;
     p.answerRollCalls = answerRollCalls_->GetValue();
+    p.checkUpdates = checkUpdates_->GetValue();
     p.qrtOnClose = qrtOnClose_->GetValue();
     p.askQsy = askQsy_->GetValue();
     p.notifyBroadcast = notifyBroadcast_->GetValue();

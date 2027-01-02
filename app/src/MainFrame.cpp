@@ -89,6 +89,7 @@
 #include "Theme.h"
 #include "ToggleSwitch.h"
 #include "TxLamp.h"
+#include "UpdateWatch.h"
 #include "WatchDialog.h"
 #include "globus/GlobusPanel.h"
 #include "ragtime/client/View.h"
@@ -179,6 +180,7 @@ enum
     ID_STATION_PATHS,
     ID_STATION_PING,
     ID_SAVE_REPORT,
+    ID_CHECK_UPDATES,
     ID_OPEN_FLIGHT,
 };
 
@@ -414,6 +416,9 @@ MainFrame::MainFrame()
     spots_ = std::make_unique<SpotConnection>(
         [this](const std::string& line) { host_->recorder().note(line, HostConnection::nowMs()); });
     applySpotting();
+    updates_ = std::make_unique<UpdateWatch>(
+        this, [this](const std::string& line) { host_->recorder().note(line, HostConnection::nowMs()); });
+    updates_->setOn(prefs_.checkUpdates);
     setupPlugins();
     // After the seals: a part read back asks for its repairs under them.
     broadcastFiles_.setPartsFolder(broadcastPartsDir(), HostConnection::nowMs());
@@ -550,6 +555,7 @@ MainFrame::~MainFrame()
     pictureTimer_.Stop();
     // No callback from the audio thread after this.
     if (voiceAudio_) voiceAudio_->stop();
+    updates_.reset();
     dialMenu_.reset();
     gpsd_.reset();
     rig_.reset();
@@ -666,6 +672,8 @@ void MainFrame::buildMenus()
                  "to send with a bug"));
     help->Append(ID_OPEN_FLIGHT, _("Open the &flight recorder folder"));
     help->AppendSeparator();
+    help->Append(ID_CHECK_UPDATES, _("Check for &updates..."),
+                 _("Asks GitHub whether there is a newer Ragtime or Data2G"));
     help->Append(wxID_ABOUT, _("&About Ragtime"));
 
     auto* menus = new wxMenuBar;
@@ -780,6 +788,7 @@ void MainFrame::buildMenus()
         wxFileName::Mkdir(wxString::FromUTF8(flightRecorderDir()), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
         openWithDesktop(flightRecorderDir());
     }, ID_OPEN_FLIGHT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { updates_->checkNow(); }, ID_CHECK_UPDATES);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) {
         wxAboutDialogInfo info;
         info.SetName("Ragtime");
@@ -1258,6 +1267,7 @@ void MainFrame::showSettings(SettingsDialog::Page page)
     // A rig already open the same way stays open.
     applyRadioPrefs();
     applySpotting();
+    updates_->setOn(prefs_.checkUpdates);
 }
 
 //-------------------------------------------------------------------------
@@ -1535,6 +1545,22 @@ void MainFrame::onClock()
     stationList_->refresh(HostConnection::nowMs());
     refreshRecent();
     if (!pickedCall().empty()) stationPicked(pickedCall());
+    updates_->tick(now, link_.hostVersion(), operatorFree());
+}
+
+bool MainFrame::operatorFree() const
+{
+    if (bar_->tx->isOn() || session_.active() || voiceDeckOpen_ || qsy_ || qrtBurst_ != 0) return false;
+    // Nor a message half typed: not every desktop leaves the keys alone
+    // when a window opens.
+    auto* entry = dynamic_cast<wxTextEntry*>(wxWindow::FindFocus());
+    if (entry != nullptr && entry->IsEditable() && !entry->IsEmpty()) return false;
+    for (wxWindow* w : wxTopLevelWindows)
+    {
+        auto* dialog = dynamic_cast<wxDialog*>(w);
+        if (dialog && dialog->IsModal()) return false;
+    }
+    return true;
 }
 
 void MainFrame::showConnection()

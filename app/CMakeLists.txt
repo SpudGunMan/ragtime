@@ -97,6 +97,10 @@ add_executable(ragtime WIN32
     src/VoiceCards.cpp
     src/SwrBar.cpp
     src/UnpickClick.cpp
+    src/BuildInfo.cpp
+    src/UpdateDialog.cpp
+    src/UpdateFetcher.cpp
+    src/UpdateWatch.cpp
     src/ArrivalBar.cpp
     src/TxLamp.cpp
     src/WatchDialog.cpp
@@ -106,6 +110,20 @@ add_executable(ragtime WIN32
     ${RAGTIME_RESOURCES}
 )
 target_include_directories(ragtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated ${RAGTIME_RESOURCE_DIR})
+
+# The commit this copy is built from, for the update checker: looked up at
+# every build, and BuildInfo.cpp compiled again only when it has changed.
+find_package(Git QUIET)
+add_custom_target(ragtime_source_commit
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/generated/RagtimeCommit.h -DGIT=${GIT_EXECUTABLE}
+        -P ${PROJECT_SOURCE_DIR}/cmake/SourceCommit.cmake
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/generated/RagtimeCommit.h
+    VERBATIM)
+add_dependencies(ragtime ragtime_source_commit)
+if(RAGTIME_RELEASE_BUILD)
+    set_source_files_properties(src/BuildInfo.cpp PROPERTIES COMPILE_DEFINITIONS RAGTIME_RELEASE_BUILD)
+endif()
 
 if(APPLE)
     include(${PROJECT_SOURCE_DIR}/packaging/macos/Bundle.cmake)
@@ -198,6 +216,27 @@ if(RAGTIME_TESTS AND WIN32 AND RAGTIME_BUILD_WX)
     ragtime_warnings(ragtime_tab_toggle_test)
     add_test(NAME ragtime_tab_toggle_test COMMAND ragtime_tab_toggle_test)
     set_tests_properties(ragtime_tab_toggle_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+endif()
+
+# The update checker's HTTP, against a small web server on loopback. No
+# display, no internet.
+if(RAGTIME_TESTS)
+    add_executable(ragtime_update_fetcher_test ${PROJECT_SOURCE_DIR}/tests/UpdateFetcherTest.cpp src/UpdateFetcher.cpp)
+    target_include_directories(ragtime_update_fetcher_test PRIVATE src ${PROJECT_SOURCE_DIR}/tests)
+    if(RAGTIME_BUILD_WX)
+        foreach(lib ${RAGTIME_WX_LIBS})
+            get_target_property(dirs ${lib} INTERFACE_INCLUDE_DIRECTORIES)
+            target_include_directories(ragtime_update_fetcher_test SYSTEM PRIVATE ${dirs})
+        endforeach()
+    else()
+        target_include_directories(ragtime_update_fetcher_test SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
+        target_compile_definitions(ragtime_update_fetcher_test PRIVATE ${wxWidgets_DEFINITIONS})
+        target_compile_options(ragtime_update_fetcher_test PRIVATE ${RAGTIME_WX_CXX_FLAGS})
+    endif()
+    target_link_libraries(ragtime_update_fetcher_test PRIVATE ragtime_core ${RAGTIME_WX_LIBS} ${CMAKE_DL_LIBS})
+    ragtime_warnings(ragtime_update_fetcher_test)
+    add_test(NAME ragtime_update_fetcher_test COMMAND ragtime_update_fetcher_test)
+    set_tests_properties(ragtime_update_fetcher_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
 # Widget checks on real windows: skipped (77) with no display.

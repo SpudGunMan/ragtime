@@ -1,0 +1,3 @@
+# GitHub's source archives have no .git: git writes the commit in here as it
+# makes one (cmake/SourceCommit.cmake).
+cmake/source-commit.txt export-subst
