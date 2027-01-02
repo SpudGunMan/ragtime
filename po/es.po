@@ -7483,11 +7483,11 @@ msgstr "Ya está Data2G %s"
 #: app/src/UpdateDialog.cpp:57
 #, c-format
 msgid ""
-"Your data2g-host says it is %s. One run from its source may say an older "
-"version than it is."
+"Your Data2G reports version %s. If you run it from source code, it may be "
+"newer than that."
 msgstr ""
-"Su data2g-host dice que es %s. Uno que corre desde su código fuente puede "
-"decir una versión más vieja de la que es."
+"Su Data2G indica la versión %s. Si lo ejecuta desde el código fuente, puede "
+"ser más reciente."
 
 #: app/src/UpdateDialog.cpp:74
 msgid "Later"

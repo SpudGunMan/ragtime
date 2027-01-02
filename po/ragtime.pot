@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ragtime 1.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/baitisj/ragtime/issues\n"
-"POT-Creation-Date: 2027-01-02 00:25+0000\n"
+"POT-Creation-Date: 2027-01-02 00:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6768,8 +6768,8 @@ msgstr ""
 #: app/src/UpdateDialog.cpp:57
 #, c-format
 msgid ""
-"Your data2g-host says it is %s. One run from its source may say an older "
-"version than it is."
+"Your Data2G reports version %s. If you run it from source code, it may be "
+"newer than that."
 msgstr ""
 
 #: app/src/UpdateDialog.cpp:74

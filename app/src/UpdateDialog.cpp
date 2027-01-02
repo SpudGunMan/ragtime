@@ -54,8 +54,8 @@ Words wordsFor(const Offer& offer)
             break;
         case Offer::Kind::Data2G:
             w.title = wxString::Format(_("Data2G %s is out"), theirs);
-            w.detail = wxString::Format(_("Your data2g-host says it is %s. One run from its source may say an older "
-                                          "version than it is."),
+            w.detail = wxString::Format(_("Your Data2G reports version %s. If you run it from source code, it may be "
+                                          "newer than that."),
                                         yours);
             w.get = _("Open its page");
             break;
