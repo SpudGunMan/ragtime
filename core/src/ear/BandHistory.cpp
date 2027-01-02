@@ -156,10 +156,10 @@ std::vector<uint8_t> BandHistory::since(const Ask& ask) const
     const bool all = ask.run != run_;
     std::size_t from = 0;
     while (!all && from < rows_.size() && rows_[from].number <= ask.after) from++;
-    std::vector<uint8_t> out;
+    // The first two bytes before the reserve, not pushed after it: GCC 15 at
+    // -O3 takes that first push for a bad free (-Wfree-nonheap-object).
+    std::vector<uint8_t> out{VERSION, (uint8_t)ROWS_PER_SECOND};
     out.reserve(HEADER_BYTES + (rows_.size() - from) * ROW_BYTES);
-    out.push_back(VERSION);
-    out.push_back((uint8_t)ROWS_PER_SECOND);
     put16(out, (uint32_t)Spectrum::BINS);
     put16(out, (uint32_t)TOP_HZ);
     put32(out, run_);
