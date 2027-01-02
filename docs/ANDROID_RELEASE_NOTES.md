@@ -1,5 +1,13 @@
 # Ragtime for Android: release notes
 
+## 0.2.0, build 9
+
+1 January 2027. An insider build for testing, not a store release. It goes with Ragtime 1.1.0, and sits at a computer with 1.0.1 or newer as build 8 does.
+
+- Fixed: when a station's message numbers started over, its new messages in Broadcast went up among its old ones, out of sight.
+- Fixed: with a modem kept to 500 Hz, answering a wide roll call could go outside those 500 Hz, or not go at all.
+- It has everything in builds 7 and 8, and like them won't install over an earlier build: uninstall the earlier one first, which clears Raggety's settings, conversations and files and its pairing with a computer.
+
 ## 0.2.0, build 8
 
 28 December 2026. An insider build for testing, not a store release.
