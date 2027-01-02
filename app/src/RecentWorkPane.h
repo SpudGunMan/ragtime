@@ -11,7 +11,7 @@
 #include "ragtime/radio/RecentWork.h"
 
 class wxChoice;
-class wxSimplebook;
+class PageStack;
 class RecentWorkList;
 
 // Recent work, under the station list: the stations heard and worked in
@@ -63,7 +63,7 @@ private:
     void showSelection();
 
     wxChoice* orderChoice_ = nullptr;
-    wxSimplebook* book_ = nullptr;
+    PageStack* book_ = nullptr;
     RecentWorkList* list_ = nullptr;
 
     ragtime::radio::WorkOrder order_ = ragtime::radio::WorkOrder::LikelyNow;

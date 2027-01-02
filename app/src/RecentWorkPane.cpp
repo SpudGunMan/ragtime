@@ -8,13 +8,13 @@
 #include <wx/font.h>
 #include <wx/htmllbox.h>
 #include <wx/settings.h>
-#include <wx/simplebook.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 
 #include "DrawnIcon.h"
 #include "Html.h"
 #include "KeptRowsList.h"
+#include "PageStack.h"
 #include "Theme.h"
 #include "ragtime/broadcast/Stations.h"
 #include "ragtime/gearbox/Gearbox.h"
@@ -142,7 +142,7 @@ RecentWorkPane::RecentWorkPane(wxWindow* parent)
     header->Add(title, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(6));
     header->Add(orderChoice_, 0, wxALIGN_CENTER_VERTICAL | wxALL, FromDIP(3));
 
-    book_ = new wxSimplebook(this);
+    book_ = new PageStack(this);
     list_ = new RecentWorkList(book_, this);
     followThemeBackground(list_, wxSYS_COLOUR_LISTBOX);
     scrollbarBeside(list_);

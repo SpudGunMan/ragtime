@@ -10,13 +10,13 @@
 #include <wx/listctrl.h>
 #include <wx/menu.h>
 #include <wx/settings.h>
-#include <wx/simplebook.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 
 #include "DrawnIcon.h"
 #include "Html.h"
 #include "KeptRowsList.h"
+#include "PageStack.h"
 #include "Theme.h"
 #include "ragtime/radio/Bands.h"
 
@@ -163,7 +163,7 @@ StationList::StationList(wxWindow* parent, const Stations& stations)
     , stations_(stations)
 {
     columns_ = defaultColumns();
-    book_ = new wxSimplebook(this);
+    book_ = new PageStack(this);
     narrowView_ = new NarrowStations(this);
     followThemeBackground(narrowView_, wxSYS_COLOUR_LISTBOX);
     scrollbarBeside(narrowView_);
