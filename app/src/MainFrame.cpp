@@ -429,6 +429,9 @@ MainFrame::MainFrame()
     if (!IsMaximized() && GetPosition() == wxDefaultPosition) Centre();
 
     refreshRecent(true);
+    // The keys start in the entry line: with nothing holding the focus, GTK
+    // gives it to the theme button, where a space switches the theme.
+    broadcast_->focusCompose();
     Bind(wxEVT_TIMER, [this](wxTimerEvent& e) {
         if (&e.GetTimer() == &voiceTimer_)
         {

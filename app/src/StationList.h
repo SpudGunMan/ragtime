@@ -13,8 +13,8 @@
 
 class wxListCtrl;
 class wxMenu;
-class wxSimplebook;
 class NarrowStations;
+class PageStack;
 class StationTable;
 
 // The station list on the left. Beside
@@ -84,7 +84,7 @@ private:
     bool flashing(const std::string& call) const;
 
     const ragtime::broadcast::Stations& stations_;
-    wxSimplebook* book_ = nullptr;
+    PageStack* book_ = nullptr;
     NarrowStations* narrowView_ = nullptr;
     StationTable* table_ = nullptr;
     bool narrow_ = true;

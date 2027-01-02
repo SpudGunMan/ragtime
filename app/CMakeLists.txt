@@ -271,6 +271,9 @@ if(RAGTIME_TESTS AND NOT WIN32)
         src/KeptRowsList.cpp src/Html.cpp src/Theme.cpp)
     ragtime_widget_test(ragtime_recent_work_pane_test ${PROJECT_SOURCE_DIR}/tests/RecentWorkPaneTest.cpp
         src/RecentWorkPane.cpp src/KeptRowsList.cpp src/DrawnIcon.cpp src/Html.cpp src/Theme.cpp src/UnpickClick.cpp)
+    ragtime_widget_test(ragtime_keeps_focus_test ${PROJECT_SOURCE_DIR}/tests/KeepsFocusTest.cpp
+        src/StationList.cpp src/RecentWorkPane.cpp src/KeptRowsList.cpp src/DrawnIcon.cpp src/Html.cpp src/Theme.cpp
+        src/UnpickClick.cpp)
     ragtime_widget_test(ragtime_picture_reader_test ${PROJECT_SOURCE_DIR}/tests/PictureReaderTest.cpp src/Pictures.cpp)
     target_link_libraries(ragtime_picture_reader_test PRIVATE ragtime_image)
     target_compile_definitions(ragtime_picture_reader_test PRIVATE RAGTIME_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -287,7 +290,8 @@ if(RAGTIME_TESTS AND NOT WIN32)
     # One window test at a time: on the Mac two wx apps started together
     # (ctest -j) left the second one stuck before its first window drew.
     set_tests_properties(ragtime_chat_list_test ragtime_kept_rows_list_test ragtime_recent_work_pane_test
-        ragtime_picture_reader_test ragtime_send_composer_test PROPERTIES TIMEOUT 30 RESOURCE_LOCK desktop)
+        ragtime_keeps_focus_test ragtime_picture_reader_test ragtime_send_composer_test
+        PROPERTIES TIMEOUT 30 RESOURCE_LOCK desktop)
     if(APPLE)
         find_package(Python3 QUIET COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
